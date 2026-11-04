@@ -140,8 +140,12 @@ struct LineContent: View {
     }
     /// The stops this bus still has to go after yours: where you could get off it.
     private func stopsAhead(_ v: Vehicle) -> [(id: String, name: String)] {
-        guard let d = model.lineDetail, let vid = v.variant ?? model.variantID, let stops = d.variants[vid]?.stops,
-              let mine = model.lineStop, let i = stops.firstIndex(of: mine) else { return [] }
+        guard let d = model.lineDetail, let mine = model.lineStop else { return [] }
+        // its own route through your stop; a bus still on its way out turns round at the end and comes
+        // back on the other one (its own route doesn't pass your stop, and the list came up empty)
+        let own = v.variant.flatMap { d.variants[$0]?.stops }
+        guard let stops = own?.contains(mine) == true ? own : d.variants.values.map(\.stops).first(where: { $0.contains(mine) }),
+              let i = stops.firstIndex(of: mine) else { return [] }
         return stops[(i + 1)...].map { ($0, Names.place(d.stops[$0]?.name ?? $0, "")) }
     }
 

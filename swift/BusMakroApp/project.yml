@@ -32,6 +32,8 @@ targets:
       path: Info.plist
       properties:
         CFBundleDisplayName: BusMakro
+        CFBundleShortVersionString: $(MARKETING_VERSION)  # XcodeGen wrote a fixed 1.0 here, whatever the version
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleLocalizations: [en, el]
         CFBundleAllowMixedLocalizations: true
         NSLocationWhenInUseUsageDescription: BusMakro uses your location to show the stops near you, and to keep tracking your bus after you lock the phone while a bus alert is on.
@@ -66,6 +68,8 @@ targets:
       path: Widgets/Info.plist
       properties:
         CFBundleDisplayName: BusMakro
+        CFBundleShortVersionString: $(MARKETING_VERSION)  # must match the app's
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
     settings:

@@ -28,6 +28,9 @@ struct BusWatch: Hashable {
     var notified = false
     /// "This is your stop" went out (a ride's second buzz, at the stop itself).
     var atStopSent = false
+    /// Stops to go at the last reading: nil until the bus is on a route through the stop.
+    var lastAway: Int?
+    let started = Date()
 }
 
 extension Model {
@@ -92,9 +95,15 @@ extension Model {
             }
             watches[bus]?.seen = Date()
             guard let a = LineMath.approaching(w.stop, detail: detail, live: [v], official: w.stop == lineStop ? official : [:]).first else {
+                // not on a route through the stop yet: a bus on its way out, to turn round at the end
+                // and come back (setting "wake me" on one ended it at once with "This is your stop")
+                if w.lastAway == nil {
+                    if Date().timeIntervalSince(w.started) > 1800 { watches[bus] = nil; LiveBus.end(bus) }  // never came this way
+                    continue
+                }
                 // passed the stop. OASA's fixes are 20-40 s apart, so a short stop can fall between two
                 // readings: a ride that never saw the bus at the stop still gets its buzz, late but sent
-                if w.kind == .ride && !w.atStopSent {
+                if w.kind == .ride && !w.atStopSent && (w.lastAway ?? .max) <= 3 {
                     UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "ride-\(bus)",
                         content: Self.wake(stopName: w.stopName, now: true), trigger: nil))
                 }
@@ -102,6 +111,7 @@ extension Model {
                 LiveBus.end(bus, arrived: true)
                 continue
             }
+            watches[bus]?.lastAway = a.stopsAway
             LiveBus.update(bus, watch: w, stopsAway: a.stopsAway, seconds: a.seconds)
             if w.kind == .ride {
                 // one stop before: "your stop is next"; then at the stop itself: "this is your stop"

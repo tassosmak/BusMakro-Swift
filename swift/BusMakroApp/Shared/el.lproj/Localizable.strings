@@ -332,3 +332,7 @@
 "about %lld min away" = "έρχεται σε περίπου %lld λεπ.";
 "Share This Bus" = "Κοινοποίηση λεωφορείου";
 "Share This Line" = "Κοινοποίηση γραμμής";
+"Leave at" = "Αναχώρηση στις";
+"Departure" = "Αναχώρηση";
+"Departure time" = "Ώρα αναχώρησης";
+"Take Me To…" = "Πήγαινέ με…";

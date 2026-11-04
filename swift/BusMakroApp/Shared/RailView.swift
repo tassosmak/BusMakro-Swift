@@ -31,7 +31,7 @@ extension Rail {
     static func refresh() async {
         let key = "railChecked"
         if let last = UserDefaults.standard.object(forKey: key) as? Date, Date().timeIntervalSince(last) < 7 * 86_400 { return }
-        var req = URLRequest(url: remote, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 30)
+        let req = URLRequest(url: remote, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 30)
         guard let (data, resp) = try? await URLSession.shared.data(for: req),
               (resp as? HTTPURLResponse)?.statusCode == 200, let got = try? Rail.load(data) else { return }
         UserDefaults.standard.set(Date(), forKey: key)

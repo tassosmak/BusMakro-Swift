@@ -17,7 +17,10 @@ extension Model {
 
     /// Swap each trip's typical first wait for the real one: OASA's live arrival at the boarding
     /// stop, or the train timetable. Then fastest first again.
-    func refine(_ trips: [TripPlanner.Trip]) async -> [TripPlanner.Trip] {
+    /// `leaving`: when you set off (now, or a time you chose). OASA predicts buses about an hour
+    /// ahead: later than that a bus keeps its typical wait; trains follow their timetable any time.
+    func refine(_ trips: [TripPlanner.Trip], leaving: Date = Date()) async -> [TripPlanner.Trip] {
+        let ahead = max(0, Int(leaving.timeIntervalSinceNow / 60))  // minutes from now until you set off
         var out: [TripPlanner.Trip] = []
         let oasa = OASAClient()
         await withTaskGroup(of: (Int, TripPlanner.Trip).self) { group in
@@ -26,7 +29,7 @@ extension Model {
                     var trip = trip
                     // every ride in turn, from when you'd get to its stop: the change's wait is the real
                     // next bus or train then (OASA predicts about an hour ahead), not a typical one
-                    var elapsed = 0
+                    var elapsed = ahead
                     for i in trip.legs.indices {
                         let leg = trip.legs[i]
                         if leg.mode == .bus {
@@ -36,7 +39,7 @@ extension Model {
                                 trip.legs[i].waitIsLive = true
                             }
                         } else if leg.mode != .walk, let rail = Rail.shared {
-                            let after = Date().addingTimeInterval(Double(elapsed) * 60)
+                            let after = Date().addingTimeInterval(Double(elapsed) * 60)  // elapsed counts from now
                             if let d = rail.next(at: leg.from.id, from: after, count: 1)
                                 .first(where: { $0.line == leg.line && $0.direction == leg.direction }) {
                                 trip.legs[i].wait = d.minutes  // counted from `after`
@@ -78,12 +81,15 @@ struct TripView: View {
     @State private var trips: [TripPlanner.Trip]?
     @State private var open: String?
     @State private var leaving = Date()
+    /// When you set off: nil is now; a time you chose plans for then.
+    @State private var departAt: Date?
     enum Field { case from, to }
 
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
-                ends.padding(Style.gap)
+                ends.padding(.horizontal, Style.gap).padding(.top, Style.gap)
+                departure.padding(.horizontal, Style.gap).padding(.vertical, 8)
                 Divider()
                 if let editing {
                     PlaceSearch(model: model, allowHere: model.pickingPlace == nil) { choice in
@@ -132,6 +138,28 @@ struct TripView: View {
                 Image(systemName: "arrow.up.arrow.down").font(.scaled(15, .semibold)).frame(width: 44, height: 44).contentShape(Rectangle())
             }
             .buttonStyle(.plain).accessibilityLabel("Swap From and To")
+        }
+    }
+
+    /// Leave now, or at a time you pick (today or a later day).
+    private var departure: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "clock").foregroundStyle(.secondary).accessibilityHidden(true)
+            Picker("Departure", selection: Binding(get: { departAt != nil }, set: { later in
+                departAt = later ? (departAt ?? Date().addingTimeInterval(15 * 60)) : nil
+                Task { await plan() }
+            })) {
+                Text("Leave now").tag(false)
+                Text("Leave at").tag(true)
+            }
+            .pickerStyle(.menu).labelsHidden()
+            .frame(minHeight: 44)
+            Spacer(minLength: 0)
+            if departAt != nil {
+                DatePicker("Departure time", selection: Binding(get: { departAt ?? Date() }, set: { departAt = $0; Task { await plan() } }),
+                           in: Date()..., displayedComponents: [.date, .hourAndMinute])
+                    .labelsHidden()
+            }
         }
     }
 
@@ -199,10 +227,10 @@ struct TripView: View {
         trips = nil
         for _ in 0..<60 where model.planner == nil { try? await Task.sleep(for: .milliseconds(500)) }  // the index is still loading
         guard let planner = model.planner else { trips = []; return }
-        leaving = Date()
+        leaving = max(Date(), departAt ?? Date())
         let rough = await Task.detached { planner.plan(from: a, to: b) }.value
         trips = rough
-        trips = await model.refine(rough)
+        trips = await model.refine(rough, leaving: leaving)
     }
 
     /// Open the stop or station where a ride starts, in the main panel.

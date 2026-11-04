@@ -37,7 +37,13 @@ struct SideMenu: View {
                 .padding(.top, 70).padding(.bottom, 26)
                 Divider()
                 VStack(spacing: 4) {
-                    ForEach(SavedPlace.allCases) { k in row(k.icon, k.action) { close(); onPlace(k) } }
+                    // one row for Home and Work: a menu of the places
+                    Menu {
+                        ForEach(SavedPlace.allCases) { k in
+                            Button { close(); onPlace(k) } label: { Label(k.title, systemImage: k.icon) }
+                        }
+                    } label: { rowFace("signpost.right.fill", "Take Me To…", trailing: "chevron.up.chevron.down") }
+                    .buttonStyle(.plain)
                     row("arrow.triangle.turn.up.right.diamond.fill", "Plan a Trip") { close(); onTrip() }
                     row("tram.fill", "Metro Map") { close(); onMetroMap() }
                     row("gearshape.fill", "Settings") { close(); onSettings() }
@@ -74,17 +80,20 @@ struct SideMenu: View {
     private func close() { open = false }
 
     private func row(_ symbol: String, _ title: LocalizedStringKey, external: Bool = false, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: 14) {
-                Image(systemName: symbol).font(.scaled(17)).foregroundStyle(.tint).frame(width: 28)
-                Text(title).font(.scaled(16, .medium))
-                Spacer()
-                Image(systemName: external ? "arrow.up.right" : "chevron.right").font(.scaled(13)).foregroundStyle(.tertiary)
-            }
-            .padding(.vertical, 12).padding(.horizontal, 10)
-            .contentShape(Rectangle())
+        Button(action: action) { rowFace(symbol, title, trailing: external ? "arrow.up.right" : "chevron.right") }
+            .buttonStyle(.plain)
+    }
+
+    private func rowFace(_ symbol: String, _ title: LocalizedStringKey, trailing: String) -> some View {
+        HStack(spacing: 14) {
+            Image(systemName: symbol).font(.scaled(17)).foregroundStyle(.tint).frame(width: 28)
+            Text(title).font(.scaled(16, .medium)).foregroundStyle(.primary)
+            Spacer()
+            Image(systemName: trailing).font(.scaled(13)).foregroundStyle(.tertiary)
         }
-        .buttonStyle(.plain)
+        .padding(.vertical, 12).padding(.horizontal, 10)
+        .frame(maxWidth: .infinity)  // a menu's label is sized to its content: the trailing arrow went missing
+        .contentShape(Rectangle())
     }
 }
 

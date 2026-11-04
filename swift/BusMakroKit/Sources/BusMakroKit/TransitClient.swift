@@ -54,7 +54,8 @@ public struct TransitClient: Sendable {
                         }
                     })
                 }
-                return out
+                // and once each, whatever the feed sends
+                return LineLive(line: line, vehicles: OASAClient.once(out.vehicles))
             }
             catch {
                 if error is CancellationError || (error as? URLError)?.code == .cancelled { throw error }

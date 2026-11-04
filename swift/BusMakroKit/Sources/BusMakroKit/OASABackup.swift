@@ -86,6 +86,17 @@ extension OASAClient {
                                    positionAt: when, variant: code))
             }
         }
-        return out
+        return Self.once(out)
+    }
+
+    /// Each bus once: OASA lists a bus under every route of the line it could be on, so a line with
+    /// two or three routes showed it two or three times. The freshest fix wins (the first on a tie).
+    static func once(_ buses: [Vehicle]) -> [Vehicle] {
+        var best: [String: Int] = [:]
+        for (i, v) in buses.enumerated() {
+            if let j = best[v.id], (buses[j].positionAt ?? .distantPast) >= (v.positionAt ?? .distantPast) { continue }
+            best[v.id] = i
+        }
+        return buses.indices.filter { best[buses[$0].id] == $0 }.map { buses[$0] }
     }
 }

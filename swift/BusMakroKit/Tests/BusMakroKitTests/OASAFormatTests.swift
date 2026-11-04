@@ -67,3 +67,18 @@ final class OASAOnlyMovementTests: XCTestCase {
         }
     }
 }
+
+final class OnceTests: XCTestCase {
+    /// OASA lists a bus under each route it could be on: it shows once, at its freshest fix.
+    func testEachBusOnce() {
+        let old = Date(timeIntervalSince1970: 1000), new = Date(timeIntervalSince1970: 2000)
+        let list = [
+            Vehicle(id: "44578", latitude: 1, longitude: 1, bearing: nil, positionAt: old, variant: "a"),
+            Vehicle(id: "44553", latitude: 2, longitude: 2, bearing: nil, positionAt: old, variant: "a"),
+            Vehicle(id: "44578", latitude: 3, longitude: 3, bearing: nil, positionAt: new, variant: "b"),
+        ]
+        let once = OASAClient.once(list)
+        XCTAssertEqual(once.map(\.id), ["44553", "44578"])
+        XCTAssertEqual(once.first { $0.id == "44578" }?.latitude, 3)
+    }
+}

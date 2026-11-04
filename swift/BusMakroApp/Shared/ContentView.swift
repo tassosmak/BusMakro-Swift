@@ -457,6 +457,8 @@ struct LinkHandling: ViewModifier {
         content
             .onOpenURL { url in if let link = AppLink(url: url) { links.pending = link } }
             .onContinueUserActivity(CSSearchableItemActionType) { a in if let link = SpotlightStops.link(a) { links.pending = link } }
+            // a shared https://tassosmak.github.io/b/… link can come as a web-browsing activity, not a URL
+            .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { a in if let url = a.webpageURL, let link = AppLink(url: url) { links.pending = link } }
             .onChange(of: links.pending) {
                 guard let link = links.pending else { return }
                 links.pending = nil
