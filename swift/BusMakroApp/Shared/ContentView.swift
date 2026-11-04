@@ -176,7 +176,7 @@ struct ContentView: View {
                     .font(.footnote.weight(.medium))
                     .foregroundStyle(.secondary)
                     .padding(.horizontal, 12).padding(.vertical, 6)
-                    .background(.thinMaterial.opacity(0.7), in: Capsule())
+                    .glass(Capsule(), interactive: false)
                     .transition(.opacity)
             }
         }
@@ -197,6 +197,7 @@ struct ContentView: View {
     private var mapButtons: some View {
         HStack {
             Spacer()
+            GlassEffectContainer(spacing: 10) {  // the buttons' glass flows together
             VStack(spacing: 10) {
                 PanelReader(panel: panel) { p in
                 RoundButton(symbol: p.height <= 66 ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right",
@@ -206,6 +207,7 @@ struct ContentView: View {
                 }
                 RoundButton(symbol: "location", help: "Locate Me") { locate() }
                 layersButton
+            }
             }
             .opacity(model.searchActive ? 0 : 1)
             .animation(.spring(response: 0.36, dampingFraction: 1), value: model.searchActive)

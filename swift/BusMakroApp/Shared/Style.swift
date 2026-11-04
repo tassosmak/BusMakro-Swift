@@ -47,36 +47,28 @@ struct CardBackground: ViewModifier {
     }
 }
 
-/// The panel's glass: a material (it animates smoothly while the panel resizes; Liquid Glass
-/// flashed dark on every frame of the minimize animation).
+/// The panel's glass: real Liquid Glass (test build; the material version is on main because
+/// glass flashed dark during the minimize animation on iOS 26.0, this checks whether that's gone).
+/// Reduce Transparency and Increase Contrast are handled by the system's glass itself.
 struct PanelGlass<S: Shape>: ViewModifier {
     let shape: S
-    @Environment(\.accessibilityReduceTransparency) private var solid
-    @Environment(\.colorSchemeContrast) private var contrast
     func body(content: Content) -> some View {
-        // thick enough that the map behind doesn't wash out the text (ultra-thin failed the contrast
-        // audit over busy streets); solid with Reduce Transparency, edged with Increase Contrast
-        content
-            .background(solid ? AnyShapeStyle(.background) : AnyShapeStyle(.regularMaterial), in: shape)
-            .overlay(shape.stroke(contrast == .increased ? AnyShapeStyle(.primary.opacity(0.5)) : AnyShapeStyle(.separator), lineWidth: contrast == .increased ? 1 : 0.5))
+        content.glassEffect(.regular, in: shape)
     }
 }
 
-/// The app's glass (glass() in widgets.py): thin material, rounded, with a separator-coloured hairline.
+/// The app's glass: interactive Liquid Glass (it lights up and gives under your finger).
 struct Glass<S: Shape>: ViewModifier {
     let shape: S
-    @Environment(\.accessibilityReduceTransparency) private var solid
-    @Environment(\.colorSchemeContrast) private var contrast
+    var interactive = true
     func body(content: Content) -> some View {
-        content
-            .background(solid ? AnyShapeStyle(.background.secondary) : AnyShapeStyle(.thinMaterial), in: shape)
-            .overlay(shape.stroke(contrast == .increased ? AnyShapeStyle(.primary.opacity(0.5)) : AnyShapeStyle(.separator), lineWidth: contrast == .increased ? 1 : 0.5))
+        content.glassEffect(interactive ? .regular.interactive() : .regular, in: shape)
     }
 }
 
 extension View {
     func card() -> some View { modifier(CardBackground()) }
-    func glass<S: Shape>(_ shape: S) -> some View { modifier(Glass(shape: shape)) }
+    func glass<S: Shape>(_ shape: S, interactive: Bool = true) -> some View { modifier(Glass(shape: shape, interactive: interactive)) }
     func panelGlass<S: Shape>(_ shape: S) -> some View { modifier(PanelGlass(shape: shape)) }
 }
 

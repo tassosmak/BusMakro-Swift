@@ -161,21 +161,7 @@ struct StationContent: View {
             VStack(spacing: 6) {
                 ForEach(st.lines, id: \.self) { lid in
                     ForEach(rail.line(lid)?.dirs.filter { $0.stations.last != id } ?? [], id: \.d) { dir in
-                        HStack(spacing: 10) {
-                            RailBadge(line: lid)
-                            Text("→ \(Names.place(dir.to, rail.stations.values.first { $0.name == dir.to }?.nameEnglish))")
-                                .font(.scaled(13, .semibold)).lineLimit(3)
-                            Spacer()
-                            if let n = rail.every(id, line: lid, direction: dir.d, at: now) {
-                                Text("every ~\(n) min").font(.scaled(15, .bold, design: .rounded)).monospacedDigit()
-                            }
-                        }
-                        .padding(10)
-                        .background(.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: Style.cardRadius))
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityLabel(Speak.join([rail.line(lid)?.shown ?? lid,
-                                                        String(localized: "towards \(Names.place(dir.to, rail.stations.values.first { $0.name == dir.to }?.nameEnglish))"),
-                                                        rail.every(id, line: lid, direction: dir.d, at: now).map { String(localized: "about every \(Speak.minutes($0))") }]))
+                        FrequencyRow(rail: rail, station: id, line: lid, dir: dir, now: now)
                     }
                 }
                 Text("STASY hasn't published this season's timetable yet, so these are how often trains run, not exact times.")
@@ -193,6 +179,29 @@ struct StationContent: View {
             by[k, default: []].append(d)
         }
         return order.map { k in (k, by[k]![0].line, by[k]![0].to, by[k]!) }
+    }
+}
+
+/// "M1 → Κηφισιά  every ~6 min" (its own view: inline, the compiler gave up type-checking it).
+struct FrequencyRow: View {
+    let rail: Rail, station: String, line: String, dir: Rail.Line.Direction, now: Date
+    var body: some View {
+        let to = Names.place(dir.to, rail.stations.values.first { $0.name == dir.to }?.nameEnglish)
+        let every = rail.every(station, line: line, direction: dir.d, at: now)
+        let parts: [String?] = [rail.line(line)?.shown ?? line, String(localized: "towards \(to)"),
+                                every.map { String(localized: "about every \(Speak.minutes($0))") }]
+        return HStack(spacing: 10) {
+            RailBadge(line: line)
+            Text("→ \(to)").font(.scaled(13, .semibold)).lineLimit(3)
+            Spacer()
+            if let n = every {
+                Text("every ~\(n) min").font(.scaled(15, .bold, design: .rounded)).monospacedDigit()
+            }
+        }
+        .padding(10)
+        .background(.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: Style.cardRadius))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Speak.join(parts))
     }
 }
 

@@ -56,8 +56,7 @@ struct SideMenu: View {
             .padding(.horizontal, 22)
             .frame(width: width, alignment: .leading)
             .frame(maxHeight: .infinity, alignment: .top)
-            .background(.regularMaterial)
-            .clipShape(UnevenRoundedRectangle(bottomTrailingRadius: 28, topTrailingRadius: 28, style: .continuous))
+            .glassEffect(.regular, in: UnevenRoundedRectangle(bottomTrailingRadius: 28, topTrailingRadius: 28, style: .continuous))
             .shadow(color: .black.opacity(0.25), radius: 16, x: 4)
             .ignoresSafeArea()
             .offset(x: open ? min(0, dragX) : -width - 20)
@@ -125,7 +124,7 @@ struct MetroMapView: View {
             .overlay(alignment: .bottom) {
                 Text("Map: STASY S.A.").font(.scaled(11)).foregroundStyle(.secondary)
                     .padding(.horizontal, 10).padding(.vertical, 4)
-                    .background(.thinMaterial, in: Capsule()).padding(.bottom, 10)
+                    .glass(Capsule()).padding(.bottom, 10)
             }
             .environment(\.colorScheme, .light)  // the map is a light image: keep the title and Done readable
             .navigationTitle("Metro Map")

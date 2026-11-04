@@ -14,7 +14,10 @@ struct TopBar: View {
 
     private var expanded: Bool { searching || !text.isEmpty }
 
+    @Namespace private var glassSpace
+
     var body: some View {
+        GlassEffectContainer(spacing: 8) {  // the button melts into the bar and back out
         HStack(spacing: 8) {
             HStack(spacing: 8) {
                 // ☰ opens the side menu (where the magnifier was)
@@ -33,17 +36,19 @@ struct TopBar: View {
             .padding(.leading, 8).padding(.trailing, 14)
             .frame(height: Style.barHeight)
             .glass(Capsule())
+            .glassEffectID("bar", in: glassSpace)
             if expanded {
                 // ✕ ends the search: a full round button beside the field (a small ✕ inside the field
                 // lost its taps to the text field)
                 RoundButton(symbol: "xmark", help: "Close") { text = ""; focused = false; searching = false }
-                    .transition(.opacity.combined(with: .scale(scale: 0.6)))
+                    .glassEffectID("button", in: glassSpace)
             } else {
                 RoundButton(symbol: "arrow.clockwise", help: "Refresh", spinning: refreshing, action: onRefresh)
-                    .transition(.opacity.combined(with: .scale(scale: 0.6)))
+                    .glassEffectID("button", in: glassSpace)
             }
         }
-        .animation(.easeInOut(duration: 0.28), value: expanded)
+        }
+        .animation(.bouncy(duration: 0.35), value: expanded)
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)  // the bar is one fixed-height capsule over the map
     }
 }

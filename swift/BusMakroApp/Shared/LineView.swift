@@ -63,7 +63,7 @@ struct LineContent: View {
                         Text(model.lineStop == nil ? String(localized: "Choose a stop to see approaching buses.") : String(localized: "No bus is heading to this stop right now."))
                             .font(.scaled(12)).foregroundStyle(.subtle).padding(.top, 20)
                     }
-                    if !rows.isEmpty { TipView(BusButtonsTip(), arrowEdge: .bottom).tipBackground(.thinMaterial) }
+                    if !rows.isEmpty { TipView(BusButtonsTip(), arrowEdge: .bottom) }
                     ForEach(Array(rows.enumerated()), id: \.element.id) { i, a in
                         ArrivalCard(item: a, watching: model.watches[a.vehicle.id].flatMap { $0.kind != .alert || $0.notified ? nil : $0.stops },  // normal again once notified
                                     onWatch: { BusButtonsTip().invalidate(reason: .actionPerformed); model.watch(a.vehicle.id, stops: $0) },
