@@ -12,14 +12,28 @@ import UIKit
 /// to the model once it is ready.
 enum AppLink: Equatable {
     case stop(String), line(String), station(String), search, favourites, nearby, plan, home, work
+    /// A shared bus: its line, the stop it's heading to, the bus itself (both optional), opened and followed.
+    case bus(line: String, stop: String?, bus: String?)
+
+    /// Where shared links live: iOS opens them in the app when it's installed (associated domain),
+    /// else the web page there says what to take and where to get the app.
+    static let shareHost = "tassosmak.github.io"
 
     /// busmakro://stop/400022 · busmakro://line/040 · busmakro://search · busmakro://favourites
     init?(url: URL) {
+        let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        func q(_ k: String) -> String? { query.first { $0.name == k }?.value.flatMap { $0.isEmpty ? nil : $0 } }
+        // https://tassosmak.github.io/b/?line=040&stop=60718&bus=44578 (a shared bus)
+        if url.scheme == "https", url.host() == Self.shareHost, url.path().hasPrefix("/b") {
+            guard let line = q("line") else { return nil }
+            self = .bus(line: line, stop: q("stop"), bus: q("bus")); return
+        }
         guard url.scheme == "busmakro", let host = url.host() else { return nil }
         let arg = url.pathComponents.dropFirst().first ?? ""
         switch host {
         case "stop" where !arg.isEmpty: self = .stop(arg)
-        case "line" where !arg.isEmpty: self = .line(arg)
+        case "line" where !arg.isEmpty:
+            self = q("stop") != nil || q("bus") != nil ? .bus(line: arg, stop: q("stop"), bus: q("bus")) : .line(arg)
         case "station" where !arg.isEmpty: self = .station(arg)
         case "search": self = .search
         case "favourites": self = .favourites
@@ -35,6 +49,12 @@ enum AppLink: Equatable {
         switch self {
         case .stop(let id): URL(string: "busmakro://stop/\(id)")!
         case .line(let id): URL(string: "busmakro://line/\(id)")!
+        case .bus(let line, let stop, let bus):
+            {
+                var c = URLComponents(); c.scheme = "https"; c.host = Self.shareHost; c.path = "/b/"
+                c.queryItems = [URLQueryItem(name: "line", value: line)] + [("stop", stop), ("bus", bus)].compactMap { k, v in v.map { URLQueryItem(name: k, value: $0) } }
+                return c.url!
+            }()
         case .station(let id): URL(string: "busmakro://station/\(id)")!
         case .search: URL(string: "busmakro://search")!
         case .favourites: URL(string: "busmakro://favourites")!
@@ -43,6 +63,21 @@ enum AppLink: Equatable {
         case .home: URL(string: "busmakro://home")!
         case .work: URL(string: "busmakro://work")!
         }
+    }
+}
+
+extension Model {
+    /// What "Share" sends from a line: the bus you're following (or the one asked for), the stop,
+    /// and a sentence a friend can read without the app.
+    func shareMessage(bus: String? = nil) -> (url: URL, text: String)? {
+        guard case .line(let line, _) = screen else { return nil }
+        let bus = bus ?? pinned
+        let stopName = lineStop.flatMap { lineDetail?.stops[$0]?.name }.map { Names.place($0, "") }
+        let shown = lines.first { $0.id == line }?.id ?? line
+        let wait = bus.flatMap { b in approaching.first { $0.vehicle.id == b } }.map { Int(($0.seconds / 60).rounded()) }
+        var text = stopName.map { String(localized: "Take the \(shown) from \($0).") } ?? String(localized: "Take the \(shown).")
+        if let bus { text += " " + String(localized: "Bus \(bus)") + (wait.map { ", " + String(localized: "about \($0) min away") } ?? "") + "." }
+        return (AppLink.bus(line: line, stop: lineStop, bus: bus).url, text)
     }
 }
 
@@ -73,6 +108,22 @@ extension Model {
         case .line(let id):
             searchActive = false
             openLine(id, at: nil)
+        case .bus(let line, let stopID, let bus):
+            searchActive = false
+            var stop: Stop?
+            if let stopID {
+                for _ in 0..<40 where knownStop(stopID) == nil { try? await Task.sleep(for: .milliseconds(250)) }
+                stop = knownStop(stopID)
+            }
+            openLine(line, at: stop)
+            // follow the bus as soon as the line has loaded it (it may have finished its trip by now)
+            if let bus {
+                for _ in 0..<60 {
+                    guard case .line = screen else { return }
+                    if lineDetail != nil, vehicles.contains(where: { $0.id == bus }) { pinned = bus; return }
+                    try? await Task.sleep(for: .milliseconds(500))
+                }
+            }
         case .station(let id):
             openStation(id)
         case .search:

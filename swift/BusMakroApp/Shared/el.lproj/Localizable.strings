@@ -327,3 +327,8 @@
 "You'll get a buzz one stop before and another at the stop, even with the phone locked." = "Θα δονηθεί μία στάση πριν και ξανά στη στάση, ακόμα και με κλειδωμένο κινητό.";
 "You'll be woken one stop before, and at the stop" = "Θα σε ξυπνήσει μία στάση πριν, και στη στάση";
 "1 stop" = "1 στάση";
+"Take the %@ from %@." = "Πάρε το %1$@ από τη στάση %2$@.";
+"Take the %@." = "Πάρε το %@.";
+"about %lld min away" = "έρχεται σε περίπου %lld λεπ.";
+"Share This Bus" = "Κοινοποίηση λεωφορείου";
+"Share This Line" = "Κοινοποίηση γραμμής";

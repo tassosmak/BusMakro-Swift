@@ -148,13 +148,22 @@ struct Sheet: View {
             .frame(minHeight: 44).contentShape(Rectangle())  // a finger-sized target around the slim capsule
             }
             if case .line(let id, _) = model.screen {
-                Button { model.toggleFavouriteLine(id) } label: {
-                    Image(systemName: model.isFavouriteLine(id) ? "star.fill" : "star")
-                        .foregroundStyle(model.isFavouriteLine(id) ? .yellow : .secondary)
-                        .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())  // a finger-sized target
+                // share and star as one tight pair, the same size and weight, centred on the same line
+                HStack(spacing: 0) {
+                    Button { model.toggleFavouriteLine(id) } label: {
+                        headerIcon(model.isFavouriteLine(id) ? "star.fill" : "star", tint: model.isFavouriteLine(id) ? .yellow : .secondary)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(model.isFavouriteLine(id) ? "Remove from Favourites" : "Add to Favourites")
+                    if let share = model.shareMessage() {
+                        // the bus you follow (or just the line and your stop) for a friend: opens the app right on it
+                        ShareLink(item: share.url, subject: Text("BusMakro"), message: Text(share.text)) {
+                            headerIcon("square.and.arrow.up", tint: .secondary).offset(y: -1.5)  // its arrow sits low; lifted to the star's centre
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(model.pinned != nil ? Text("Share This Bus") : Text("Share This Line"))
+                    }
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel(model.isFavouriteLine(id) ? "Remove from Favourites" : "Add to Favourites")
             }
             if case .stop(let s) = model.screen {
                 Button { model.toggleFavourite(s) } label: {
@@ -165,6 +174,14 @@ struct Sheet: View {
                 .accessibilityLabel(model.isFavourite(s) ? "Remove from Favourites" : "Add to Favourites")
             }
         }
+    }
+
+    /// A header button's face: one size and weight for share and star, a 44 pt target.
+    private func headerIcon(_ symbol: String, tint: Color) -> some View {
+        Image(systemName: symbol)
+            .font(.scaled(17, .medium))
+            .foregroundStyle(tint)
+            .frame(width: 40, height: 44).contentShape(Rectangle())
     }
 
     /// The open stop's or station's name (nil on the home and line screens).
