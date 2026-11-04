@@ -17,7 +17,9 @@ struct Sheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             handle
-            header.simultaneousGesture(drag)  // the menu row drags the panel too (taps still work)
+            // the row's 44 pt targets are taller than what shows: the extra overlaps the gaps above and
+            // below, so the handle, the menu and the tabs sit evenly and closer
+            header.padding(.vertical, -8).simultaneousGesture(drag)  // the menu row drags the panel too (taps still work)
             if !model.online || model.serviceDown { offline.transition(.opacity.combined(with: .move(edge: .top))) }
             // fades out as the panel nears the slim strip (the strip shows just the handle and the menu)
             // fades with the panel's height, so it follows the drag and the snap exactly
@@ -45,7 +47,7 @@ struct Sheet: View {
     // Drag the handle to resize; it snaps to the nearest of strip / normal / full.
     private var handle: some View {
         Capsule().fill(.tertiary).frame(width: 40, height: 5)
-            .frame(maxWidth: .infinity).padding(.top, Style.gap).padding(.bottom, 1)  // so the strip leaves Style.gap under the menu
+            .frame(maxWidth: .infinity).padding(.top, Style.gap)
             .contentShape(Rectangle())
             .gesture(drag)
             .accessibilityHidden(true)
