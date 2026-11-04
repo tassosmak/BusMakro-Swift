@@ -145,11 +145,11 @@ struct Sheet: View {
             // the panel's bottom corners (39 pt) less the gap would be wider than the menu is tall:
             // a capsule is as round as it gets, and follows the corners with the same gap all round
             .background(.primary.opacity(0.10), in: Capsule())
-            .frame(minHeight: 44).contentShape(Rectangle())  // a finger-sized target around the slim capsule
+            .frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())  // a finger-sized target around the slim capsule, as wide as there's room
             }
             if case .line(let id, _) = model.screen {
                 // share and star as one tight pair, the same size and weight, centred on the same line
-                HStack(spacing: 0) {
+                HStack(spacing: -2) {
                     Button { model.toggleFavouriteLine(id) } label: {
                         headerIcon(model.isFavouriteLine(id) ? "star.fill" : "star", tint: model.isFavouriteLine(id) ? .yellow : .secondary)
                     }
@@ -181,7 +181,7 @@ struct Sheet: View {
         Image(systemName: symbol)
             .font(.scaled(17, .medium))
             .foregroundStyle(tint)
-            .frame(width: 40, height: 44).contentShape(Rectangle())
+            .frame(width: 34, height: 44).contentShape(Rectangle())
     }
 
     /// The open stop's or station's name (nil on the home and line screens).
