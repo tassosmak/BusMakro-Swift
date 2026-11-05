@@ -17,3 +17,4 @@ dist/
 swift/**/.build/
 swift/**/*.xcodeproj/
 swift/**/.swiftpm/
+swift/builds/
