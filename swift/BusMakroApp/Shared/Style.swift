@@ -41,7 +41,7 @@ struct CardBackground: ViewModifier {
     @Environment(\.colorSchemeContrast) private var contrast
     func body(content: Content) -> some View {
         content
-            .background(.background.opacity(contrast == .increased ? 0.9 : 0.72), in: RoundedRectangle(cornerRadius: Style.cardRadius))  // the map behind (dark at night) dragged text under 4.5:1 at 0.45
+            .background(.background.opacity(contrast == .increased ? 0.9 : 0.6), in: RoundedRectangle(cornerRadius: Style.cardRadius))  // halfway between the old glass (0.45) and solid (0.72)
             .overlay(RoundedRectangle(cornerRadius: Style.cardRadius)
                 .strokeBorder(.primary.opacity(contrast == .increased ? 0.45 : 0.10), lineWidth: contrast == .increased ? 1 : 0.5))
     }
@@ -57,7 +57,7 @@ struct PanelGlass<S: Shape>: ViewModifier {
         // thick enough that the map behind doesn't wash out the text (ultra-thin failed the contrast
         // audit over busy streets); solid with Reduce Transparency, edged with Increase Contrast
         content
-            .background(solid ? AnyShapeStyle(.background) : AnyShapeStyle(.thickMaterial), in: shape)  // thick: bright streets and parks bled through regular and pulled text under 4.5:1
+            .background(solid ? AnyShapeStyle(.background) : AnyShapeStyle(.regularMaterial), in: shape)  // regular: the glassier look; cards carry the contrast
             .overlay(shape.stroke(contrast == .increased ? AnyShapeStyle(.primary.opacity(0.5)) : AnyShapeStyle(.separator), lineWidth: contrast == .increased ? 1 : 0.5))
     }
 }

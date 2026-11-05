@@ -38,6 +38,12 @@ public enum Movement {
         return Route(pts: pts, cum: cum, speeds: v.pathSpeeds ?? [], speed: moving ? v.speed : nil)
     }
 
+    /// Seconds of driving to assume `age` seconds after a fix: all of the first ones, then fewer and
+    /// fewer (stops and lights), never more than `taper`. Driven at full pace for minutes, a bus ran far
+    /// ahead of where it was, and the next fix pulled it back.
+    static let taper = 75.0
+    static func driving(_ age: Double) -> Double { taper * (1 - exp(-age / taper)) }
+
     /// Metres along the route after `secs`, at the step speeds (a missing step at `speed`, or 1.5 m/s).
     static func travelled(_ r: Route, _ secs: Double) -> Double {
         var d = 0.0, t = secs, i = 0
@@ -77,11 +83,12 @@ public enum Movement {
     public static func position(_ v: Vehicle, route: Route?, hold: Double, now: Date = Date()) -> (Double, Double) {
         guard let r = route else { return (v.latitude, v.longitude) }
         let age = v.positionAt.map { now.timeIntervalSince($0) } ?? 0
-        let secs = r.speed != nil ? min(max(0, age), maxDeadReckoning) : 0
+        let secs = r.speed != nil ? driving(min(max(0, age), maxDeadReckoning)) : 0
         let ahead = travelled(r, secs)
-        // held ahead of the fix: carry on from there at half pace (not frozen until the fix catches
-        // up: a bus that had stopped at a stop sat still on the map long after it drove off)
-        return point(r, at: hold > 0 ? max(ahead, hold + ahead * 0.5) : ahead)
+        // held ahead of the fix: creep on from there (not frozen: a bus that had stopped at a stop sat
+        // still long after it drove off), slowly enough that the reckoned bus catches up and passes it
+        // before the next fix, rather than the marker staying ahead and jumping back
+        return point(r, at: hold > 0 ? max(ahead, hold + ahead * 0.25) : ahead)
     }
 
     /// How far along the new route to hold a marker drawn at `drawn` (0 = don't hold).

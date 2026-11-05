@@ -1,6 +1,6 @@
 import Foundation
 
-/// A to B with buses, trolleys, metro and tram: walk to a stop, ride, at most one change, walk on.
+/// A to B with buses, trolleys, metro and tram: walk to a stop, ride, up to two changes (the second only when one is not enough), walk on.
 ///
 /// Built on the routes every line takes (from the stop index) and STASY's stations. Ride times are
 /// estimated from the distance between stops (buses) or stations (trains); waits are typical ones
@@ -168,6 +168,57 @@ public struct TripPlanner: Sendable {
                         if s2 != s { legs.append(walk(sp, places[s2]!, m)) }
                         legs += [leg(q, j, k), walk(places[pat.stops[k]]!, b, md)]
                         keep(t, legs)
+                    }
+                }
+            }
+        }
+        // two changes, only when one wasn't enough (slower to work out, and slower to ride)
+        if found.isEmpty {
+            struct Board { var minutes: Double; var from: String; var walk: Double }
+            var boards: [Int: [Int: Board]] = [:]   // pattern → stop index → best time to board there
+            for (s, arr) in first {
+                guard let sp = places[s] else { continue }
+                for (s2, m) in near(sp.lat, sp.lon, within: Self.maxTransferWalk) {
+                    for (q, j) in at[s2] ?? [] where patterns[q].line != patterns[arr.pattern].line {
+                        let t = arr.minutes + Self.walkMinutes(m) + Self.changePenalty + Self.typicalWait(patterns[q].mode)
+                        if boards[q]?[j].map({ t < $0.minutes }) ?? true { boards[q, default: [:]][j] = Board(minutes: t, from: s, walk: m) }
+                    }
+                }
+            }
+            struct Second { var minutes: Double; var pattern: Int; var board: Int; var alight: Int; var b: Board }
+            var second: [String: Second] = [:]
+            for (q, bs) in boards {
+                let pat = patterns[q], gap = pat.mode == .bus ? 2 : 1
+                var best: (base: Double, j: Int)? = nil
+                for k in pat.stops.indices {
+                    let jj = k - gap
+                    if jj >= 0, let b = bs[jj], best.map({ b.minutes - pat.cumulative[jj] < $0.base }) ?? true {
+                        best = (b.minutes - pat.cumulative[jj], jj)
+                    }
+                    guard let bb = best else { continue }
+                    let t = bb.base + pat.cumulative[k], s = pat.stops[k]
+                    if t < (first[s]?.minutes ?? .infinity), second[s].map({ t < $0.minutes }) ?? true {
+                        second[s] = Second(minutes: t, pattern: q, board: bb.j, alight: k, b: bs[bb.j]!)
+                    }
+                }
+            }
+            for (s, sec) in second {
+                guard let sp = places[s], let arr = first[sec.b.from], let fp = places[sec.b.from] else { continue }
+                for (s3, m) in near(sp.lat, sp.lon, within: Self.maxTransferWalk) {
+                    for (r, j) in at[s3] ?? [] where patterns[r].line != patterns[sec.pattern].line {
+                        guard let hits = destHits[r] else { continue }
+                        let pat = patterns[r]
+                        for (k, md) in hits where k > j + (pat.mode == .bus ? 1 : 0) {
+                            let t = sec.minutes + Self.walkMinutes(m) + Self.changePenalty + Self.typicalWait(pat.mode)
+                                + pat.cumulative[k] - pat.cumulative[j] + Self.walkMinutes(md)
+                            let mid = patterns[sec.pattern].stops[sec.board]
+                            var legs = [walk(a, places[arr.origin]!, arr.walk0), leg(arr.pattern, arr.board, arr.alight)]
+                            if mid != sec.b.from { legs.append(walk(fp, places[mid]!, sec.b.walk)) }
+                            legs.append(leg(sec.pattern, sec.board, sec.alight))
+                            if s3 != s { legs.append(walk(sp, places[s3]!, m)) }
+                            legs += [leg(r, j, k), walk(places[pat.stops[k]]!, b, md)]
+                            keep(t, legs)
+                        }
                     }
                 }
             }

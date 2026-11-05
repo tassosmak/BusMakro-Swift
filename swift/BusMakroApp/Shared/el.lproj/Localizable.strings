@@ -130,7 +130,7 @@
 "To" = "Προς";
 "Swap" = "Εναλλαγή";
 "Getting the bus network ready…" = "Προετοιμασία του δικτύου λεωφορείων…";
-"No trip found with at most one change. Try a place closer to a stop or station." = "Δεν βρέθηκε διαδρομή με έως μία μετεπιβίβαση. Δοκιμάστε ένα σημείο πιο κοντά σε στάση ή σταθμό.";
+"No trip found with up to two changes. Try a place closer to a stop or station." = "Δεν βρέθηκε διαδρομή με έως δύο μετεπιβιβάσεις. Δοκιμάστε ένα σημείο πιο κοντά σε στάση ή σταθμό.";
 "arrive %@" = "άφιξη %@";
 "Leave now" = "Φύγετε τώρα";
 "Leave in %lld min" = "Φύγετε σε %lld λεπτά";

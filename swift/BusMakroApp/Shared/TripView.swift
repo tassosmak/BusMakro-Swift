@@ -4,7 +4,7 @@ import MapKit
 import SwiftUI
 
 /// Plan a trip (☰ → Plan a Trip): from here (or anywhere) to a stop, station, address or place.
-/// Buses, trolleys, metro and tram, at most one change; the first wait is the real next arrival.
+/// Buses, trolleys, metro and tram, up to two changes; the first wait is the real next arrival.
 
 extension Model {
     var planner: TripPlanner? {
@@ -190,7 +190,7 @@ struct TripView: View {
                     note("Getting the bus network ready…")
                 } else if let trips {
                     if trips.isEmpty {
-                        note("No trip found with at most one change. Try a place closer to a stop or station.")
+                        note("No trip found with up to two changes. Try a place closer to a stop or station.")
                     }
                     ForEach(Array(trips.enumerated()), id: \.element.id) { i, t in
                         TripCard(trip: t, leaving: leaving, expanded: open == t.id) {

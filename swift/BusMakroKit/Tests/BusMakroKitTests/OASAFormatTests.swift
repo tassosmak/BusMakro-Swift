@@ -68,6 +68,35 @@ final class OASAOnlyMovementTests: XCTestCase {
     }
 }
 
+final class OvershootTests: XCTestCase {
+    /// A bus driven on from an old fix slows its guess (stops, lights): never minutes at full pace.
+    func testOldFixDoesNotRunFarAhead() {
+        let shape: [[Double]] = (0...60).map { [37.95 + 0.001 * Double($0), 23.70] }  // ~6.7 km
+        let fix = Date()
+        let v = Vehicle(id: "B", latitude: 37.95, longitude: 23.70, bearing: 0, positionAt: fix, variant: "go")
+            .onRoad(shape, start: nil)
+        let r = Movement.route(for: v)
+        let at = { (s: Double) in Movement.position(v, route: r, hold: 0, now: fix.addingTimeInterval(s)) }
+        let d20 = Geo.distance(37.95, 23.70, at(20).0, at(20).1), d240 = Geo.distance(37.95, 23.70, at(240).0, at(240).1)
+        XCTAssertGreaterThan(d20, 40, "still glides right after a fix")
+        XCTAssertLessThan(d240, 400, "four minutes on, not a kilometre ahead")
+        XCTAssertGreaterThan(at(240).0, at(120).0, "still forwards, never back")
+    }
+
+    /// A new fix a little behind the marker: it waits there, and the bus catches up within a fix or two.
+    func testHeldMarkerIsCaughtUp() {
+        let shape: [[Double]] = (0...30).map { [37.95 + 0.001 * Double($0), 23.70] }
+        let fix = Date()
+        let v = Vehicle(id: "B", latitude: 37.95, longitude: 23.70, bearing: 0, positionAt: fix, variant: "go").onRoad(shape, start: nil)
+        let r = Movement.route(for: v)!
+        let held = Movement.position(v, route: r, hold: 120, now: fix.addingTimeInterval(1))
+        XCTAssertGreaterThanOrEqual(Movement.along(r, held).d, 119, "no slide back")
+        let later = Movement.position(v, route: r, hold: 120, now: fix.addingTimeInterval(120))
+        let free = Movement.position(v, route: r, hold: 0, now: fix.addingTimeInterval(120))
+        XCTAssertEqual(Movement.along(r, later).d, Movement.along(r, free).d, accuracy: 1, "the reckoned bus has caught up")
+    }
+}
+
 final class OnceTests: XCTestCase {
     /// OASA lists a bus under each route it could be on: it shows once, at its freshest fix.
     func testEachBusOnce() {
