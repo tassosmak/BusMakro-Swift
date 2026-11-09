@@ -142,6 +142,8 @@ public struct StopLine: Identifiable, Hashable, Sendable {
     public var routeTypes: [String: String] = [:]
     /// No bus on the road: the timetable's next arrival here (a rough estimate).
     public var scheduled: Scheduled?
+    /// The bus on the road is the last one today (no more departures towards this stop).
+    public var lastToday = false
 
     public init(line: String, name: String, nameEnglish: String, lineCode: String, routeCodes: [String],
                 arrivalsMinutes: [Int], vehicles: [String]) {
@@ -154,4 +156,10 @@ public struct StopLine: Identifiable, Hashable, Sendable {
 public struct Scheduled: Hashable, Sendable {
     public let depart: Date
     public let arrive: Date
+    /// The last departure of the day that reaches this stop.
+    public var last = false
+
+    public init(depart: Date, arrive: Date, last: Bool = false) {
+        self.depart = depart; self.arrive = arrive; self.last = last
+    }
 }

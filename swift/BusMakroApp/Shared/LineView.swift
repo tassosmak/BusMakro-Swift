@@ -6,6 +6,8 @@ import TipKit
 /// order, with the buses between them), like the Mac app's line tabs.
 struct LineContent: View {
     @Bindable var model: Model
+    /// A circular line's half on the Route tab, once picked (nil: the one with your stop).
+    @State private var loopHalf: Int?
     /// "Wake me at my stop" chosen: the next stop tapped on the Route tab is where you get off.
 
     var body: some View {
@@ -76,6 +78,7 @@ struct LineContent: View {
                                     })
                             .appearing(i)
                     }
+                    if model.lineStop != nil { ReportProblemLink(model: model) }
                 }
             }
         }
@@ -92,6 +95,14 @@ struct LineContent: View {
                 }
                 .pickerStyle(.menu).labelsHidden()
                 .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            if let l = model.loopInfo {
+                // a circular line: out to where it turns back, or back from there (the two halves use different streets)
+                Picker("Way", selection: Binding(get: { half(l) }, set: { loopHalf = $0 })) {
+                    Text(String(localized: "To \(l.turnName)")).tag(0)
+                    Text(String(localized: "To \(l.start)")).tag(1)
+                }
+                .pickerStyle(.segmented).labelsHidden()
             }
             wakeBar
             routeList
@@ -113,16 +124,26 @@ struct LineContent: View {
         }
     }
 
+    /// Which half of a circular line the Route tab shows: the one with your stop, until you pick.
+    private func half(_ l: LoopInfo) -> Int {
+        if let h = loopHalf { return h }
+        guard let d = model.lineDetail, let vid = model.variantID, let v = d.variants[vid],
+              let s = model.lineStop, let i = v.stops.firstIndex(of: s) else { return 0 }
+        return i > l.turn ? 1 : 0
+    }
+
     private var routeList: some View {
         ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(spacing: 0) {
                     if let d = model.lineDetail, let vid = model.variantID, let v = d.variants[vid] {
-                        ForEach(Array(v.stops.enumerated()), id: \.offset) { i, sid in
+                        let shown = model.loopInfo.map { l in half(l) == 0 ? Array(0...l.turn) : Array(l.turn..<v.stops.count) } ?? Array(v.stops.indices)
+                        ForEach(shown, id: \.self) { i in
+                            let sid = v.stops[i]
                             let buses = model.vehicles.filter { $0.variant == vid && $0.nextStopID == sid }
                             ForEach(buses) { b in RouteBusRow(id: b.id) }
                             RouteStopRow(name: Names.place(d.stops[sid]?.name ?? sid, ""), id: sid, selected: sid == model.lineStop,
-                                         first: i == 0, last: i == v.stops.count - 1, wake: model.riding?.watch.stop == sid)
+                                         first: i == shown.first, last: i == shown.last, wake: model.riding?.watch.stop == sid)
                                 .id(sid)
                                 .onTapGesture {
                                     model.lineStop = sid; Task { await model.refreshLine(currentLine) }
@@ -430,8 +451,15 @@ struct TimetableList: View {
                             ForEach(Array(tt.enumerated()), id: \.offset) { vi, v in
                                 let ends = v.name.components(separatedBy: " - ")
                                 if vi > 0 { header(String(localized: "Also: \(Names.place(v.name, v.nameEnglish))")) }
-                                section(v.go, from: ends.first ?? v.name, key: "\(vi)g")
-                                section(v.come, from: ends.last ?? v.name, key: "\(vi)c")
+                                if vi == 0, v.come.isEmpty, let l = model.loopInfo {
+                                    // a circular line: OASA publishes only the start's times; from where it turns
+                                    // back, each bus is there about this long after leaving
+                                    section(v.go, from: l.start, key: "\(vi)g")
+                                    section(v.go.map { $0.addingTimeInterval(Double(l.minutes) * 60) }, from: l.turnName, key: "\(vi)c", estimated: true)
+                                } else {
+                                    section(v.go, from: ends.first ?? v.name, key: "\(vi)g")
+                                    section(v.come, from: ends.last ?? v.name, key: "\(vi)c")
+                                }
                             }
                         }
                     }
@@ -483,15 +511,22 @@ struct TimetableList: View {
             .heading()
     }
 
-    @ViewBuilder private func section(_ times: [Date], from place: String, key: String) -> some View {
+    @ViewBuilder private func section(_ times: [Date], from place: String, key: String, estimated: Bool = false) -> some View {
         if !times.isEmpty {
             // another day's timetable: all times plain, no "next"
             let now = today ? Date() : .distantPast
             let next = today ? times.first { $0 >= now } : nil
             header(today ? String(localized: "From \(Names.place(place, ""))  ·  \(times.filter { $0 >= now }.count) more today")
                          : String(localized: "From \(Names.place(place, ""))  ·  \(times.count) departures"))
+            if estimated {
+                Text("About: OASA lists only the start's times; these add the usual ride time to here.")
+                    .font(.scaled(10)).foregroundStyle(.subtle)
+            }
             let rows = stride(from: 0, to: times.count, by: 5).map { Array(times[$0..<min($0 + 5, times.count)]) }
-            ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+            // every row's identity is unique across the whole list (two sections each had a row 0, 1, …
+            // and a row tagged "next": the scrolling list dropped one of each pair, a row went blank)
+            ForEach(rows.indices.map { "\(key)#\($0)" }, id: \.self) { rid in
+                let row = rows[Int(rid.split(separator: "#").last!)!]
                 HStack(spacing: 0) {
                     ForEach(row, id: \.self) { t in
                         let isNext = t == next
@@ -507,8 +542,23 @@ struct TimetableList: View {
                     ForEach(0..<(5 - row.count), id: \.self) { _ in Color.clear.frame(maxWidth: .infinity) }
                 }
                 .frame(height: 30)
-                .id(row.contains { $0 == next } ? "next" : "\(key)\(row[0].timeIntervalSince1970)")
+                .id(key == "0g" && row.contains { $0 == next } ? "next" : "\(key)-\(row[0].timeIntervalSince1970)")
             }
         }
+    }
+}
+
+/// A circular line (824-826) on screen: where it starts, where it turns back, and about how long it takes there.
+struct LoopInfo {
+    let turn: Int, start: String, turnName: String, minutes: Int
+}
+
+extension Model {
+    var loopInfo: LoopInfo? {
+        // the variant on screen, or (no stop chosen yet, as in the Timetable tab) the line's main one
+        guard let d = lineDetail, let vid = variantID ?? d.variants.max(by: { $0.value.stops.count < $1.value.stops.count })?.key,
+              let v = d.variants[vid], let t = d.turn(of: v) else { return nil }
+        return LoopInfo(turn: t, start: Names.place(d.stops[v.stops[0]]?.name ?? "", ""),
+                        turnName: Names.place(d.stops[v.stops[t]]?.name ?? "", ""), minutes: d.minutes(of: v, to: t))
     }
 }

@@ -237,7 +237,8 @@ final class Model: NSObject, CLLocationManagerDelegate {
             guard case .stop(let s) = screen, s.id == stop.id else { return }
             // keep the timetable estimates already found (they don't change every 15 s)
             let known = Dictionary((stopLines ?? []).compactMap { l in l.scheduled.map { (l.line, $0) } }, uniquingKeysWith: { a, _ in a })
-            stopLines = fresh.map { var l = $0; if l.arrivalsMinutes.isEmpty { l.scheduled = known[l.line] }; return l }
+            let lastLive = Set((stopLines ?? []).filter(\.lastToday).map(\.line))
+            stopLines = fresh.map { var l = $0; if l.arrivalsMinutes.isEmpty { l.scheduled = known[l.line] } else { l.lastToday = lastLive.contains(l.line) }; return l }
             serviceDown = false; lastUpdated = .now; stopLinesSaved = nil
             ArrivalCache.save(stop: stop.id, fresh)
             Task { [oasa] in await oasa.observe(stop: stop.id, lines: fresh) }  // learn (History)
@@ -285,8 +286,23 @@ final class Model: NSObject, CLLocationManagerDelegate {
             for await (id, s) in group { if let s { out[id] = s } }
             return out
         }
+        // in the evening: a bus on the road with no more departures behind it is the last one today
+        var lastLive: Set<String> = []
+        var cal = Calendar(identifier: .gregorian); cal.timeZone = OASAClient.athens
+        let hour = cal.component(.hour, from: Date())
+        if hour >= 19 || hour < 3 {
+            let live = lines.filter { $0.arrivalsMinutes.count == 1 && !$0.lineCode.isEmpty }
+            lastLive = await withTaskGroup(of: String?.self) { group in
+                for l in live {
+                    group.addTask { [oasa] in await oasa.departuresLeft(lineCode: l.lineCode, routeTypes: l.routeTypes, stopID: stop) == 0 ? l.line : nil }
+                }
+                var out: Set<String> = []
+                for await id in group { if let id { out.insert(id) } }
+                return out
+            }
+        }
         guard case .stop(let s) = screen, s.id == stop else { return }
-        stopLines = lines.map { var l = $0; l.scheduled = found[l.line]; return l }
+        stopLines = lines.map { var l = $0; l.scheduled = found[l.line]; l.lastToday = lastLive.contains(l.line); return l }
             .sorted { a, b in
                 let ta = a.arrivalsMinutes.first.map { Double($0) * 60 } ?? a.scheduled.map { $0.arrive.timeIntervalSinceNow } ?? .infinity
                 let tb = b.arrivalsMinutes.first.map { Double($0) * 60 } ?? b.scheduled.map { $0.arrive.timeIntervalSinceNow } ?? .infinity
@@ -392,10 +408,15 @@ final class Model: NSObject, CLLocationManagerDelegate {
             timetableDay = day
             timetable = nil
         }
-        // that kind of day's timetable; without one (or the master code), OASA's "today"
+        // today: OASA's schedule for today, which leaves out trips cancelled for the day (218's 13:30 on
+        // a Saturday was in the weekly timetable but not running); other days: that kind of day's timetable
         var out: [Timetable] = []
+        if timetableWeekday == Self.weekdayToday {
+            out = await oasa.timetable(line: id, codes: lineCodes ?? [:])
+        }
         // OASA ignores the master code (any value gives the same timetable); many lines (810) have none
-        if let kind = timetableDay {
+        if !out.isEmpty {
+        } else if let kind = timetableDay {
             let master = masterCodes?[id] ?? "0"
             for v in variants {
                 if let d = try? await oasa.schedule(master: master, dayKind: kind, code: v.code), !(d.go.isEmpty && d.come.isEmpty) {

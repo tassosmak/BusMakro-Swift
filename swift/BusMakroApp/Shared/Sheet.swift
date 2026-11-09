@@ -168,12 +168,19 @@ struct Sheet: View {
                 }
             }
             if case .stop(let s) = model.screen {
-                Button { model.toggleFavourite(s) } label: {
-                    Image(systemName: model.isFavourite(s) ? "star.fill" : "star")
-                        .foregroundStyle(model.isFavourite(s) ? .yellow : .secondary)
-                        .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
-                }.buttonStyle(.plain)
-                .accessibilityLabel(model.isFavourite(s) ? "Remove from Favourites" : "Add to Favourites")
+                // star and share, the same pair as on a line
+                HStack(spacing: -2) {
+                    Button { model.toggleFavourite(s) } label: {
+                        headerIcon(model.isFavourite(s) ? "star.fill" : "star", tint: model.isFavourite(s) ? .yellow : .secondary)
+                    }.buttonStyle(.plain)
+                    .accessibilityLabel(model.isFavourite(s) ? "Remove from Favourites" : "Add to Favourites")
+                    let share = model.shareStopMessage(s)
+                    ShareLink(item: share.url, subject: Text("BusMakro"), message: Text(share.text)) {
+                        headerIcon("square.and.arrow.up", tint: .secondary).offset(y: -1.5)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text("Share This Stop"))
+                }
             }
         }
     }
@@ -248,6 +255,7 @@ struct Sheet: View {
                                 .buttonStyle(.plain)
                                 .appearing(i)
                         }
+                        ReportProblemLink(model: model)
                     }
                 }
             } else {

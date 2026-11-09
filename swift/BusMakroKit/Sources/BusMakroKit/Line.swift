@@ -198,3 +198,26 @@ extension OASAClient {
         return Dictionary(rows.filter { !$0.vehicle.isEmpty }.map { ($0.vehicle, $0.minutes) }, uniquingKeysWith: min)
     }
 }
+
+extension LineDetail {
+    /// A circular route (it ends where it starts, like 824-826): the stop where it turns back, the one
+    /// farthest from the start (824: Pl. Karaiskaki). nil for a route that goes from one end to another.
+    public func turn(of v: Variant) -> Int? {
+        guard v.stops.count > 4, let a = stops[v.stops.first!], let b = stops[v.stops.last!],
+              Geo.distance(a.lat, a.lon, b.lat, b.lon) < 300 else { return nil }
+        return (1..<(v.stops.count - 1)).max { i, j in
+            let p = stops[v.stops[i]], q = stops[v.stops[j]]
+            return (p.map { Geo.distance(a.lat, a.lon, $0.lat, $0.lon) } ?? 0) < (q.map { Geo.distance(a.lat, a.lon, $0.lat, $0.lon) } ?? 0)
+        }
+    }
+
+    /// About how long a bus takes from the first stop to stop `index` (stop to stop, at the usual pace).
+    public func minutes(of v: Variant, to index: Int) -> Int {
+        var m = 0.0
+        for i in 0..<min(index, v.stops.count - 1) {
+            guard let p = stops[v.stops[i]], let q = stops[v.stops[i + 1]] else { continue }
+            m += Geo.distance(p.lat, p.lon, q.lat, q.lon) * 1.1
+        }
+        return Int((m / OASAClient.pace / 60).rounded())
+    }
+}

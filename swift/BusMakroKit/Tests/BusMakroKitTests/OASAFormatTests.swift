@@ -111,3 +111,18 @@ final class OnceTests: XCTestCase {
         XCTAssertEqual(once.first { $0.id == "44578" }?.latitude, 3)
     }
 }
+
+final class CircularTests: XCTestCase {
+    /// A loop out to a far point and back: it turns at the far point; a line between two ends has no turn.
+    func testTurnOfALoop() {
+        var stops: [String: LineDetail.StopInfo] = [:]
+        let out = (0...5).map { i -> String in let id = "s\(i)"; stops[id] = .init(name: id, lat: 37.95 + 0.002 * Double(i), lon: 23.70); return id }
+        let back = (1...4).reversed().map { i -> String in let id = "b\(i)"; stops[id] = .init(name: id, lat: 37.95 + 0.002 * Double(i), lon: 23.701); return id }
+        let loop = LineDetail.Variant(headsign: "A - B (circular)", shape: [], stops: out + back + ["s0"])
+        let line = LineDetail.Variant(headsign: "A - B", shape: [], stops: out)
+        let d = LineDetail(id: "824", variants: ["l": loop, "o": line], stops: stops)
+        XCTAssertEqual(d.turn(of: loop), 5, "turns at the far end")
+        XCTAssertNil(d.turn(of: line), "a line between two ends doesn't turn")
+        XCTAssertGreaterThan(d.minutes(of: loop, to: 5), 0)
+    }
+}

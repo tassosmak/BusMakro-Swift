@@ -90,11 +90,13 @@ struct LineCard: View {
             let rest = line.arrivalsMinutes.dropFirst().prefix(2).map { Speak.minutes($0) }
             var parts = [m <= 1 ? String(localized: "arriving now") : String(localized: "in \(Speak.minutes(shown))"), String(localized: "live")]
             if !rest.isEmpty { parts.append(String(localized: "then \(rest.joined(separator: ", "))")) }
+            if line.lastToday { parts.append(String(localized: "Last bus today")) }
             if let g = History.shared.ghostRate(line: line.line), g >= 0.25 { parts.append(String(localized: "\(Int(g * 100))% of buses don't arrive")) }
             return Speak.join(parts)
         }
         if let s = line.scheduled {
-            return String(localized: "scheduled, arrives at \(Speak.time(s.arrive)), leaves the terminus at \(Speak.time(s.depart))")
+            let said = String(localized: "scheduled, arrives at \(Speak.time(s.arrive)), leaves the terminus at \(Speak.time(s.depart))")
+            return s.last ? Speak.join([said, String(localized: "Last bus today")]) : said
         }
         return String(localized: "No more buses today")
     }
@@ -119,12 +121,14 @@ struct LineCard: View {
     private var next: String {
         if line.arrivalsMinutes.isEmpty, let s = line.scheduled {
             let mins = max(0, Int(s.arrive.timeIntervalSinceNow / 60))
-            return String(localized: "Scheduled · leaves the terminus \(Self.clock.string(from: s.depart)) · in about \(mins) min")
+            let text = String(localized: "Scheduled · leaves the terminus \(Self.clock.string(from: s.depart)) · in about \(mins) min")
+            return s.last ? String(localized: "Last bus today") + " · " + text : text
         }
         if line.arrivalsMinutes.isEmpty { return String(localized: "No more buses today") }
         let rest = line.arrivalsMinutes.dropFirst().prefix(2).map { String(localized: "\($0) min") }
         // the next times first: the hints after them got cut off (and the ghost emoji drew as "?")
-        var hints: [String] = [rest.isEmpty ? String(localized: "Live") : String(localized: "then \(rest.joined(separator: ", "))")]
+        var hints: [String] = [line.lastToday ? String(localized: "Last bus today")
+                               : rest.isEmpty ? String(localized: "Live") : String(localized: "then \(rest.joined(separator: ", "))")]
         if let m = line.arrivalsMinutes.first, History.shared.learnedMinutes(line: line.line, minutes: m) != nil {
             hints.append(String(localized: "learned · OASA says \(m) min"))
         }
@@ -229,4 +233,22 @@ func favouriteSubtitle(_ lines: [StopLine]?) -> String? {
     let live = lines.filter { !$0.arrivalsMinutes.isEmpty }.sorted { $0.arrivalsMinutes[0] < $1.arrivalsMinutes[0] }.prefix(3)
     if live.isEmpty { return String(localized: "No live buses") }
     return live.map { "\($0.line) " + ($0.arrivalsMinutes[0] <= 0 ? String(localized: "now") : String(localized: "\($0.arrivalsMinutes[0]) min")) }.joined(separator: " · ")  // not "810 0 min"
+}
+
+/// "Report a problem": a small link at the end of a stop's or line's list. It opens an email with the
+/// line, stop, time and app version already written in.
+struct ReportProblemLink: View {
+    let model: Model
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        Button { openURL(model.reportURL()) } label: {
+            Label("Report a Problem", systemImage: "exclamationmark.bubble")
+                .font(.scaled(12)).foregroundStyle(.subtle)
+                .frame(maxWidth: .infinity, minHeight: 44)
+        }
+        .buttonStyle(.plain)
+        .padding(.top, 4)
+        .accessibilityHint(Text("Writes an email to the developer about this screen"))
+    }
 }

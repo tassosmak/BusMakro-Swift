@@ -336,3 +336,17 @@
 "Departure" = "Αναχώρηση";
 "Departure time" = "Ώρα αναχώρησης";
 "Take Me To…" = "Πήγαινέ με…";
+
+/* Circular lines (824-826) */
+"To %@" = "Προς %@";
+"About: OASA lists only the start's times; these add the usual ride time to here." = "Περίπου: ο ΟΑΣΑ δίνει μόνο τις ώρες της αφετηρίας· εδώ προστίθεται ο συνήθης χρόνος διαδρομής ως αυτή τη στάση.";
+
+/* 1.1 (5): last bus, live or timetable, report a problem, share a stop */
+"Last bus today" = "Τελευταίο λεωφορείο σήμερα";
+"Report a Problem" = "Αναφορά προβλήματος";
+"Writes an email to the developer about this screen" = "Γράφει email στον δημιουργό για αυτή την οθόνη";
+"What's wrong? (for example: a time that's off, a bus that never came, a missing stop)" = "Τι δεν πάει καλά; (για παράδειγμα: λάθος ώρα, λεωφορείο που δεν ήρθε, στάση που λείπει)";
+"a problem" = "πρόβλημα";
+"Meet me at %@ (stop %@)." = "Συναντιόμαστε στη στάση %@ (%@).";
+"Lines: %@." = "Γραμμές: %@.";
+"Share This Stop" = "Κοινοποίηση στάσης";
