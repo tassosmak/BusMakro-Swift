@@ -188,7 +188,8 @@ extension Model {
                 }
             }
             self?.watchTask = nil
-            self?.keepRunningInBackground(false)
+            // a followed trip still needs it (turned off here, the trip froze with the app suspended)
+            if self?.followed == nil { self?.keepRunningInBackground(false) }
         }
     }
 }

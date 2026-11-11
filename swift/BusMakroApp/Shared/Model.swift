@@ -131,7 +131,12 @@ final class Model: NSObject, CLLocationManagerDelegate {
             if let c = userLocation ?? stopsOrigin { await loadStops(near: c, force: true) }
             if homeTab == .favourites { await loadFavourites() }
         case .stop(let s): await loadStopLines(s)
-        case .line(let id, _): await refreshLine(id)
+        case .line(let id, _):
+            // opened offline, its route never came (and it was taken for "not running"): fetch it now
+            if lineDetail == nil, let d = try? await transit.detail(line: id), case .line(id, _) = screen {
+                lineDetail = d; lineMissing = false
+            }
+            await refreshLine(id)
         case .station: break  // timetable only, nothing to fetch
         }
     }
@@ -414,7 +419,8 @@ final class Model: NSObject, CLLocationManagerDelegate {
             // switched to another line meanwhile: this one's route must not land on it
             guard !Task.isCancelled, case .line(id, _) = self.screen else { return }
             self.lineDetail = detail
-            self.lineMissing = self.lineDetail == nil
+            // no route: "not running" only when we could ask (offline it's just not loaded yet)
+            self.lineMissing = self.lineDetail == nil && self.online
             if Flags.on(.routeChanges), let now = self.lineDetail {
                 // in the background: the usual route, to see whether today's differs
                 Task { [transit = self.transit] in

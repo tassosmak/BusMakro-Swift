@@ -168,6 +168,12 @@ extension Model {
         return nil
     }
 
+    /// At launch the line list may not be in yet: "X95" from a link is only matched to OASA's "Χ95"
+    /// (Greek Χ) through it, so without it the line opened empty, as "not running".
+    private func waitForLines() async {
+        for _ in 0..<40 where lines.isEmpty { try? await Task.sleep(for: .milliseconds(250)) }
+    }
+
     func follow(_ link: AppLink) async {
         switch link {
         case .stop(let id), .sharedStop(let id, _):
@@ -176,9 +182,11 @@ extension Model {
             if let s = knownStop(id) { searchActive = false; open(s) }
         case .line(let id):
             searchActive = false
+            await waitForLines()
             openLine(id, at: nil)
         case .bus(let line, let stopID, let bus, _):
             searchActive = false
+            await waitForLines()
             var stop: Stop?
             if let stopID {
                 for _ in 0..<40 where knownStop(stopID) == nil { try? await Task.sleep(for: .milliseconds(250)) }

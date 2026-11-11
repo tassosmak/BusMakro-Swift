@@ -382,6 +382,8 @@ struct TripView: View {
         if case .here = from, model.userLocation == nil {
             trips = nil
             for _ in 0..<10 where model.userLocation == nil { try? await Task.sleep(for: .milliseconds(500)) }
+            // (a newer plan went out while waiting, from somewhere else: it decides)
+            guard gen == planGen else { return }
             if model.userLocation == nil { noLocation = true; return }
         }
         noLocation = false

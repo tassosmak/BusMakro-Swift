@@ -280,14 +280,15 @@ struct TripMapView: View {
         // draw in: ~0.45 s a leg, a short walk faster
         let start = Date.now
         let total = 0.45 * n
-        while drawn < n {
+        while drawn < n, !Task.isCancelled {
             let t = Date.now.timeIntervalSince(start) / total
             drawn = min(n, Self.ease(t) * n)
             try? await Task.sleep(for: .milliseconds(16))
         }
         // then the walking dots march on, for as long as the screen is open: 12 times a second is
         // smooth enough, and each step redraws the whole map (30 a second was hard on the battery)
-        guard trip.legs.contains(where: { $0.mode == .walk }) else { return }
+        // (not in Low Power Mode: the phone halves the frame rate, and it's only decoration)
+        guard trip.legs.contains(where: { $0.mode == .walk }), !LowPower.shared.on else { return }
         while !Task.isCancelled {
             phase += 1.5
             try? await Task.sleep(for: .milliseconds(85))
