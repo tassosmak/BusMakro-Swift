@@ -72,12 +72,12 @@ struct StationExitsRow: View {
                             .font(.scaled(12, .semibold))
                         if free > 0 {
                             Label(String(localized: "\(free) step-free"), systemImage: "figure.roll")
-                                .font(.scaled(11, .semibold)).foregroundStyle(.green)
+                                .font(.scaled(11, .semibold)).foregroundStyle(Color.liveText)
                         }
                         let lifts = StationLift.at(id).count
                         if lifts > 0 {
                             Label(lifts == 1 ? String(localized: "1 lift") : String(localized: "\(lifts) lifts"), systemImage: "arrow.up.arrow.down")
-                                .font(.scaled(11, .semibold)).foregroundStyle(.orange)
+                                .font(.scaled(11, .semibold)).foregroundStyle(Color.laterText)
                         }
                         Spacer()
                         Image(systemName: "chevron.down").font(.scaled(11, .semibold)).foregroundStyle(.tertiary)
@@ -257,7 +257,7 @@ struct PlaceInfoSheet: View {
             Section("Entrances") {
                 ForEach(exits) { e in
                     Button { dismiss(); model.mapFocus = e.coord } label: {
-                        HStack { ExitPin(stepFree: e.stepFree); Text(e.shown); Spacer(); if e.stepFree { Text("Step-free").font(.caption).foregroundStyle(.green) } }
+                        HStack { ExitPin(stepFree: e.stepFree); Text(e.shown); Spacer(); if e.stepFree { Text("Step-free").font(.caption).foregroundStyle(Color.liveText) } }
                     }
                     .foregroundStyle(.primary)
                 }
@@ -290,8 +290,8 @@ struct PlaceInfoSheet: View {
             Spacer()
             Group {
                 switch v {
-                case .yes: Label(count > 0 ? "\(count)" : String(localized: "Yes"), systemImage: "checkmark.circle.fill").foregroundStyle(.green)
-                case .limited: Label("Limited", systemImage: "exclamationmark.circle.fill").foregroundStyle(.orange)
+                case .yes: Label(count > 0 ? "\(count)" : String(localized: "Yes"), systemImage: "checkmark.circle.fill").foregroundStyle(Color.liveText)
+                case .limited: Label("Limited", systemImage: "exclamationmark.circle.fill").foregroundStyle(Color.laterText)
                 case .no: Label("No", systemImage: "xmark.circle.fill").foregroundStyle(.red)
                 case nil: Text("Unknown").foregroundStyle(.tertiary)
                 }

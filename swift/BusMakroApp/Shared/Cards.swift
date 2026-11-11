@@ -30,7 +30,7 @@ struct StopCard: View {
             if let m = metres {
                 VStack(alignment: typeSize.isAccessibilitySize ? .leading : .trailing, spacing: 2) {
                     Text(Geo.format(metres: m)).font(Style.rounded(20))
-                        .foregroundStyle(closest ? .orange : .primary)
+                        .foregroundStyle(closest ? Color.laterText : .primary)
                     if m <= 2500 {  // "~192 min walk" helped no one: farther stops show just the distance
                         Text("~\(max(1, Int((m / 80).rounded()))) min walk")
                             .font(.scaled(11)).foregroundStyle(.subtle)
@@ -74,7 +74,7 @@ struct LineCard: View {
             if !typeSize.isAccessibilitySize { Spacer(minLength: 8) }
             Text(eta)
                 .font(Style.rounded(18, .bold))
-                .foregroundStyle(!line.arrivalsMinutes.isEmpty ? Color.green : line.scheduled != nil ? Color.orange : Color.secondary)
+                .foregroundStyle(!line.arrivalsMinutes.isEmpty ? Color.liveText : line.scheduled != nil ? Color.laterText : Color.secondary)
                 .contentTransition(.numericText(countsDown: true))  // rolls to the new value, like the Mac app
                 .animation(.snappy, value: eta)  // (the transition needs an animation: updates came without one, so it jumped)
         }

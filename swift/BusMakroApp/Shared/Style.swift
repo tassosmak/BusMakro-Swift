@@ -147,9 +147,12 @@ struct GlassGroup<Content: View>: View {
 struct TintedGlass: ViewModifier {
     let color: Color
     var radius: CGFloat = 8
+    @Environment(\.accessibilityReduceTransparency) private var solid
+    @Environment(\.colorSchemeContrast) private var contrast
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
-        if #available(iOS 26, macOS 26, *), Flags.on(.liquidGlass) {
+        // Reduce Transparency or Increase Contrast: the flat colour (its text contrast is the checked one)
+        if #available(iOS 26, macOS 26, *), Flags.on(.liquidGlass), !solid, contrast != .increased {
             content.glassEffect(.regular.tint(color.opacity(0.9)), in: shape)
         } else {
             content.background(color, in: shape)
@@ -197,13 +200,15 @@ struct RoundButton: View {
 struct LineBadge: View {
     let line: String
     var width: CGFloat = 58
+    @Environment(\.accessibilityReduceTransparency) private var solid
+    @Environment(\.colorSchemeContrast) private var contrast
     static let blue = Color(red: 0.0, green: 0.40, blue: 0.92)  // white text at 4.5:1
     var body: some View {
         let text = Text(line)
             .font(.scaled(15, .bold, design: .rounded))
             .padding(.horizontal, 6).padding(.vertical, 2)
             .frame(minWidth: width, minHeight: 28)  // grows with the text size (a fixed box cut "040" off)
-        if #available(iOS 26, macOS 26, *), Flags.on(.liquidGlass) {
+        if #available(iOS 26, macOS 26, *), Flags.on(.liquidGlass), !solid, contrast != .increased {
             // a coloured pane of glass: blue for buses, yellow for trolleys (dark text on the yellow)
             let trolley = TripColors.isTrolley(line)
             text.foregroundStyle(trolley ? Color.black : .white)
@@ -246,4 +251,12 @@ struct TipGlass: ViewModifier {
     func body(content: Content) -> some View {
         if #available(iOS 26, macOS 26, *), Flags.on(.liquidGlass) { content } else { content.tipBackground(.thinMaterial) }
     }
+}
+
+/// Green and orange for text: the system's are about 2:1 on a light panel (live times, timetable
+/// times, "Leave in 4 min"), under the 3:1 even big bold text needs. In light mode, darker shades
+/// (4.1–4.6:1 measured on the glass); in dark mode, the system colours (they're bright on dark).
+extension Color {
+    static let liveText = Color(UIColor { $0.userInterfaceStyle == .dark ? .systemGreen : UIColor(red: 0.106, green: 0.498, blue: 0.227, alpha: 1) })   // #1B7F3A
+    static let laterText = Color(UIColor { $0.userInterfaceStyle == .dark ? .systemOrange : UIColor(red: 0.702, green: 0.361, blue: 0.0, alpha: 1) })  // #B35C00
 }

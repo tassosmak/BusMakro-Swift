@@ -619,9 +619,11 @@ struct Presenters: ViewModifier {
 
 /// A live bus's disc: green tinted glass with Liquid Glass, flat green otherwise (#198754).
 struct BusGlass: ViewModifier {
+    @Environment(\.accessibilityReduceTransparency) private var solid
+    @Environment(\.colorSchemeContrast) private var contrast
     func body(content: Content) -> some View {
         let green = Color(red: 0.10, green: 0.53, blue: 0.33)
-        if #available(iOS 26, macOS 26, *), Flags.on(.liquidGlass) {
+        if #available(iOS 26, macOS 26, *), Flags.on(.liquidGlass), !solid, contrast != .increased {
             content.glassEffect(.regular.tint(green.opacity(0.9)), in: Circle())
         } else {
             content.background(green, in: Circle())

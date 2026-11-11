@@ -437,7 +437,7 @@ struct TripCard: View {
                         if let first = trip.rides.first {
                             HStack(spacing: 4) {
                                 if first.waitIsLive { PulseDot() }
-                                Text(leaveText).font(.scaled(12, .semibold)).foregroundStyle(.orange)
+                                Text(leaveText).font(.scaled(12, .semibold)).foregroundStyle(Color.laterText)
                             }
                         }
                     }
@@ -559,7 +559,7 @@ struct TripCard: View {
                     // each change's wait: the real next bus or train when known, else a typical one
                     Text(leg.waitIsLive ? (leg.mode == .bus ? String(localized: "Next bus in \(leg.wait) min · live") : String(localized: "Next train in \(leg.wait) min · timetable"))
                                         : String(localized: "Wait about \(leg.wait) min"))
-                        .font(.scaled(11, .semibold)).foregroundStyle(leg.waitIsLive ? Color.green : .secondary)
+                        .font(.scaled(11, .semibold)).foregroundStyle(leg.waitIsLive ? Color.liveText : .secondary)
                     Button(leg.mode == .bus ? String(localized: "Open the stop") : String(localized: "Open the station")) { onOpen(leg) }
                         .font(.scaled(12, .semibold)).padding(.top, 2)
                 }

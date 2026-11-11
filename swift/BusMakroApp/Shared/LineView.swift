@@ -257,7 +257,7 @@ struct WakeSheet: View {
             List {
                 if let waking {
                     Section {
-                        Label("Waking you before \(waking)", systemImage: "alarm.fill").foregroundStyle(.orange)
+                        Label("Waking you before \(waking)", systemImage: "alarm.fill").foregroundStyle(Color.laterText)
                         Button("Don't Wake Me", role: .destructive) { choose(nil) }
                     }
                 }
@@ -426,8 +426,8 @@ struct ArrivalCard: View {
 
     private var delay: (String, Color) {
         guard let d = item.vehicle.delaySeconds else { return ("", .secondary) }
-        if abs(d) < 60 { return (String(localized: "On time"), .green) }
-        return ((d > 0 ? "+" : "") + String(localized: "\(d / 60) min"), d > 0 ? .orange : .blue)
+        if abs(d) < 60 { return (String(localized: "On time"), .liveText) }
+        return ((d > 0 ? "+" : "") + String(localized: "\(d / 60) min"), d > 0 ? .laterText : .blue)
     }
 }
 
@@ -455,7 +455,7 @@ struct RouteStopRow: View {
                 HStack(spacing: 6) {
                     Text("Stop \(id)").font(.scaled(11)).foregroundStyle(.subtle)
                     if temporary {
-                        Text("Temporary").font(.scaled(9, .bold)).textCase(.uppercase).foregroundStyle(.orange)
+                        Text("Temporary").font(.scaled(9, .bold)).textCase(.uppercase).foregroundStyle(Color.laterText)
                             .padding(.horizontal, 5).padding(.vertical, 1).background(Color.orange.opacity(0.15), in: Capsule())
                     }
                 }
@@ -486,7 +486,7 @@ struct RouteBusRow: View {
                     .frame(width: 22, height: 22).background(.green, in: Circle())
             }
             .frame(width: 22)
-            Text("Bus \(id)").font(.scaled(12, .semibold)).foregroundStyle(.green)
+            Text("Bus \(id)").font(.scaled(12, .semibold)).foregroundStyle(Color.liveText)
             Spacer()
         }
         .padding(.horizontal, 6)
@@ -627,7 +627,7 @@ struct TimetableList: View {
                         let isNext = t == next
                         Text(Self.fmt.string(from: t))
                             .font(Style.rounded(15, isNext ? .bold : .regular))
-                            .foregroundStyle(isNext ? Color.green : t < now ? Color.secondary.opacity(0.35) : Color.primary)
+                            .foregroundStyle(isNext ? Color.liveText : t < now ? Color.secondary.opacity(0.35) : Color.primary)
                             .frame(maxWidth: .infinity).frame(height: 24)
                             .background(isNext ? Color.green.opacity(0.22) : .clear, in: Capsule())
                             .padding(.horizontal, 4)
