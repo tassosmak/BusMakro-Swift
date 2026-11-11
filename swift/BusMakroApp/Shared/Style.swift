@@ -1,6 +1,7 @@
 import SwiftUI
 #if canImport(UIKit)
 import UIKit
+import TipKit
 #endif
 
 /// The Mac app's look, as SwiftUI: the same sizes, radii, fonts and colours (oasa/config.py, widgets.py).
@@ -39,11 +40,34 @@ extension ShapeStyle where Self == Color {
 
 struct CardBackground: ViewModifier {
     @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceTransparency) private var solid
     func body(content: Content) -> some View {
-        content
-            .background(.background.opacity(contrast == .increased ? 0.9 : 0.6), in: RoundedRectangle(cornerRadius: Style.cardRadius))  // halfway between the old glass (0.45) and solid (0.72)
-            .overlay(RoundedRectangle(cornerRadius: Style.cardRadius)
-                .strokeBorder(.primary.opacity(contrast == .increased ? 0.45 : 0.10), lineWidth: contrast == .increased ? 1 : 0.5))
+        if #available(iOS 26, macOS 26, *), Flags.on(.liquidGlass), contrast != .increased, !solid, scheme == .light {
+            // light mode: each row is a pane of clear glass itself, its rim catching the light
+            // (not in dark mode: iOS 27 draws the glass's own rim bright white there, a frame round every row)
+            let shape = RoundedRectangle(cornerRadius: Style.cardRadius, style: .continuous)
+            let dark = scheme == .dark
+            content
+                .glassEffect(.clear.tint(.white.opacity(dark ? 0.05 : 0.18)), in: shape)
+                // the rim: a hairline, bright along the top where the light falls, fading down the sides
+                // (no shadow: with the glass's own edge it made the border thick and smudgy)
+                .overlay(shape.strokeBorder(LinearGradient(colors: dark ? [.clear]  // dark mode: the glass's own edge is enough (a white frame stood out)
+                                                                  : [.white.opacity(0.9), .white.opacity(0.1), .white.opacity(0.3)],
+                                                           startPoint: .top, endPoint: .bottom), lineWidth: 0.5))
+        } else if Flags.on(.liquidGlass), contrast != .increased, !solid {
+            // Liquid Glass: the rows sit on the glass itself, like Find My: a faint sheen, no fill
+            content
+                .background(.white.opacity(scheme == .light ? 0.28 : 0.06), in: RoundedRectangle(cornerRadius: Style.cardRadius))
+                // light mode: a brighter edge and a soft shadow, so each row stands out from the glass
+                .overlay(RoundedRectangle(cornerRadius: Style.cardRadius).strokeBorder(.white.opacity(scheme == .light ? 0.85 : 0.10), lineWidth: scheme == .light ? 1 : 0.5))
+                .shadow(color: .black.opacity(scheme == .light ? 0.07 : 0), radius: 6, y: 2)
+        } else {
+            content
+                .background(.background.opacity(contrast == .increased ? 0.9 : 0.6), in: RoundedRectangle(cornerRadius: Style.cardRadius))  // halfway between the old glass (0.45) and solid (0.72)
+                .overlay(RoundedRectangle(cornerRadius: Style.cardRadius)
+                    .strokeBorder(.primary.opacity(contrast == .increased ? 0.45 : 0.10), lineWidth: contrast == .increased ? 1 : 0.5))
+        }
     }
 }
 
@@ -73,11 +97,13 @@ struct PanelGlass<S: Shape>: ViewModifier {
 /// The app's glass (glass() in widgets.py): thin material, rounded, with a separator-coloured hairline.
 struct Glass<S: Shape>: ViewModifier {
     let shape: S
+    /// Lights up and gives under the finger (Liquid Glass); off for labels that aren't buttons.
+    var interactive = true
     @Environment(\.accessibilityReduceTransparency) private var solid
     @Environment(\.colorSchemeContrast) private var contrast
     func body(content: Content) -> some View {
         if #available(iOS 26, macOS 26, *), Flags.on(.liquidGlass), !solid {
-            content.glassEffect(.regular.interactive(), in: shape)
+            content.glassEffect(interactive ? .regular.interactive() : .regular, in: shape)
         } else {
             material(content)
         }
@@ -92,8 +118,43 @@ struct Glass<S: Shape>: ViewModifier {
 
 extension View {
     func card() -> some View { modifier(CardBackground()) }
-    func glass<S: Shape>(_ shape: S) -> some View { modifier(Glass(shape: shape)) }
+    func glass<S: Shape>(_ shape: S, interactive: Bool = true) -> some View { modifier(Glass(shape: shape, interactive: interactive)) }
+    /// The big filled button (Continue): Liquid Glass's prominent style when that's on.
+    @ViewBuilder func prominentButton() -> some View {
+        if #available(iOS 26, macOS 26, *), Flags.on(.liquidGlass) {
+            buttonStyle(.glassProminent)
+        } else {
+            buttonStyle(.borderedProminent).buttonBorderShape(.roundedRectangle(radius: 14))
+        }
+    }
     func panelGlass<S: Shape>(_ shape: S) -> some View { modifier(PanelGlass(shape: shape)) }
+}
+
+/// Glass shapes near each other that blend and morph together (Liquid Glass); a plain group otherwise.
+struct GlassGroup<Content: View>: View {
+    var spacing: CGFloat = 10
+    @ViewBuilder let content: Content
+    var body: some View {
+        if #available(iOS 26, macOS 26, *), Flags.on(.liquidGlass) {
+            GlassEffectContainer(spacing: spacing) { content }
+        } else {
+            content
+        }
+    }
+}
+
+/// A coloured badge or sign: a pane of tinted Liquid Glass when that's on, a flat colour otherwise.
+struct TintedGlass: ViewModifier {
+    let color: Color
+    var radius: CGFloat = 8
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        if #available(iOS 26, macOS 26, *), Flags.on(.liquidGlass) {
+            content.glassEffect(.regular.tint(color.opacity(0.9)), in: shape)
+        } else {
+            content.background(color, in: shape)
+        }
+    }
 }
 
 /// A round glass button with an SF Symbol (float_button in widgets.py).
@@ -136,13 +197,21 @@ struct RoundButton: View {
 struct LineBadge: View {
     let line: String
     var width: CGFloat = 58
+    static let blue = Color(red: 0.0, green: 0.40, blue: 0.92)  // white text at 4.5:1
     var body: some View {
-        Text(line)
+        let text = Text(line)
             .font(.scaled(15, .bold, design: .rounded))
-            .foregroundStyle(.white)
             .padding(.horizontal, 6).padding(.vertical, 2)
             .frame(minWidth: width, minHeight: 28)  // grows with the text size (a fixed box cut "040" off)
-            .background(Color(red: 0.0, green: 0.40, blue: 0.92), in: RoundedRectangle(cornerRadius: 8))  // white text at 4.5:1
+        if #available(iOS 26, macOS 26, *), Flags.on(.liquidGlass) {
+            // a coloured pane of glass: blue for buses, yellow for trolleys (dark text on the yellow)
+            let trolley = TripColors.isTrolley(line)
+            text.foregroundStyle(trolley ? Color.black : .white)
+                .glassEffect(.regular.tint((trolley ? Color(red: 0.98, green: 0.70, blue: 0.10) : Self.blue).opacity(0.9)),
+                             in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+        } else {
+            text.foregroundStyle(.white).background(Self.blue, in: RoundedRectangle(cornerRadius: 8))
+        }
     }
 }
 
@@ -169,5 +238,12 @@ extension Font {
         // change, and the audit counted it as fixed): in-between sizes take the nearest style
         let nearest = styles.min { abs($0.0 - size) < abs($1.0 - size) }!
         return .system(nearest.1, design: design, weight: weight)
+    }
+}
+
+/// A tip's background: the system's own Liquid Glass when that's on, the thin material otherwise.
+struct TipGlass: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 26, macOS 26, *), Flags.on(.liquidGlass) { content } else { content.tipBackground(.thinMaterial) }
     }
 }

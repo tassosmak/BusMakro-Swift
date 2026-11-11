@@ -117,7 +117,7 @@ struct TripMapView: View {
                 .font(.system(size: 17, weight: .semibold))
                 .contentTransition(.symbolEffect(.replace))
                 .frame(width: 44, height: 44)
-                .background(.ultraThinMaterial, in: Circle())
+                .glass(Circle())
         }
         .buttonStyle(PressScale())
         .accessibilityLabel(satellite ? Text("Show the map") : Text("Show satellite view"))
@@ -138,7 +138,7 @@ struct TripMapView: View {
             }
         }
         .padding(.horizontal, 10).padding(.vertical, 6)
-        .background(.ultraThinMaterial, in: Capsule())
+        .glass(Capsule(), interactive: false)
         .opacity(stepsShown ? 1 : 0)
         .padding(.bottom, 18)  // clear of the Maps logo
     }
@@ -244,7 +244,7 @@ struct TripMapView: View {
                                     .frame(height: 150).clipShape(RoundedRectangle(cornerRadius: 12))
                                     .overlay(alignment: .topLeading) {
                                         Text(leg.mode == .bus ? "The stop" : "The station").font(.scaled(10, .semibold))
-                                            .padding(.horizontal, 6).padding(.vertical, 3).background(.ultraThinMaterial, in: Capsule()).padding(6)
+                                            .padding(.horizontal, 6).padding(.vertical, 3).glass(Capsule(), interactive: false).padding(6)
                                     }
                                     .transition(.scale(scale: 0.95).combined(with: .opacity))
                             }

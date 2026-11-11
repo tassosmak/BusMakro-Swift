@@ -77,21 +77,9 @@ struct ContentView: View {
             }
         }
         .overlay { SideMenu(open: $menuOpen, onMetroMap: { model.showMetroMap = true }, onSettings: { model.showSettings = true }, onTrip: { model.showTrip = true }, onPlace: { model.takeMe(to: $0) }, trips: Flags.on(.savedTrips) ? model.savedTrips : [], onSavedTrip: { t in model.searchActive = false; model.pendingTrip = t; model.showTrip = true }, onDebug: { showDebug = true }) }
-        .fullScreenCoverOrSheet(isPresented: $model.showMetroMap) { MetroMapView() }
-        .sheet(isPresented: $model.showLineBrowser) { LineBrowser(model: model) }
-        .sheet(isPresented: $model.showNotices) { NoticesSheet(model: model) }
         .ignoresSafeArea(.keyboard)
         .preferredColorScheme(mapStyle == "light" ? .light : mapStyle == "dark" ? .dark : nil)
-        .sheet(isPresented: $model.showSettings) { SettingsView(model: model) }
-        .sheet(isPresented: $model.showTrip) { TripView(model: model) }
-        .sheet(isPresented: $showDebug) { DebugView(model: model) }
-        .fullScreenCoverOrSheet(isPresented: $model.showWelcome) {
-            Onboarding(model: model) {
-                UserDefaults.standard.set(true, forKey: "onboarded")
-                model.showWelcome = false
-                model.askLocation()
-            }
-        }
+        .modifier(Presenters(model: model, showDebug: $showDebug))
         .onChange(of: model.stopIndex == nil) { if let r = visibleRegion { regionStops = model.stops(in: r) } }
         .task {
             if let link = links.pending { links.pending = nil; Task { await model.follow(link) } }  // launched from a quick action
@@ -205,7 +193,7 @@ struct ContentView: View {
                     .font(.footnote.weight(.medium))
                     .foregroundStyle(.secondary)
                     .padding(.horizontal, 12).padding(.vertical, 6)
-                    .background(.thinMaterial.opacity(0.7), in: Capsule())
+                    .glass(Capsule(), interactive: false)
                     .transition(.opacity)
             }
         }
@@ -230,16 +218,17 @@ struct ContentView: View {
     private var mapButtons: some View {
         HStack {
             Spacer()
-            VStack(spacing: 10) {
+            GlassGroup { VStack(spacing: 10) {
                 PanelReader(panel: panel) { p in
-                RoundButton(symbol: p.height <= 66 ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right",
+                let folded = p.height <= 66
+                RoundButton(symbol: folded ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right",
                             help: "Expand the map") {
                     withAnimation(.spring(response: 0.36, dampingFraction: 1)) { p.height = p.height <= 66 ? 360 : 66 }
                 }
                 }
                 RoundButton(symbol: "location", help: "Locate Me") { locate() }
                 layersButton
-            }
+            } }
             .opacity(model.searchActive ? 0 : 1)
             .animation(.spring(response: 0.36, dampingFraction: 1), value: model.searchActive)
         }
@@ -455,7 +444,7 @@ struct BusMarker: View {
             }
             .foregroundStyle(.white)
             .frame(width: 27, height: 27)
-            .background(Color(red: 0.10, green: 0.53, blue: 0.33), in: Circle())  // #198754
+            .modifier(BusGlass())
             .overlay(Circle().stroke(pinned ? Color.orange : .white, lineWidth: 2))
             .background(Circle().fill(Color.orange.opacity(pinned ? 0.4 : 0)).frame(width: 37, height: 37))
             .shadow(color: .black.opacity(0.3), radius: 3, y: 1)
@@ -491,7 +480,7 @@ struct StopNameTag: View {
             .font(.system(size: 9, weight: .semibold))
             .lineLimit(1)
             .padding(.horizontal, 6).padding(.vertical, 2.5)
-            .glass(Capsule())
+            .glass(Capsule(), interactive: false)
             .fixedSize()
             .accessibilityHidden(true)  // the pin already says "Stop …"
     }
@@ -508,8 +497,8 @@ struct StopPin: View {
             Image(systemName: "bus.fill")
                 .font(.system(size: size * 0.48, weight: .semibold)).foregroundStyle(.white)
                 .frame(width: size, height: size)
-                .background(tint, in: RoundedRectangle(cornerRadius: size * 0.3))
-                .overlay(RoundedRectangle(cornerRadius: size * 0.3).stroke(.white, lineWidth: 1.5))
+                .modifier(TintedGlass(color: tint, radius: size * 0.3))
+                .overlay(RoundedRectangle(cornerRadius: size * 0.3, style: .continuous).stroke(.white.opacity(Flags.on(.liquidGlass) ? 0.8 : 1), lineWidth: Flags.on(.liquidGlass) ? 1 : 1.5))
             Rectangle().fill(tint).frame(width: 2, height: selected ? 8 : 5)
         }
         .shadow(color: .black.opacity(0.3), radius: 2, y: 1)
@@ -603,5 +592,39 @@ private struct StationCamera: ViewModifier {
                 withAnimation(.smooth(duration: 0.7)) { camera = .region(MKCoordinateRegion(center: c, span: MKCoordinateSpan(latitudeDelta: 0.0015, longitudeDelta: 0.0015))) }
                 model.mapFocus = nil
             }
+    }
+}
+
+/// The app's other sheets (a modifier of its own, to keep the main body small enough for the compiler).
+struct Presenters: ViewModifier {
+    @Bindable var model: Model
+    @Binding var showDebug: Bool
+    func body(content: Content) -> some View {
+        content
+            .fullScreenCoverOrSheet(isPresented: $model.showMetroMap) { MetroMapView() }
+            .sheet(isPresented: $model.showLineBrowser) { LineBrowser(model: model) }
+            .sheet(isPresented: $model.showNotices) { NoticesSheet(model: model) }
+            .sheet(isPresented: $model.showSettings) { SettingsView(model: model) }
+            .sheet(isPresented: $model.showTrip) { TripView(model: model) }
+            .sheet(isPresented: $showDebug) { DebugView(model: model) }
+            .fullScreenCoverOrSheet(isPresented: $model.showWelcome) {
+                Onboarding(model: model) {
+                    UserDefaults.standard.set(true, forKey: "onboarded")
+                    model.showWelcome = false
+                    model.askLocation()
+                }
+            }
+    }
+}
+
+/// A live bus's disc: green tinted glass with Liquid Glass, flat green otherwise (#198754).
+struct BusGlass: ViewModifier {
+    func body(content: Content) -> some View {
+        let green = Color(red: 0.10, green: 0.53, blue: 0.33)
+        if #available(iOS 26, macOS 26, *), Flags.on(.liquidGlass) {
+            content.glassEffect(.regular.tint(green.opacity(0.9)), in: Circle())
+        } else {
+            content.background(green, in: Circle())
+        }
     }
 }

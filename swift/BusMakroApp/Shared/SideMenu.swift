@@ -143,7 +143,7 @@ struct MetroMapView: View {
             .overlay(alignment: .bottom) {
                 Text("Map: STASY S.A.").font(.scaled(11)).foregroundStyle(.secondary)
                     .padding(.horizontal, 10).padding(.vertical, 4)
-                    .background(.thinMaterial, in: Capsule()).padding(.bottom, 10)
+                    .glass(Capsule(), interactive: false).padding(.bottom, 10)
             }
             .environment(\.colorScheme, .light)  // the map is a light image: keep the title and Done readable
             .navigationTitle("Metro Map")

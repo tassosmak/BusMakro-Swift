@@ -42,7 +42,7 @@ struct WelcomeView: View {
             Button(action: onContinue) {
                 Text("Continue").font(.scaled(17, .semibold)).frame(maxWidth: .infinity).frame(minHeight: 50)
             }
-            .buttonStyle(.borderedProminent).buttonBorderShape(.roundedRectangle(radius: 14))
+            .prominentButton()
             .padding(.horizontal, 32).appearing(9)
             Button(notificationTitle) { notificationsTapped() }
                 .font(.scaled(13)).padding(.top, 12).padding(.bottom, 24)
@@ -125,7 +125,7 @@ struct SavePlacesQuestion: View {
             Button { onAnswer(true) } label: {
                 Text("Add Home and Work").font(.scaled(17, .semibold)).frame(maxWidth: .infinity).frame(minHeight: 50)
             }
-            .buttonStyle(.borderedProminent).buttonBorderShape(.roundedRectangle(radius: 14))
+            .prominentButton()
             .padding(.horizontal, 32)
             Button("Not Now") { onAnswer(false) }
                 .font(.scaled(15)).padding(.top, 14).padding(.bottom, 24)

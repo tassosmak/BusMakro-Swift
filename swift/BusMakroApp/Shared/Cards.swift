@@ -76,6 +76,7 @@ struct LineCard: View {
                 .font(Style.rounded(18, .bold))
                 .foregroundStyle(!line.arrivalsMinutes.isEmpty ? Color.green : line.scheduled != nil ? Color.orange : Color.secondary)
                 .contentTransition(.numericText(countsDown: true))  // rolls to the new value, like the Mac app
+                .animation(.snappy, value: eta)  // (the transition needs an animation: updates came without one, so it jumped)
         }
         .padding(.horizontal, 12).padding(.vertical, 6)
         .frame(maxWidth: .infinity, minHeight: 58, alignment: .leading)

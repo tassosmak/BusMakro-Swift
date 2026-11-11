@@ -19,14 +19,18 @@ struct TopBar: View {
     private var expanded: Bool { searching || !text.isEmpty }
 
     var body: some View {
-        HStack(alignment: .top, spacing: 8) {
+        GlassGroup(spacing: 8) { HStack(alignment: .top, spacing: 8) {
             VStack(spacing: 0) {
             HStack(spacing: 8) {
                 // ☰ opens the side menu (where the magnifier was)
                 Button(action: onMenu) {
                     Image(systemName: "line.3.horizontal").font(.scaled(16, .medium))
-                        .foregroundStyle(.primary).frame(width: 28, height: Style.barHeight).contentShape(Rectangle())
+                        .foregroundStyle(.primary).frame(width: 28, height: Style.barHeight)
+                        // a 44 pt target (28 was easy to miss): the extra reaches into the bar's edge and the gap
+                        .padding(.leading, 8).padding(.trailing, 8).contentShape(Rectangle())
                 }.buttonStyle(.plain).accessibilityLabel("Menu")
+                .padding(.leading, -8).padding(.trailing, -8)  // the icon stays where it was
+                .zIndex(1)  // above the search field, which would take the overlap
                 TextField("Search stops or lines", text: $text)
                     .textFieldStyle(.plain)
                     .font(.scaled(13))
@@ -54,7 +58,7 @@ struct TopBar: View {
                 RoundButton(symbol: "arrow.clockwise", help: "Refresh", spinning: refreshing, action: onRefresh)
                     .transition(.opacity.combined(with: .scale(scale: 0.6)))
             }
-        }
+        } }
         .animation(.easeInOut(duration: 0.28), value: expanded)
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)  // the bar is one fixed-height capsule over the map
     }

@@ -93,7 +93,7 @@ struct LineContent: View {
                         Text(model.lineStop == nil ? String(localized: "Pick a stop on the Route tab.") : String(localized: "No buses on the way."))
                             .font(.scaled(12)).foregroundStyle(.subtle).padding(.top, 20)
                     }
-                    if !rows.isEmpty { TipView(BusButtonsTip(), arrowEdge: .bottom).tipBackground(.thinMaterial) }
+                    if !rows.isEmpty { TipView(BusButtonsTip(), arrowEdge: .bottom).modifier(TipGlass()) }
                     ForEach(Array(rows.enumerated()), id: \.element.id) { i, a in
                         ArrivalCard(item: a, watching: model.watches[a.vehicle.id].flatMap { $0.kind != .alert || $0.notified ? nil : $0.stops },  // normal again once notified
                                     onWatch: { BusButtonsTip().invalidate(reason: .actionPerformed); model.watch(a.vehicle.id, stops: $0) },
@@ -305,7 +305,7 @@ struct ArrivalCard: View {
         HStack(alignment: .center, spacing: 10) {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 6) {
-                    Text(time).font(Style.rounded(20)).contentTransition(.numericText(countsDown: true))
+                    Text(time).font(Style.rounded(20)).contentTransition(.numericText(countsDown: true)).animation(.snappy, value: time)
                     if item.official { PulseDot(fast: item.seconds < 90) }
                 }
                 Text((item.stopsAway == 0 ? String(localized: "next stop") : item.stopsAway == 1 ? String(localized: "1 stop away") : String(localized: "\(item.stopsAway) stops away"))

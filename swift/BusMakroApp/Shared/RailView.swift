@@ -93,7 +93,7 @@ struct RailBadge: View {
         Text(line)
             .font(.system(size: small ? 10 : 13, weight: .heavy, design: .rounded)).foregroundStyle(.white)
             .frame(minWidth: small ? 22 : 34).frame(height: small ? 16 : 24).padding(.horizontal, small ? 2 : 4)
-            .background(Rail.shared?.line(line)?.tint ?? .gray, in: RoundedRectangle(cornerRadius: small ? 4 : 6))
+            .modifier(TintedGlass(color: Rail.shared?.line(line)?.tint ?? .gray, radius: small ? 4 : 6))
             .accessibilityLabel(Text(Rail.shared?.line(line)?.shown ?? line))
     }
 }
