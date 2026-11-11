@@ -1,6 +1,6 @@
 # BusMakro App Store listing
 
-Paste into App Store Connect → iOS App Version 1.0. Use the language menu (top right, "Greek") to switch to English.
+Paste into App Store Connect → iOS App Version 1.1. Use the language menu (top right, "Greek") to switch to English.
 
 ## Greek (Ελληνικά)
 
@@ -14,10 +14,12 @@ Paste into App Store Connect → iOS App Version 1.0. Use the language menu (top
 • Κοντινές στάσεις: ανοίγει στις στάσεις γύρω σου. Μετακίνησε τον χάρτη για να δεις οποιαδήποτε περιοχή.
 • Γραμμές: η διαδρομή, οι στάσεις με τη σειρά, τα λεωφορεία ανάμεσά τους και το δρομολόγιο κάθε ημέρας.
 • Ειδοποιήσεις: πάτησε το καμπανάκι και θα σε ειδοποιήσουμε όταν το λεωφορείο είναι λίγες στάσεις μακριά, ακόμα και με κλειδωμένο κινητό.
-• Ακολούθησε ένα λεωφορείο: ο χάρτης μένει πάνω του όσο κινείται.
+• Ακολούθησε ένα λεωφορείο: ο χάρτης μένει πάνω του όσο κινείται, με αντίστροφη μέτρηση στην οθόνη κλειδώματος και στο Dynamic Island.
+• Ξύπνα με στη στάση μου: δόνηση μία στάση πριν από τη δική σου, και ξανά όταν φτάσεις.
+• Κοινοποίηση: στείλε ένα λεωφορείο ή μια στάση σε φίλο, με σύνδεσμο που ανοίγει την εφαρμογή εκεί.
 • Μετρό και τραμ: γραμμές, σταθμοί και πόσο συχνά περνούν οι συρμοί.
 • Σχεδιασμός διαδρομής: από όπου είσαι προς οποιαδήποτε στάση, σταθμό ή διεύθυνση, με λεωφορείο, μετρό και τραμ.
-• Αγαπημένα: κράτα τις στάσεις και τις γραμμές σου ένα πάτημα μακριά, και στο widget της αρχικής οθόνης.
+• Αγαπημένα: κράτα τις στάσεις και τις γραμμές σου ένα πάτημα μακριά, και σε widgets στην αρχική οθόνη και στην οθόνη κλειδώματος.
 • Χωρίς σήμα: οι τελευταίοι χρόνοι που είδες μένουν αποθηκευμένοι, για όταν είσαι στο μετρό.
 • Αναζήτηση στα ελληνικά ή με λατινικούς χαρακτήρες.
 
@@ -40,10 +42,12 @@ BusMakro shows when your bus is coming and where it is right now.
 • Stops near you: opens on the stops around you. Move the map to explore any area.
 • Lines: the route, its stops in order, the buses between them, and the timetable for any day.
 • Bus alerts: tap the bell and get notified when your bus is a few stops away, even with the phone locked.
-• Follow a bus: the map stays on it as it moves.
+• Follow a bus: the map stays on it as it moves, with a countdown on the Lock Screen and in the Dynamic Island.
+• Wake me at my stop: a buzz one stop before yours, and again when you arrive.
+• Share: send a bus or a stop to a friend, with a link that opens the app right there.
 • Metro and tram: lines, stations and how often trains run.
 • Trip planner: from where you are to any stop, station or address, by bus, metro and tram.
-• Favourites: your stops and lines one tap away, and on a Home Screen widget.
+• Favourites: your stops and lines one tap away, and on Home Screen and Lock Screen widgets.
 • Offline: the last times you saw are saved, for when you're underground.
 • Search in Greek or Latin letters.
 
@@ -72,7 +76,7 @@ BusMakro needs no account. It shows live public transport in Athens, Greece (OAS
 
 Outside Athens there are no nearby stops. To review from anywhere: tap the search bar and type a line such as 040 or a stop such as Syntagma, or move the map to central Athens.
 
-Bus alerts: open a line, then tap the bell on an approaching bus. The app keeps using location ("While Using") after the screen locks only while an alert is on, to notify you when the bus is a few stops away.
+Bus alerts: open a line, then tap the bell on an approaching bus. Follow a bus with the target button to start its Live Activity. Wake me (alarm clock button) buzzes one stop before the chosen stop. The app keeps using location after the screen locks only while an alert, a followed bus or wake me is on.
 
 ## App Privacy (data types)
 
