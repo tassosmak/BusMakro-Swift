@@ -58,6 +58,24 @@ extension Model {
         guard let u = userLocation else { TripLive.update(f, model: self); return }
         func metres(_ p: TripPlanner.Place) -> Double { Geo.distance(u.latitude, u.longitude, p.lat, p.lon) }
 
+        // catching up: with no fix for a while (underground, phone in a bag) the trip can be stuck on
+        // an earlier step while you're already riding a later leg. If you're on a later ride's route,
+        // past its first stop, jump to it (a real ride home → M3 stayed on "get on the metro").
+        // Not while you're still on the current ride's route (two rides can share a road).
+        let current = f.leg
+        let onCurrent = current.mode != .walk
+            && (current.path.isEmpty ? [current.from, current.to] : current.path).contains { metres($0) < 160 }
+        for j in (f.step + 1)..<max(f.step + 1, f.trip.legs.count) where !onCurrent && f.trip.legs[j].mode != .walk {
+            let l = f.trip.legs[j]
+            let path = l.path.isEmpty ? [l.from, l.to] : l.path
+            if let (k, d) = path.enumerated().map({ ($0.offset, metres($0.element)) }).min(by: { $0.1 < $1.1 }),
+               k >= 1, d < 120 {
+                for skipped in f.step..<j { f.warned.insert(skipped); f.arrivedSent.insert(skipped) }  // no late buzzes for rides already over
+                f.step = j
+                f.passed[j] = max(f.passed[j] ?? 0, k)
+            }
+        }
+
         var moved = true
         while moved, f.step < f.trip.legs.count {
             moved = false
@@ -83,7 +101,9 @@ extension Model {
                         f.warned.insert(i)
                         post("trip-next-\(i)", Self.wake(stopName: leg.to.name, now: false))
                     }
-                    if left == 0, d < 70 {
+                    // at the last stop: a bus stop is a point, a station a big place whose exits
+                    // can be well away from its point
+                    if left == 0, d < (leg.mode == .bus ? 70 : 160) {
                         if !f.arrivedSent.contains(i) {
                             f.arrivedSent.insert(i)
                             post("trip-at-\(i)", Self.wake(stopName: leg.to.name, now: true))

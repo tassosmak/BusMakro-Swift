@@ -25,10 +25,14 @@ enum TripFare {
             return (airportBus, String(localized: "airport bus ticket"))
         }
         // a ride must start within the 90 minutes: count the tickets needed
-        var tickets = 1, started = 0.0, elapsed = 0.0
+        // (the 90 minutes start when the first ride's ticket is validated, not at the front door)
+        var tickets = 1, started: Double? = nil, elapsed = 0.0
         for leg in trip.legs {
             elapsed += Double(leg.wait)
-            if leg.mode != .walk, elapsed - started > 90 { tickets += 1; started = elapsed }
+            if leg.mode != .walk {
+                if let s = started, elapsed - s > 90 { tickets += 1; started = elapsed }
+                else if started == nil { started = elapsed }
+            }
             elapsed += Double(leg.minutes)
         }
         return (ticket * Double(tickets), tickets == 1 ? String(localized: "90-min ticket") : String(localized: "\(tickets) tickets"))
