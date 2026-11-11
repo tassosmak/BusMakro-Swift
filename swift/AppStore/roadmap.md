@@ -85,6 +85,7 @@
 - **Thessaloniki:** works as a hidden Debug experiment (staseis-rt), not planned as a feature yet
 - **Crowding hints** and **delay history** from OASA's arrival data
 - **VoiceOver rotors** (jump between stops on a route, between live buses)
+- **Android:** shelved for now. Plan when picked up: BusMakroKit compiled with the Swift Android SDK (shared logic), screens rebuilt in Jetpack Compose, Google Maps or MapLibre, ongoing notifications for Live Activities, Glance widgets; about 2–3 months for the 1.1 features. Needs an Android phone for background location and notifications
 
 ## Parked
 
