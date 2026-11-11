@@ -49,7 +49,11 @@ struct CardBackground: ViewModifier {
             let shape = RoundedRectangle(cornerRadius: Style.cardRadius, style: .continuous)
             let dark = scheme == .dark
             content
-                .glassEffect(.clear.tint(.white.opacity(dark ? 0.05 : 0.18)), in: shape)
+                // a light material with a white sheen, not glassEffect: iOS 27 draws glass in a layer of
+                // its own that the panel's rounded edge doesn't clip, so rows scrolled past the bottom
+                // showed outside the panel. A material is clipped like everything else.
+                .background(.white.opacity(dark ? 0.05 : 0.30), in: shape)
+                .background(.ultraThinMaterial, in: shape)
                 // the rim: a hairline, bright along the top where the light falls, fading down the sides
                 // (no shadow: with the glass's own edge it made the border thick and smudgy)
                 .overlay(shape.strokeBorder(LinearGradient(colors: dark ? [.clear]  // dark mode: the glass's own edge is enough (a white frame stood out)
