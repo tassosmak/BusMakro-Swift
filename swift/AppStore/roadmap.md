@@ -1,153 +1,93 @@
 # BusMakro roadmap
 
-1.0 is live on the App Store (November 2026). This is what each next version brings.
+1.0 is live on the App Store (November 2026). 1.1 was submitted on 11 November 2026 and is waiting for review. This is what each next version brings.
 
 ---
 
-## 1.1: fixes and live trips (submit ~10–12 November)
+## 1.1: fixes and live trips (in review)
 
-**Status:** TestFlight build 3. The fixes made since then need to be moved in before submitting.
+**Status:** build 1.1 (5) submitted to App Review on 11 November 2026, released manually once approved. Screenshots, description, What's New and review notes are in this folder; the privacy policy (background location while following a bus) is live.
 
 ### New
 - **Live Activity:** follow a bus and see its countdown on the Lock Screen and in the Dynamic Island
-- **Wake me at my stop:** a ⏰ button on each bus card. It buzzes one stop before yours and again at your stop, and it gets through Focus.
-- **Lock Screen widgets:** your stop's next buses
-- **Share a bus:** a link that opens the app on that line, at that stop, following that bus (with a web page for friends without the app)
-- **Trip planner:** leave now or at a time you choose
-- **Take Me To…:** one menu for Home and Work
-- **First-time tips** for the bell and Follow buttons
-- **Rating prompt** after 3 days of use, never during an alert
+- **Wake me at my stop:** a buzz one stop before yours and again at your stop, through Focus
+- **Lock Screen widgets** with your stop's next buses
+- **Share a bus or a stop:** a link that opens the app there (a web page for friends without it)
+- **Trip planner:** leave now or at a time you choose; Take Me To… Home or Work
+- **Circular lines:** pick a direction on the Route tab
+- **"Last bus today"**, live times green and timetable times orange, **Report a Problem**
+- First-time tips; a rating prompt after 3 days of use
 
 ### Fixes
-- Arrivals and timetables came back empty after OASA changed its data format
-- Buses glide again on the map when the live feed is missing
-- Each bus shows once (it was duplicated for every route)
-- Buses no longer run ahead on the map and jump back
-- Wake me:
-  - buzzes even if the bus passed your stop between two readings;
-  - works for a bus that turns round at the end of the line;
-  - a watch that never reaches your stop ends after 30 minutes
-- No double alerts, and no Live Activities left on the Lock Screen
-- Alerts and Live Activities use the app's language
-- The version number reads 1.1 (it said 1.0)
-- Route names and schedules are no longer cut off; the panel and cards have better contrast
-
-### To move in from the 1.2 work (fixes)
-- The full-size panel no longer hides the last stops
-- Smoother panel drag (less lag)
-- Dragging the panel no longer opens "Browse a line…" by mistake
-- A timetable row no longer disappears while scrolling
-
-### Before submitting
-- [ ] Build 3 passes beta review and testers try it for a few days
-- [ ] Push the privacy policy to GitHub (background location)
-- [ ] App Store "What's New" text in English and Greek
+- Today's timetable follows OASA's schedule for the day (cancelled trips no longer show)
+- Arrivals and timetables work again after OASA changed its data
+- Buses glide on the map, no longer run ahead and jump back, and show once
+- Wake me works when a bus turns round at the end of the line; no double alerts or leftover Live Activities
+- The version reads 1.1; names and times are no longer cut off; better contrast
 
 ---
 
-## 1.2: your daily commute (TestFlight late November, App Store early–mid December)
+## 1.2: your daily commute (TestFlight next, App Store December)
 
-**Status:** built and on the developer's phone; not committed or in TestFlight yet.
+**Status:** done and committed on `swiftui`; not in TestFlight yet.
 
 ### New
-- **Service alerts:**
-  - a ⚠ button beside "Browse a line…" opens OASA's notices;
-  - affected lines show a ⚠;
-  - planned trips show notices about their buses;
-  - notifications for new notices on your lines and for strikes;
-  - swipe a notice away if it doesn't affect you (it can be shown again from Settings)
-- **Offline:** routes, stops, timetables, alerts and nearby stops work with no signal (live times need a connection)
-- **Saved trips:** ★ a trip in the planner, then plan it in one tap from the planner or the side menu
-- **Siri and Shortcuts:**
-  - "When should I leave for [trip]?";
-  - "Any problems on the [line]?";
-  - an Open Saved Trip action
-- **Control Center buttons** (iOS 18): Next Buses, Take Me Home, Plan a Trip. They also work on the Lock Screen and the Action button.
-- **Redesigned Home Screen widgets:**
-  - clear background;
-  - big countdowns, destinations and "then N min";
-  - layouts for small, medium and large;
-  - readable in clear and tinted styles
-- **Lines browser:** search, your lines, and all lines by type (trolleys, express, airport, night, buses), instead of one long menu of about 300 lines
-- **Circular lines** (162 of them, like 824–826):
-  - the Route tab splits into the two directions;
-  - the timetable adds estimated times from where the bus turns round
-- **Trip planner:**
-  - trips with two changes when one isn't enough;
-  - tells you when it can't find your location (it used to spin forever)
-- **Panel:** tap the handle to open it full size
+- **Trip map:** the trip step by step on a map, with walking directions, which side of the street the stop is on, a colour per mode, satellite view and Look Around
+- **Follow This Trip:** a Live Activity that steps through the trip and buzzes before each change; it catches up after the metro (no GPS underground)
+- **Trip planner:** Bus / Metro / Tram filters, sorting (fastest, fewest changes, least walking), fares (90-minute ticket, airport fares), recent trips, saved trips, share a trip, trips with two changes
+- **Recent searches** at home
+- **Stations and stops:** entrances and lifts on the map (OpenStreetMap) and an ⓘ sheet with the stop number and accessibility details
+- **Service notices:** OASA's notices, ⚠ on affected lines and planned trips, notifications for your lines and strikes, swipe away what doesn't affect you
+- **Temporary routes:** stops not served today and temporary stops
+- **Lines browser:** search, your lines, all lines by type
+- **Offline:** routes, stops, timetables, notices and nearby stops without signal
+- **Siri and Shortcuts**, **Control Center buttons** (iOS 18), **redesigned widgets**
+- **Exact metro times** again, with a note while STASY's timetable is old
 
-### Polish
-- Haptics: the panel snapping into place, swipe-to-hide, saving a trip, picking a line
-- Animated notice and star buttons; smooth sheet and list transitions (Reduce Motion respected)
-- A lighter, glassier panel
+### Fixes and polish
+- Two bug hunts (about 18 fixes), among them: a line opened offline stuck as "not running"; wake me turning off background location during a followed trip; links opening before the line list loaded; fares counted from the front door
+- Accessibility: green and orange times darker in light mode (4.1–4.6:1, was about 2:1)
+- Haptics, animated buttons, smoother panel; opening a stop animates; a larger ☰ button
 
 ### Before submitting
-- [ ] Commit, then set the version to 1.2
-- [ ] Test on the phone: notifications, offline (airplane mode), Siri, Control Center
-- [ ] Privacy policy: background checks for service notices
-- [ ] New App Store screenshots and promo video with the 1.1 and 1.2 features
+- [ ] Set the version to 1.2, build 1.2 (6) for TestFlight (Liquid Glass and Thessaloniki stay off)
+- [ ] What's New in English and Greek
+- [ ] Privacy policy: Follow This Trip's background location; background checks for new notices
+- [ ] App Store screenshots with the trip map, Follow This Trip, ⓘ and notices
+- [ ] A metro ride to check Follow This Trip catching up after the tunnel
 
 ---
 
-## 1.3: routine and reach (early 2027, plan)
+## 1.3: Liquid Glass (early 2027, plan)
 
-### Planned
-- **Commute reminders:** "Your 040 leaves in 5 min", every weekday at a time you choose
-- **Saved-trip widget:** "Leave in 6 min for the 040" on the Home Screen
-- **Metro and tram widget:** next trains at a station
+### Headline
+- **Liquid Glass design** (built, behind its flag): glass panel, rows (bright top rim in light mode, a faint sheen in dark), glass line badges (yellow for trolleys), glass stop pins and buses, the map buttons and search bar blending together, rolling minutes
+  - [ ] Rows scrolled past the panel's bottom show outside it on iOS 27 (test with Xcode 27)
+  - [ ] Check the frame where the panel shrinks
+  - [ ] A last look in light and dark mode, with Reduce Transparency and Increase Contrast
+
+### Candidates
+- **Loading placeholders:** shimmering row outlines while times load, instead of an empty panel
+- **Commute reminders:** "Your 040 leaves in 5 min", on the days and times you choose
+- **"Arrive by"** in the trip planner
+- **Saved-trip widget** and a **metro / tram widget**
+- **Countdown underground** for Follow This Trip (on hold)
+
+### Money (maybe)
+- **BusMakro Plus** (reminders, Watch app, extra widgets, icons) or a **tip jar**; the core app stays free
+
+---
+
+## Later
+
 - **Apple Watch app:** next buses, and wake me as a tap on your wrist
-- **Liquid Glass design:** finish the `glass` branch
-- **Battery:** low-accuracy location while a plain Notify Me alert is on
+- **iPad and Mac layouts**
+- **Thessaloniki:** works as a hidden Debug experiment (staseis-rt), not planned as a feature yet
+- **Crowding hints** and **delay history** from OASA's arrival data
+- **VoiceOver rotors** (jump between stops on a route, between live buses)
 
-### Money
-- **BusMakro Plus**, a lifetime unlock or small yearly price: commute reminders, the Watch app, extra widgets, alternate icons. The core app stays free.
-- **Tip jar** in Settings
+## Parked
 
----
-
-## 1.4: getting around Athens (spring 2027, plan)
-
-### Planned
-- **Tourist mode:**
-  - the airport, Piraeus port, Rafina and Lavrio ports, and the main sights (Acropolis, Syntagma, Plaka, Monastiraki) as one-tap destinations;
-  - English-first wording;
-  - tips on fares and tickets
-- **Fares and tickets:** what a trip costs (90-minute ticket, airport ticket, daily and 5-day passes) and where to buy or top up an Athena Card
-- **Accessibility info:** which stations have lifts, step-free routes in the trip planner, and the low-floor buses OASA marks
-- **Walking directions** to the first stop and from the last, drawn on the map
-- **Bike and scooter legs**, if a public feed for them is available
-- **Trip planner:** "arrive by" a time, as well as "leave at"
-
-### Quality
-- Finish the accessibility audit (contrast, Dynamic Type, VoiceOver on the map)
-- Tests for wake me, alerts, offline and two-change trips
-
----
-
-## 1.5: bigger screens and more cities (summer 2027, plan)
-
-### Planned
-- **iPad layout:** the map with a side panel, Split View, keyboard shortcuts
-- **Mac:** a proper Mac version of the same app (it already builds for macOS)
-- **Thessaloniki (OASTH):**
-  - a city switch;
-  - live buses if OASTH grants API access, timetables and routes otherwise;
-  - the Thessaloniki metro
-- **CarPlay:** the next buses at your saved stops, and wake me on the car screen (for taxi and car commuters who switch to the bus or metro)
-- **Crowding hints:** how full buses usually are at that time, learned from OASA's arrival data
-
-### Growth
-- **Sharing:**
-  - a weekly "your commute" summary (time spent, buses caught);
-  - share a trip with friends, not just a bus
-- **Feedback in the app:** report a wrong time or stop, which helps fix data quickly
-- **Localisation:** wording checked by native speakers; maybe more languages for tourists (French, German, Italian)
-
----
-
-## Maybe later
-- Live train positions for the metro, if STASY publishes them
-- Ferry and suburban railway (Proastiakos) times
-- A web version for desktops
-
+- **Proastiakos:** no open data, and Hellenic Train's timetable search is behind bot protection. Possible only if they publish GTFS (or answer a request for it)
+- **Private code repo:** first move the website (`docs/`) to the tassosmak.github.io repo, keeping the same URLs
+- **Proper-case stop names:** people know OASA's names as written on the signs
