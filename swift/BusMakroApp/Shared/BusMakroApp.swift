@@ -1,3 +1,4 @@
+import BusMakroKit
 import SwiftUI
 import TipKit
 
@@ -8,13 +9,23 @@ struct BusMakroApp: App {
     #endif
 
     init() {
-        try? Tips.configure([.displayFrequency(.immediate)])
+        // first, before anything loads: which city's buses (an experiment, Debug only)
+        City.current = Flags.on(.thessaloniki) ? .thessaloniki : .athens
+        if Flags.on(.tips) { try? Tips.configure([.displayFrequency(.immediate)]) }
         RatingPrompt.noteUse()
         Diagnostics.shared.start()
         LiveBus.endLeftovers()
+        TripLive.endLeftovers()
     }
+
+    @Environment(\.scenePhase) private var phase
 
     var body: some Scene {
         WindowGroup { ContentView() }  // follows Text Size all the way, Accessibility sizes included (the map's buttons cap their own)
+            .onChange(of: phase) { _, p in if p == .background { AlertNotices.schedule() } }
+            .backgroundTask(.appRefresh(AlertNotices.task)) {  // a few times a day: new notices about your lines
+                await AlertNotices.background()
+                AlertNotices.schedule()
+            }
     }
 }

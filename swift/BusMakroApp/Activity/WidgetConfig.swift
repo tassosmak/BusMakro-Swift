@@ -116,8 +116,15 @@ enum WidgetTimetable {
         var best: [Direction] = []
         for v in variants {
             let days = (try? await oasa.scheduleDays(code: v.code)) ?? []
-            guard let kind = OASAClient.day(for: weekday, in: days)?.code,
-                  let d = try? await oasa.schedule(master: master, dayKind: kind, code: v.code) else { continue }
+            // today: OASA's schedule for today (it leaves out trips cancelled for the day)
+            let today = Calendar.current.component(.weekday, from: Date())
+            let isToday = weekday == (today + 5) % 7 + 1
+            let daily = isToday ? try? await oasa.dailySchedule(code: v.code) : nil
+            let d: (go: [Date], come: [Date])
+            if let daily, !(daily.go.isEmpty && daily.come.isEmpty) { d = daily }
+            else if let kind = OASAClient.day(for: weekday, in: days)?.code,
+                    let w = try? await oasa.schedule(master: master, dayKind: kind, code: v.code) { d = w }
+            else { continue }
             // the variant's name is "START - END": going leaves START, coming back leaves END
             let ends = v.name.components(separatedBy: " - ")
             let dirs = [Direction(name: ends.first ?? v.name, times: d.go), Direction(name: ends.count > 1 ? ends[1] : "", times: d.come)]

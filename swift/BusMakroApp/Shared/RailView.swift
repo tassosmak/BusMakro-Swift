@@ -9,6 +9,7 @@ extension Rail {
     /// The newest timetable the phone has: the one shipped with the app (Rail.json, from
     /// tools/build_rail.py), or a later one downloaded by `refresh()`.
     static let shared: Rail? = {
+        guard City.current.isAthens else { return nil }  // Athens's metro and tram only
         let shipped = Bundle.main.url(forResource: "Rail", withExtension: "json")
             .flatMap { try? Data(contentsOf: $0) }.flatMap { try? Rail.load($0) }
         let saved = (try? Data(contentsOf: savedURL)).flatMap { try? Rail.load($0) }
@@ -68,7 +69,7 @@ extension Color {
 extension Model {
     func openStation(_ id: String) {
         searchActive = false
-        screen = .station(id)
+        withAnimation { screen = .station(id) }
     }
 
     /// Stations whose name matches the search (Greek or Latin letters).
@@ -132,7 +133,7 @@ struct StationContent: View {
                         Text(Geo.format(metres: m)).font(.scaled(11)).foregroundStyle(.subtle)
                     }
                 }
-                if rail.isOutOfDate(now) {
+                if rail.isOutOfDate(now) && Flags.on(.railFrequencies) {
                     frequencies(rail, st)
                 } else {
                 ScrollView {
@@ -144,7 +145,9 @@ struct StationContent: View {
                         ForEach(Array(groups.enumerated()), id: \.element.key) { i, g in
                             TrainCard(line: g.line, to: g.to, departures: g.deps).appearing(i)
                         }
-                        Text("Scheduled times from STASY's timetable: trains have no live data.")
+                        Text(rail.isOutOfDate(now)
+                             ? "Times from STASY's last published timetable (summer 2026): today's trains can differ. Trains have no live data."
+                             : "Scheduled times from STASY's timetable: trains have no live data.")
                             .font(.scaled(10)).foregroundStyle(.tertiary).multilineTextAlignment(.center)
                             .frame(maxWidth: .infinity).padding(.top, 6)
                     }

@@ -167,8 +167,7 @@ extension TransitClient {
     /// From athens-transit-rt's static data, or OASA's own when that fails or lacks the line (Χ25).
     public func detail(line: String) async throws -> LineDetail {
         // saved on the phone for a day: a line opens at once the second time (routes rarely change)
-        let saved = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("lines", isDirectory: true)
+        let saved = City.current.caches.appendingPathComponent("lines", isDirectory: true)
         let file = saved.appendingPathComponent("\(line.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? line).json")
         if let at = (try? file.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate,
            Date().timeIntervalSince(at) < 86_400, let data = try? Data(contentsOf: file),
@@ -185,6 +184,12 @@ extension TransitClient {
             return d
         } catch {
             if error is CancellationError || (error as? URLError)?.code == .cancelled { throw error }
+            // no signal: the copy saved before, however old (routes rarely change)
+            if (error as? URLError).map({ [.notConnectedToInternet, .networkConnectionLost, .timedOut, .cannotFindHost, .dataNotAllowed].contains($0.code) }) ?? false,
+               let data = try? Data(contentsOf: file), let d = try? JSONDecoder().decode(LineDetail.self, from: data) {
+                return d
+            }
+            guard City.current.isAthens else { throw error }  // OASA has only Athens's lines
             await OASABackup.shared.used(line)
             return try await OASAClient().lineDetail(line: line)
         }
@@ -196,5 +201,28 @@ extension OASAClient {
     public func predictions(stopID: String) async -> [String: Int] {
         let rows = (try? await stopArrivals(stopID: stopID)) ?? []
         return Dictionary(rows.filter { !$0.vehicle.isEmpty }.map { ($0.vehicle, $0.minutes) }, uniquingKeysWith: min)
+    }
+}
+
+extension LineDetail {
+    /// A circular route (it ends where it starts, like 824-826): the stop where it turns back, the one
+    /// farthest from the start (824: Pl. Karaiskaki). nil for a route that goes from one end to another.
+    public func turn(of v: Variant) -> Int? {
+        guard v.stops.count > 4, let a = stops[v.stops.first!], let b = stops[v.stops.last!],
+              Geo.distance(a.lat, a.lon, b.lat, b.lon) < 300 else { return nil }
+        return (1..<(v.stops.count - 1)).max { i, j in
+            let p = stops[v.stops[i]], q = stops[v.stops[j]]
+            return (p.map { Geo.distance(a.lat, a.lon, $0.lat, $0.lon) } ?? 0) < (q.map { Geo.distance(a.lat, a.lon, $0.lat, $0.lon) } ?? 0)
+        }
+    }
+
+    /// About how long a bus takes from the first stop to stop `index` (stop to stop, at the usual pace).
+    public func minutes(of v: Variant, to index: Int) -> Int {
+        var m = 0.0
+        for i in 0..<min(index, v.stops.count - 1) {
+            guard let p = stops[v.stops[i]], let q = stops[v.stops[i + 1]] else { continue }
+            m += Geo.distance(p.lat, p.lon, q.lat, q.lon) * 1.1
+        }
+        return Int((m / OASAClient.pace / 60).rounded())
     }
 }

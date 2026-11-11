@@ -40,7 +40,8 @@ targets:
         ITSAppUsesNonExemptEncryption: false  # only HTTPS (exempt): no export documents needed
         UILaunchScreen: {}
         NSSupportsLiveActivities: true
-        UIBackgroundModes: [location]  # keeps bus alerts checking while the app is in the background
+        UIBackgroundModes: [location, fetch]  # location: bus alerts keep checking; fetch: new service notices a few times a day
+        BGTaskSchedulerPermittedIdentifiers: [com.tassosmak.busmakro.alerts]
         CFBundleURLTypes:  # busmakro://stop/ID, busmakro://line/ID (quick actions, Siri, Spotlight, Live Activity)
           - CFBundleURLName: com.tassosmak.busmakro
             CFBundleURLSchemes: [busmakro]
@@ -75,6 +76,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.tassosmak.busmakro.LiveActivity
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) WIDGET_EXTENSION"  # shared intents leave out what's app-only
         DEVELOPMENT_TEAM: LXL43GG782
         CODE_SIGN_STYLE: Automatic
         MARKETING_VERSION: "1.1"

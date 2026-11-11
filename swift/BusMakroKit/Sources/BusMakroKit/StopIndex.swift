@@ -23,7 +23,7 @@ public struct StopIndex: Sendable {
     public init(stops: [String: Entry], routes: [Route] = []) { self.stops = stops; self.routes = routes }
 
     static var cacheURL: URL {
-        FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("stop_index.json")
+        City.current.caches.appendingPathComponent("stop_index.json")
     }
     static var routesURL: URL { cacheURL.deletingLastPathComponent().appendingPathComponent("line_routes.json") }
     static let maxAge: TimeInterval = 24 * 3600
@@ -60,6 +60,8 @@ public struct StopIndex: Sendable {
                 }
             }
         }
+        // no signal (most lines failed): the last saved index, however old, beats a partial one
+        if stops.isEmpty || failed > lines.count / 2, let saved = cached(), !saved.stops.isEmpty { return saved }
         if stops.isEmpty { throw URLError(.cannotLoadFromNetwork) }
         if failed <= lines.count / 20 {  // don't keep an incomplete index for a day
             let normed = stops.mapValues { var e = $0; e.norm = Translit.normalize(e.name); return e }

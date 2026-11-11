@@ -6,15 +6,44 @@ import TipKit
 /// order, with the buses between them), like the Mac app's line tabs.
 struct LineContent: View {
     @Bindable var model: Model
+    /// A circular line's half on the Route tab, once picked (nil: the one with your stop).
+    @State private var loopHalf: Int?
     /// "Wake me at my stop" chosen: the next stop tapped on the Route tab is where you get off.
 
     var body: some View {
-        Picker("Line view", selection: $model.lineTab) {
-            Text("Arrivals").tag(Model.LineTab.arrivals)
-            Text("Route").tag(Model.LineTab.route)
-            Text("Timetable").tag(Model.LineTab.timetable)
+        HStack(spacing: 8) {
+            Picker("Line view", selection: $model.lineTab) {
+                Text("Arrivals").tag(Model.LineTab.arrivals)
+                Text("Route").tag(Model.LineTab.route)
+                Text("Timetable").tag(Model.LineTab.timetable)
+            }
+            .pickerStyle(.segmented).labelsHidden()
+            if model.lineTab == .timetable, model.timetableDays.count > 1, !Flags.on(.weekdayTabs) {
+                // which days: a small menu here, not a second row of tabs
+                let groups = TimetableList.dayGroups(model)
+                let current = groups.first { $0.days.contains(model.timetableWeekday) }
+                Menu {
+                    ForEach(groups, id: \.tag) { g in
+                        Button { Task { await model.loadTimetable(weekday: g.tag) } } label: {
+                            if g.tag == current?.tag { Label(g.spoken, systemImage: "checkmark") } else { Text(g.spoken) }
+                        }
+                    }
+                } label: {
+                    HStack(spacing: 3) {
+                        Text(current?.short ?? "").font(.scaled(12, .semibold))
+                        Image(systemName: "chevron.down").font(.scaled(9, .bold))
+                    }
+                    .padding(.horizontal, 10).frame(minHeight: 30)
+                    .background(.primary.opacity(0.10), in: Capsule())
+                    .frame(minHeight: 44).contentShape(Rectangle())
+                }
+                .menuOrder(.fixed)  // Mon–Fri, Sat, Sun from the top, however the menu opens
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text("Days: \(current?.spoken ?? "")"))
+                .transition(.opacity.combined(with: .scale(scale: 0.8, anchor: .trailing)))
+            }
         }
-        .pickerStyle(.segmented).labelsHidden()
+        .animation(.spring(response: 0.3, dampingFraction: 0.9), value: model.lineTab)
         if model.lineMissing {
             VStack(spacing: 6) {
                 Image(systemName: "moon.zzz").font(.scaled(26)).foregroundStyle(.subtle)
@@ -50,16 +79,18 @@ struct LineContent: View {
     private var arrivals: some View {
         VStack(alignment: .leading, spacing: 8) {
             // which stop: picked for you when the line opened without one
-            Text(stopName.map { String(localized: "Buses to \($0)") } ?? String(localized: "Approaching buses"))
-                .textCase(.uppercase).font(.scaled(11, .semibold)).foregroundStyle(.subtle).lineLimit(2).heading()
+            routeChangeNote
             ScrollView {
                 LazyVStack(spacing: 6) {
-                    ForEach(model.alerts(for: [currentLine])) { AlertCard(alert: $0) }
+                    ForEach(model.alerts(for: [currentLine])) { AlertCard(alert: $0, onHide: { model.hide($0) }) }
+                Text(stopName.map { String(localized: "Buses to \($0)") } ?? String(localized: "Approaching buses"))
+                    .textCase(.uppercase).font(.scaled(11, .semibold)).foregroundStyle(.subtle).lineLimit(2).heading()
+                        .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 2)
                     let rows = model.approaching
                     if rows.isEmpty && model.lineLoading {
                         loading("Finding the buses…")
                     } else if rows.isEmpty {
-                        Text(model.lineStop == nil ? String(localized: "Choose a stop to see approaching buses.") : String(localized: "No bus is heading to this stop right now."))
+                        Text(model.lineStop == nil ? String(localized: "Pick a stop on the Route tab.") : String(localized: "No buses on the way."))
                             .font(.scaled(12)).foregroundStyle(.subtle).padding(.top, 20)
                     }
                     if !rows.isEmpty { TipView(BusButtonsTip(), arrowEdge: .bottom).tipBackground(.thinMaterial) }
@@ -76,6 +107,7 @@ struct LineContent: View {
                                     })
                             .appearing(i)
                     }
+                    if model.lineStop != nil { ReportProblemLink(model: model) }
                 }
             }
         }
@@ -87,14 +119,43 @@ struct LineContent: View {
                 // lines with several routes: pick which one (the Mac app's variant menu)
                 Picker("Direction", selection: Binding(get: { model.variantID ?? "" }, set: { model.chosenVariant = $0 })) {
                     ForEach(d.variants.keys.sorted(), id: \.self) { k in
-                        Text(Names.place(d.variants[k]!.headsign, "")).tag(k)
+                        let temp = model.routeChange?.temporaryRoutes.contains(k) ?? false
+                        Text(Names.place(d.variants[k]!.headsign, "") + (temp ? " · " + String(localized: "Temporary") : "")).tag(k)
                     }
                 }
                 .pickerStyle(.menu).labelsHidden()
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
+            if let l = model.loopInfo {
+                // a circular line: out to where it turns back, or back from there (the two halves use different streets)
+                Picker("Way", selection: Binding(get: { half(l) }, set: { loopHalf = $0 })) {
+                    Text(String(localized: "To \(l.turnName)")).tag(0)
+                    Text(String(localized: "To \(l.start)")).tag(1)
+                }
+                .pickerStyle(.segmented).labelsHidden()
+            }
+            routeChangeNote
             wakeBar
             routeList
+        }
+    }
+
+    /// The line runs a diversion today: say so, with how many of its usual stops it misses.
+    @ViewBuilder private var routeChangeNote: some View {
+        if let c = model.routeChange {
+            HStack(spacing: 8) {
+                Image(systemName: "arrow.triangle.turn.up.right.diamond.fill").foregroundStyle(.orange)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("Temporary route").font(.scaled(13, .semibold))
+                    Text(c.notServed.isEmpty ? String(localized: "\(c.temporary.count) temporary stops")
+                         : String(localized: "\(c.notServed.count) usual stops not served"))
+                        .font(.scaled(11)).foregroundStyle(.subtle)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(10)
+            .background(Color.orange.opacity(0.14), in: RoundedRectangle(cornerRadius: Style.cardRadius))
+            .accessibilityElement(children: .combine)
         }
     }
 
@@ -113,16 +174,27 @@ struct LineContent: View {
         }
     }
 
+    /// Which half of a circular line the Route tab shows: the one with your stop, until you pick.
+    private func half(_ l: LoopInfo) -> Int {
+        if let h = loopHalf { return h }
+        guard let d = model.lineDetail, let vid = model.variantID, let v = d.variants[vid],
+              let s = model.lineStop, let i = v.stops.firstIndex(of: s) else { return 0 }
+        return i > l.turn ? 1 : 0
+    }
+
     private var routeList: some View {
         ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(spacing: 0) {
                     if let d = model.lineDetail, let vid = model.variantID, let v = d.variants[vid] {
-                        ForEach(Array(v.stops.enumerated()), id: \.offset) { i, sid in
+                        let shown = model.loopInfo.map { l in half(l) == 0 ? Array(0...l.turn) : Array(l.turn..<v.stops.count) } ?? Array(v.stops.indices)
+                        ForEach(shown, id: \.self) { i in
+                            let sid = v.stops[i]
                             let buses = model.vehicles.filter { $0.variant == vid && $0.nextStopID == sid }
                             ForEach(buses) { b in RouteBusRow(id: b.id) }
                             RouteStopRow(name: Names.place(d.stops[sid]?.name ?? sid, ""), id: sid, selected: sid == model.lineStop,
-                                         first: i == 0, last: i == v.stops.count - 1, wake: model.riding?.watch.stop == sid)
+                                         first: i == shown.first, last: i == shown.last, wake: model.riding?.watch.stop == sid,
+                                         temporary: model.routeChange?.temporary.contains(sid) ?? false)
                                 .id(sid)
                                 .onTapGesture {
                                     model.lineStop = sid; Task { await model.refreshLine(currentLine) }
@@ -131,6 +203,25 @@ struct LineContent: View {
                                     if let bus = model.pinned { Button("Wake Me Here", systemImage: "alarm") { model.ride(bus, to: sid) } }
                                 }
                                 .accessibilityAddTraits(.isButton)
+                        }
+                    }
+                    if let c = model.routeChange, !c.notServed.isEmpty {
+                        // the usual stops it skips today, greyed: so you don't wait at one
+                        Text("Not served now").textCase(.uppercase).font(.scaled(11, .semibold)).foregroundStyle(.subtle)
+                            .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 14).padding(.bottom, 4).heading()
+                        ForEach(c.notServed, id: \.id) { s in
+                            HStack(spacing: 14) {
+                                Image(systemName: "xmark.circle").font(.scaled(12)).frame(width: 22)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(Names.place(s.name, "")).font(.scaled(13)).strikethrough().lineLimit(1)
+                                    Text("Stop \(s.id)").font(.scaled(11))
+                                }
+                                Spacer()
+                            }
+                            .foregroundStyle(.secondary.opacity(0.7))
+                            .padding(.horizontal, 6).frame(minHeight: 40)
+                            .accessibilityElement(children: .combine)
+                            .accessibilityLabel(Speak.join([Names.place(s.name, ""), String(localized: "Stop \(s.id)"), String(localized: "not served now")]))
                         }
                     }
                 }
@@ -346,6 +437,8 @@ struct RouteStopRow: View {
     let selected: Bool, first: Bool, last: Bool
     /// Where "wake me at my stop" is set.
     var wake = false
+    /// On today's diversion only, not the usual route.
+    var temporary = false
 
     var body: some View {
         HStack(spacing: 14) {
@@ -359,7 +452,13 @@ struct RouteStopRow: View {
             .frame(width: 22)
             VStack(alignment: .leading, spacing: 2) {
                 Text(name).font(.scaled(13, selected ? .semibold : .regular)).lineLimit(1)
-                Text("Stop \(id)").font(.scaled(11)).foregroundStyle(.subtle)
+                HStack(spacing: 6) {
+                    Text("Stop \(id)").font(.scaled(11)).foregroundStyle(.subtle)
+                    if temporary {
+                        Text("Temporary").font(.scaled(9, .bold)).textCase(.uppercase).foregroundStyle(.orange)
+                            .padding(.horizontal, 5).padding(.vertical, 1).background(Color.orange.opacity(0.15), in: Capsule())
+                    }
+                }
             }
             Spacer()
             if wake { Image(systemName: "alarm.fill").foregroundStyle(.orange).accessibilityHidden(true) }
@@ -407,19 +506,19 @@ struct TimetableList: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            if model.timetableDays.count > 1 {
-                // the days of the week, Monday first; each shows the timetable that applies to it
-                Picker("Day", selection: Binding(get: { model.timetableWeekday },
-                                              set: { w in Task { await model.loadTimetable(weekday: w) } })) {
-                    ForEach(1...7, id: \.self) { Text(Self.dayLetters[$0 - 1]).accessibilityLabel(Self.dayNames[$0 - 1]).tag($0) }
-                }
-                .pickerStyle(.segmented).labelsHidden()
-                if let d = model.timetableDays.first(where: { $0.code == model.timetableDay }) {
-                    Text(dayName(d)).font(.scaled(11)).foregroundStyle(.subtle)
+            if model.timetableDays.count > 1, Flags.on(.weekdayTabs) {
+                Group {
+                    // the days of the week, Monday first; each shows the timetable that applies to it
+                    Picker("Day", selection: Binding(get: { model.timetableWeekday },
+                                                  set: { w in Task { await model.loadTimetable(weekday: w) } })) {
+                        ForEach(1...7, id: \.self) { Text(Self.dayLetters[$0 - 1]).accessibilityLabel(Self.dayNames[$0 - 1]).tag($0) }
+                    }
+                    .pickerStyle(.segmented).labelsHidden()
+                    if let d = model.timetableDays.first(where: { $0.code == model.timetableDay }) {
+                        Text(dayName(d)).font(.scaled(11)).foregroundStyle(.subtle)
+                    }
                 }
             }
-            Text(today ? LocalizedStringKey("TODAY'S DEPARTURES FROM EACH END") : "DEPARTURES FROM EACH END")
-                .font(.scaled(11, .semibold)).foregroundStyle(.subtle).heading()
             if let tt = model.timetable?.variants {
                 ScrollViewReader { proxy in
                     ScrollView {
@@ -430,8 +529,15 @@ struct TimetableList: View {
                             ForEach(Array(tt.enumerated()), id: \.offset) { vi, v in
                                 let ends = v.name.components(separatedBy: " - ")
                                 if vi > 0 { header(String(localized: "Also: \(Names.place(v.name, v.nameEnglish))")) }
-                                section(v.go, from: ends.first ?? v.name, key: "\(vi)g")
-                                section(v.come, from: ends.last ?? v.name, key: "\(vi)c")
+                                if vi == 0, v.come.isEmpty, let l = model.loopInfo {
+                                    // a circular line: OASA publishes only the start's times; from where it turns
+                                    // back, each bus is there about this long after leaving
+                                    section(v.go, from: l.start, key: "\(vi)g")
+                                    section(v.go.map { $0.addingTimeInterval(Double(l.minutes) * 60) }, from: l.turnName, key: "\(vi)c", estimated: true)
+                                } else {
+                                    section(v.go, from: ends.first ?? v.name, key: "\(vi)g")
+                                    section(v.come, from: ends.last ?? v.name, key: "\(vi)c")
+                                }
                             }
                         }
                     }
@@ -447,8 +553,26 @@ struct TimetableList: View {
 
     private var today: Bool { model.timetableIsToday }
 
+    /// The week in runs of days that share a timetable, Monday first. A run's tab stands for today when
+    /// today is in it (so it shows today's departures), else for its first day.
+    static func dayGroups(_ model: Model) -> [(days: [Int], tag: Int, short: String, spoken: String)] {
+        var runs: [[Int]] = []
+        var last: String?
+        for w in 1...7 {
+            let code = OASAClient.day(for: w, in: model.timetableDays)?.code ?? "\(w)"
+            if code == last, !runs.isEmpty { runs[runs.count - 1].append(w) } else { runs.append([w]) }
+            last = code
+        }
+        let today = Model.weekdayToday
+        return runs.map { r in
+            let short = r.count == 1 ? Self.dayLetters[r[0] - 1] : "\(Self.dayLetters[r[0] - 1])–\(Self.dayLetters[r.last! - 1])"
+            let spoken = r.count == 1 ? Self.dayNames[r[0] - 1] : String(localized: "\(Self.dayNames[r[0] - 1]) to \(Self.dayNames[r.last! - 1])")
+            return (r, r.contains(today) ? today : r[0], short, spoken)
+        }
+    }
+
     /// Mon … Sun, short, in the app's language.
-    private static var dayLetters: [String] {
+    static var dayLetters: [String] {
         var cal = Calendar(identifier: .gregorian)
         cal.locale = Locale(identifier: Names.greek ? "el" : "en")
         let s = cal.shortWeekdaySymbols  // Sunday first
@@ -456,7 +580,7 @@ struct TimetableList: View {
     }
 
     /// Monday … Sunday, in full, for VoiceOver.
-    private static var dayNames: [String] {
+    static var dayNames: [String] {
         var cal = Calendar(identifier: .gregorian)
         cal.locale = Locale(identifier: Names.greek ? "el" : "en")
         let s = cal.weekdaySymbols
@@ -483,32 +607,54 @@ struct TimetableList: View {
             .heading()
     }
 
-    @ViewBuilder private func section(_ times: [Date], from place: String, key: String) -> some View {
+    @ViewBuilder private func section(_ times: [Date], from place: String, key: String, estimated: Bool = false) -> some View {
         if !times.isEmpty {
             // another day's timetable: all times plain, no "next"
             let now = today ? Date() : .distantPast
             let next = today ? times.first { $0 >= now } : nil
-            header(today ? String(localized: "From \(Names.place(place, ""))  ·  \(times.filter { $0 >= now }.count) more today")
-                         : String(localized: "From \(Names.place(place, ""))  ·  \(times.count) departures"))
-            let rows = stride(from: 0, to: times.count, by: 5).map { Array(times[$0..<min($0 + 5, times.count)]) }
-            ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+            header(String(localized: "From \(Names.place(place, ""))"))
+            if estimated {
+                Text("About: OASA lists only the start's times; these add the usual ride time to here.")
+                    .font(.scaled(10)).foregroundStyle(.subtle)
+            }
+            let rows = stride(from: 0, to: times.count, by: 4).map { Array(times[$0..<min($0 + 4, times.count)]) }
+            // every row's identity is unique across the whole list (two sections each had a row 0, 1, …
+            // and a row tagged "next": the scrolling list dropped one of each pair, a row went blank)
+            ForEach(rows.indices.map { "\(key)#\($0)" }, id: \.self) { rid in
+                let row = rows[Int(rid.split(separator: "#").last!)!]
                 HStack(spacing: 0) {
                     ForEach(row, id: \.self) { t in
                         let isNext = t == next
                         Text(Self.fmt.string(from: t))
-                            .font(Style.rounded(14, isNext ? .bold : .regular))
-                            .foregroundStyle(isNext ? Color.green : t < now ? Color.secondary.opacity(0.5) : Color.primary)
+                            .font(Style.rounded(15, isNext ? .bold : .regular))
+                            .foregroundStyle(isNext ? Color.green : t < now ? Color.secondary.opacity(0.35) : Color.primary)
                             .frame(maxWidth: .infinity).frame(height: 24)
                             .background(isNext ? Color.green.opacity(0.22) : .clear, in: Capsule())
                             .padding(.horizontal, 4)
                             .accessibilityLabel(Speak.time(t))
                             .accessibilityValue(isNext ? String(localized: "next departure") : t < now ? String(localized: "departed") : "")
                     }
-                    ForEach(0..<(5 - row.count), id: \.self) { _ in Color.clear.frame(maxWidth: .infinity) }
+                    ForEach(0..<(4 - row.count), id: \.self) { _ in Color.clear.frame(maxWidth: .infinity) }
                 }
                 .frame(height: 30)
-                .id(row.contains { $0 == next } ? "next" : "\(key)\(row[0].timeIntervalSince1970)")
+                .id(key == "0g" && row.contains { $0 == next } ? "next" : "\(key)-\(row[0].timeIntervalSince1970)")
             }
         }
+    }
+}
+
+/// A circular line (824-826) on screen: where it starts, where it turns back, and about how long it takes there.
+struct LoopInfo {
+    let turn: Int, start: String, turnName: String, minutes: Int
+}
+
+extension Model {
+    var loopInfo: LoopInfo? {
+        guard Flags.on(.circularLines) else { return nil }
+        // the variant on screen, or (no stop chosen yet, as in the Timetable tab) the line's main one
+        guard let d = lineDetail, let vid = variantID ?? d.variants.max(by: { $0.value.stops.count < $1.value.stops.count })?.key,
+              let v = d.variants[vid], let t = d.turn(of: v) else { return nil }
+        return LoopInfo(turn: t, start: Names.place(d.stops[v.stops[0]]?.name ?? "", ""),
+                        turnName: Names.place(d.stops[v.stops[t]]?.name ?? "", ""), minutes: d.minutes(of: v, to: t))
     }
 }

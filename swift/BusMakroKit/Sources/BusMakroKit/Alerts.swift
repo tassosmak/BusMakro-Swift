@@ -3,7 +3,7 @@ import Foundation
 /// OASA's announcements (oasa.gr RSS) as service alerts, with the Mac app's rules (alerts.py):
 /// line numbers are read after the word for line(s); strikes and whole-network notices have no lines;
 /// a notice whose dates (in its title) have all passed is dropped.
-public struct ServiceAlert: Identifiable, Hashable, Sendable {
+public struct ServiceAlert: Identifiable, Hashable, Sendable, Codable {
     public var id: String { link }
     public let title: String
     public let link: String
@@ -70,13 +70,14 @@ public enum Alerts {
 
     /// Recent alerts naming known lines, plus strikes / whole-network notices, newest first.
     public static func fetch(known: Set<String>, now: Date = Date()) async -> [ServiceAlert] {
-        var out: [ServiceAlert] = [], seen = Set<String>()
+        var out: [ServiceAlert] = [], seen = Set<String>(), reached = false
         var cal = Calendar(identifier: .gregorian); cal.timeZone = OASAClient.athens
         let today = cal.startOfDay(for: now)
         for url in feeds {
             var req = URLRequest(url: URL(string: url)!, timeoutInterval: 15)
             req.setValue("Mozilla/5.0", forHTTPHeaderField: "User-Agent")
             guard let (data, _) = try? await URLSession.shared.data(for: req) else { continue }
+            reached = true
             for item in RSS.items(data) where !seen.contains(item.link) {
                 let strike = strikeRx.firstMatch(in: item.title, range: NSRange(item.title.startIndex..., in: item.title)) != nil
                 guard item.categories.contains("alerts") || strike, now.timeIntervalSince(item.date) < maxAge else { continue }
@@ -90,7 +91,16 @@ public enum Alerts {
                 out.append(ServiceAlert(title: item.title, link: item.link, date: item.date, lines: lines, strike: strike))
             }
         }
-        return out.sorted { $0.date > $1.date }
+        // no signal: the alerts from last time (still the ones you'd want to know about underground)
+        guard reached else { return saved() }
+        let sorted = out.sorted { $0.date > $1.date }
+        if let data = try? JSONEncoder().encode(sorted) { try? data.write(to: savedFile, options: .atomic) }
+        return sorted
+    }
+
+    static let savedFile = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("alerts.json")
+    public static func saved() -> [ServiceAlert] {
+        (try? Data(contentsOf: savedFile)).flatMap { try? JSONDecoder().decode([ServiceAlert].self, from: $0) } ?? []
     }
 }
 

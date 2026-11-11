@@ -1,0 +1,194 @@
+import BusMakroKit
+import Foundation
+import Observation
+
+/// Features that can be turned on or off without deleting their code.
+///
+/// To add one: add a case, give it a `title`, `note` and `shipped` value, and check
+/// `Flags.on(.yourFlag)` where the feature starts. It then shows in Debug → Feature Flags.
+///
+/// `shipped` is what TestFlight and App Store builds get. Debug builds can override it
+/// from the Debug menu; the override is kept on the device until reset. Release builds
+/// ignore overrides, so a flag left on in Debug never leaks into a release.
+enum Flag: String, CaseIterable, Identifiable {
+    case circularLines
+    case serviceAlerts
+    case noticeNotifications
+    case swipeToHide
+    case savedTrips
+    case twoChangeTrips
+    case tapHandleToExpand
+    case tips
+    case ratingPrompt
+    case liquidGlass
+    case lastBus
+    case reportProblem
+    case shareStop
+    case weekdayTabs
+    case routeChanges
+    case mapStopNames
+    case tripMap
+    case tripFilters
+    case tripFares
+    case tripSort
+    case recents
+    case shareTrip
+    case stationExits
+    case followTrip
+    case placeInfo
+    case railFrequencies
+    case thessaloniki
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .circularLines: "Circular lines"
+        case .serviceAlerts: "Service alerts"
+        case .noticeNotifications: "Notice notifications"
+        case .swipeToHide: "Swipe to hide notices"
+        case .savedTrips: "Saved trips"
+        case .twoChangeTrips: "Trips with two changes"
+        case .tapHandleToExpand: "Tap the handle to expand"
+        case .tips: "First-time tips"
+        case .ratingPrompt: "Rating prompt"
+        case .liquidGlass: "Liquid Glass"
+        case .lastBus: "Last-bus warning"
+        case .reportProblem: "Report a Problem"
+        case .shareStop: "Share a stop"
+        case .weekdayTabs: "Timetable: a tab per day"
+        case .routeChanges: "Temporary routes"
+        case .mapStopNames: "Stop names on the map"
+        case .tripMap: "Trip on the map"
+        case .tripFilters: "Trip filters"
+        case .tripFares: "Trip fares"
+        case .tripSort: "Sort trips"
+        case .recents: "Recent trips and searches"
+        case .shareTrip: "Share a trip"
+        case .stationExits: "Station exits on the map"
+        case .followTrip: "Follow a trip"
+        case .placeInfo: "Stop and station info"
+        case .railFrequencies: "Metro: how often, not times"
+        case .thessaloniki: "Thessaloniki (experiment)"
+        }
+    }
+
+    var note: String {
+        switch self {
+        case .circularLines: "Route tab split into the two halves of a loop line (824–826), and estimated times from the turnaround in the timetable."
+        case .serviceAlerts: "OASA's notices: the ⚠ button, ⚠ on affected lines, and notices on planned trips."
+        case .noticeNotifications: "A notification when OASA posts a new notice about one of your lines, or a strike."
+        case .swipeToHide: "Swipe a notice left to hide it. Off: notices only open when tapped."
+        case .savedTrips: "★ a trip in the planner and plan it again in one tap; saved trips in the side menu."
+        case .twoChangeTrips: "The planner looks for trips with two changes when one change isn't enough."
+        case .tapHandleToExpand: "Tapping the panel's handle opens it full size, and tapping again brings it back."
+        case .tips: "The bubbles that explain the bell and Follow buttons the first time. Takes effect at the next launch."
+        case .ratingPrompt: "Asks for an App Store rating after 3 days of use. Debug builds never really send one."
+        case .lastBus: "A stop's card says \"Last bus today\" when the next bus is the day's last (live buses checked from 19:00)."
+        case .reportProblem: "A link at the end of a stop's and a line's list: an email with the line, stop, time and version filled in."
+        case .shareStop: "A share button beside a stop's star: a link that opens the app at the stop, or a web page for friends without it."
+        case .routeChanges: "A line running a diversion says so, and lists the usual stops it doesn't serve now (OASA's route today against the usual one)."
+        case .mapStopNames: "Zoomed in, the stops on the map show their names."
+        case .tripFares: "Each planned trip shows what it costs: €1.20 for a 90-minute ticket, the airport fares for the airport."
+        case .tripSort: "Sort planned trips by fastest, fewest changes or least walking."
+        case .recents: "The last trips planned show in the planner, and the last lines, stations and stops chosen show when the search at home opens."
+        case .shareTrip: "A share button on the trip map: the steps in words, and a link that opens the planner to the same place."
+        case .stationExits: "A station's screen shows the entrances, exits and lifts around it on the map (Apple's transit points)."
+        case .thessaloniki: "Thessaloniki's buses instead of Athens's: lines, stops, live buses, arrivals and timetables from the staseis-rt server for Thessaloniki (OASTH). No metro, notices or fares. Takes effect at the next launch."
+        case .railFrequencies: "When STASY's timetable has run out, stations show how often trains run (every ~N min) instead of exact times from the last timetable."
+        case .placeInfo: "ⓘ beside a stop's or station's name: its number, lines, and accessibility (wheelchair access, shelter, bench, lifts, step-free entrances) from OpenStreetMap."
+        case .followTrip: "Follow a planned trip step by step on the Lock Screen and Dynamic Island, with a buzz before each stop to get off at."
+        case .tripFilters: "Bus / Metro / Tram chips in the trip planner: leave a kind out, or long-press for only that one."
+        case .tripMap: "A planned trip's Show on the Map: walking routes along the streets, where to get on and off, the route ridden, and Look Around at each boarding stop."
+        case .weekdayTabs: "The old timetable picker with all seven days (Mon … Sun). Off: days with the same timetable share one tab (Mon–Fri, Sat, Sun)."
+        case .liquidGlass: "iOS 26's Liquid Glass for the panel, search bar, buttons and side menu, instead of the frosted material. It flashed dark during the panel animation on iOS 26.0, so check that. Needs iOS 26."
+        }
+    }
+
+    /// Where it sits in Debug → Feature Flags.
+    var category: FlagCategory {
+        switch self {
+        case .savedTrips, .twoChangeTrips, .tripMap, .tripFilters, .tripFares, .tripSort, .shareTrip, .followTrip: .trips
+        case .serviceAlerts, .noticeNotifications, .swipeToHide, .routeChanges: .notices
+        case .circularLines, .weekdayTabs, .lastBus, .railFrequencies: .lines
+        case .stationExits, .placeInfo, .mapStopNames, .shareStop, .recents: .stops
+        case .liquidGlass, .tapHandleToExpand, .tips, .ratingPrompt, .reportProblem, .thessaloniki: .app
+        }
+    }
+
+    /// What release builds use.
+    var shipped: Bool {
+        switch self {
+        case .circularLines, .liquidGlass, .weekdayTabs, .railFrequencies, .thessaloniki: false
+        default: true
+        }
+    }
+}
+
+enum FlagCategory: String, CaseIterable, Identifiable {
+    case trips, stops, lines, notices, app
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .trips: "Trip planner"
+        case .stops: "Stops, stations and search"
+        case .lines: "Lines and timetables"
+        case .notices: "Service notices"
+        case .app: "Look and app"
+        }
+    }
+    var symbol: String {
+        switch self {
+        case .trips: "point.topleft.down.to.point.bottomright.curvepath"
+        case .stops: "mappin.and.ellipse"
+        case .lines: "bus"
+        case .notices: "exclamationmark.triangle"
+        case .app: "paintbrush"
+        }
+    }
+}
+
+@Observable
+final class Flags {
+    static let shared = Flags()
+    private static let key = "featureFlags"
+
+    /// Debug overrides by flag name.
+    private(set) var overrides: [String: Bool]
+
+    private init() {
+        overrides = UserDefaults.standard.dictionary(forKey: Self.key) as? [String: Bool] ?? [:]
+        apply()
+    }
+
+    static func on(_ flag: Flag) -> Bool { shared.value(flag) }
+
+    func value(_ flag: Flag) -> Bool {
+        #if DEBUG
+        if let v = overrides[flag.rawValue] { return v }
+        #endif
+        return flag.shipped
+    }
+
+    func isOverridden(_ flag: Flag) -> Bool { overrides[flag.rawValue] != nil }
+
+    func set(_ flag: Flag, _ on: Bool) {
+        overrides[flag.rawValue] = on == flag.shipped ? nil : on
+        save()
+    }
+
+    /// Hand the flags that live in BusMakroKit to it (at launch and after every change).
+    func apply() {
+        TripPlanner.twoChanges = value(.twoChangeTrips)
+    }
+
+    func reset() {
+        overrides = [:]
+        save()
+    }
+
+    private func save() {
+        UserDefaults.standard.set(overrides, forKey: Self.key)
+        apply()
+    }
+}

@@ -35,6 +35,8 @@ final class Model: NSObject, CLLocationManagerDelegate {
     /// The open line's first buses and times aren't in yet (a spinner, not "no bus").
     var lineLoading = false
     var lineDetail: LineDetail?
+    /// The open line's route today against its usual one (a diversion, stops not served).
+    var routeChange: RouteChange?
     var vehicles: [Vehicle] = [] {
         didSet { renewRoutes() }
     }
@@ -64,6 +66,21 @@ final class Model: NSObject, CLLocationManagerDelegate {
     var work: TripPlanner.Place? = Model.loadPlace(.work) { didSet { Model.savePlace(work, .work) } }
     /// Where the trip planner should go when it opens, and which saved place it should first ask for.
     var tripTo: TripPlanner.Place?
+    /// Trips you saved in the planner (★), and the one to open there next.
+    var savedTrips: [SavedTrip] = SavedTrips.load() { didSet { SavedTrips.save(savedTrips) } }
+    var pendingTrip: SavedTrip?
+    /// A point for the map to go to (a station's entrance picked in its list).
+    var mapFocus: CLLocationCoordinate2D?
+    /// The trip being followed step by step ("Follow this trip").
+    var followed: FollowedTrip?
+    @ObservationIgnored var followTask: Task<Void, Never>?
+    /// The last trips planned, and the last lines, stations and stops chosen in the search at home.
+    var recentTrips: [SavedTrip] = RecentTrips.load() { didSet { RecentTrips.save(recentTrips) } }
+    var recentSearches: [RecentSearch] = RecentSearches.load() { didSet { RecentSearches.save(recentSearches) } }
+    /// The line browser and the metro map, open.
+    var showLineBrowser = false
+    var showNotices = false
+    var showMetroMap = false
     var pickingPlace: SavedPlace?
     @ObservationIgnored var cachedPlanner: TripPlanner?
     var watchTask: Task<Void, Never>?
@@ -122,7 +139,8 @@ final class Model: NSObject, CLLocationManagerDelegate {
     /// The next live arrivals at every favourite stop (no timetable lookups: kept light).
     func loadFavourites() async {
         await withTaskGroup(of: (String, [StopLine]?).self) { group in
-            for f in favourites { group.addTask { [oasa] in (f.id, try? await oasa.stopLines(stopID: f.id)) } }
+            let names = lineNames
+            for f in favourites { group.addTask { (f.id, try? await Model.stopLines(f.id, names: names)) } }
             for await (id, l) in group {
                 if let l { favLines[id] = l; ArrivalCache.save(stop: id, l) }
                 else if favLines[id] == nil, let saved = ArrivalCache.load(stop: id) { favLines[id] = saved.lines }
@@ -130,18 +148,46 @@ final class Model: NSObject, CLLocationManagerDelegate {
         }
     }
 
+    /// A stop's lines and next buses, from the city's source (OASA in Athens, staseis-rt elsewhere).
+    nonisolated static func stopLines(_ stopID: String, names: [String: LineSummary] = [:]) async throws -> [StopLine] {
+        City.current.isAthens ? try await OASAClient().stopLines(stopID: stopID)
+                              : try await ThessClient().stopLines(stopID: stopID, names: names)
+    }
+
+    /// Line id → its summary, for naming the lines at a stop outside Athens.
+    var lineNames: [String: LineSummary] { Dictionary(lines.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a }) }
+
     func start() async {
         if !showWelcome { askLocation() }  // during the welcome, Continue asks (not over it)
-        Task.detached { await Rail.refresh() }  // a newer metro/tram timetable, weekly
+        if City.current.isAthens { Task.detached { await Rail.refresh() } }  // a newer metro/tram timetable, weekly
+        if alerts.isEmpty { alerts = Alerts.saved() }  // last time's, at once (and all there is offline)
         lines = (try? await transit.lines()) ?? []
         async let index = StopIndex.load(lines: lines.map(\.id))  // for search; cached for a day
-        alerts = await Alerts.fetch(known: Set(lines.map(\.id)))
+        if City.current.isAthens { alerts = await Alerts.fetch(known: Set(lines.map(\.id))) } else { alerts = [] }
         stopIndex = try? await index
+        watchedLines = AlertNotices.watchedLines()
+        await AlertNotices.check(alerts, watched: watchedLines)  // new notices about your lines
     }
 
     /// Strikes and whole-network notices (strikes first), and the alerts that name any of `lines`.
-    var networkAlerts: [ServiceAlert] { alerts.filter { $0.lines.isEmpty }.sorted { $0.strike && !$1.strike } }
-    func alerts(for lines: [String]) -> [ServiceAlert] { alerts.filter { !$0.lines.isDisjoint(with: lines) } }
+    var networkAlerts: [ServiceAlert] { shownAlerts.filter { $0.lines.isEmpty }.sorted { $0.strike && !$1.strike } }
+    /// The lines you use (favourite lines and those at favourite stops): their notices are the ones
+    /// you're notified about, so they're listed with the network-wide ones.
+    var watchedLines: Set<String> = []
+    var yourLineAlerts: [ServiceAlert] { shownAlerts.filter { !$0.lines.isEmpty && !$0.lines.isDisjoint(with: watchedLines) } }
+    var otherLineAlerts: [ServiceAlert] { shownAlerts.filter { !$0.lines.isEmpty && $0.lines.isDisjoint(with: watchedLines) } }
+    /// What the ⚠ button counts: the whole network's notices and your lines'.
+    var badgeAlerts: [ServiceAlert] { networkAlerts + yourLineAlerts }
+    func alerts(for lines: [String]) -> [ServiceAlert] { shownAlerts.filter { !$0.lines.isDisjoint(with: lines) } }
+
+    /// The notices you swiped away ("doesn't affect me"): hidden everywhere until shown again in Settings.
+    var hiddenAlerts: Set<String> = Set(UserDefaults.standard.stringArray(forKey: "hiddenAlerts") ?? []) {
+        didSet { UserDefaults.standard.set(Array(hiddenAlerts), forKey: "hiddenAlerts") }
+    }
+    private var shownAlerts: [ServiceAlert] { !Flags.on(.serviceAlerts) ? [] : alerts.filter { !hiddenAlerts.contains($0.id) } }
+    func hide(_ alert: ServiceAlert) { hiddenAlerts.insert(alert.id) }
+    /// Hidden notices that are still current (the others have gone from OASA's feed anyway).
+    var hiddenCount: Int { alerts.filter { hiddenAlerts.contains($0.id) }.count }
 
     // MARK: Search (the bar at the top): lines by number or name, then stops by name
     var lineResults: [LineSummary] {
@@ -166,6 +212,22 @@ final class Model: NSObject, CLLocationManagerDelegate {
     func loadStops(near c: CLLocationCoordinate2D, force: Bool = false) async {
         if !force, let o = stopsOrigin, Geo.distance(o.latitude, o.longitude, c.latitude, c.longitude) < 400 { return }
         stopsOrigin = c
+        // another city: the nearest stops from its stop index (OASA's closest-stops is Athens only)
+        if !City.current.isAthens {
+            for _ in 0..<120 where stopIndex == nil { try? await Task.sleep(for: .milliseconds(500)) }
+            // a newer request (your fix came while the stops were loading) went out meanwhile: it wins
+            guard let index = stopIndex, let o = stopsOrigin, o.latitude == c.latitude, o.longitude == c.longitude else { return }
+            let ref = userLocation ?? c
+            let near = index.stops.filter { !$0.value.lines.isEmpty }
+                .map { (id: $0.key, e: $0.value, d: Geo.distance(c.latitude, c.longitude, $0.value.lat, $0.value.lon)) }
+                .filter { $0.d < 800 }
+                .sorted { Geo.distance(ref.latitude, ref.longitude, $0.e.lat, $0.e.lon) < Geo.distance(ref.latitude, ref.longitude, $1.e.lat, $1.e.lon) }
+                .prefix(12)
+            let found = near.map { Stop(id: $0.id, name: $0.e.name, nameEnglish: "", street: "", latitude: $0.e.lat, longitude: $0.e.lon) }
+            if found.map(\.id) != stops.map(\.id) { stops = found }
+            error = nil; serviceDown = false; lastUpdated = .now
+            return
+        }
         do {
             let found = try await oasa.closestStops(latitude: c.latitude, longitude: c.longitude)
             // a newer request (your fix, the map moved) went out meanwhile: its stops win
@@ -178,7 +240,17 @@ final class Model: NSObject, CLLocationManagerDelegate {
             let served = sorted.filter { s in stopIndex.map { !($0.stops[s.id]?.lines.isEmpty ?? true) } ?? true }
             if served.map(\.id) != stops.map(\.id) { stops = served }
             error = nil; serviceDown = false; lastUpdated = .now
-        } catch { failed(error) }
+        } catch {
+            failed(error)
+            // no signal: the nearest stops from the stop list saved on the phone
+            if let index = stopIndex ?? StopIndex.cached() {
+                let near = index.stops.filter { !$0.value.lines.isEmpty }
+                    .map { (id: $0.key, e: $0.value, d: Geo.distance(c.latitude, c.longitude, $0.value.lat, $0.value.lon)) }
+                    .filter { $0.d < 800 }.sorted { $0.d < $1.d }.prefix(12)
+                let found = near.map { Stop(id: $0.id, name: $0.e.name, nameEnglish: "", street: "", latitude: $0.e.lat, longitude: $0.e.lon) }
+                if !found.isEmpty, found.map(\.id) != stops.map(\.id) { stops = found }
+            }
+        }
     }
 
     /// Zoomed out further than this (about 3 km top to bottom), the map shows no stop pins.
@@ -204,7 +276,8 @@ final class Model: NSObject, CLLocationManagerDelegate {
 
     /// Show a stop at once (the tap must feel instant), then load its lines.
     func open(_ stop: Stop) {
-        screen = .stop(stop)
+        // the same animation as going back (opening had none: the panel jumped)
+        withAnimation { screen = .stop(stop) }
         stopLines = nil; stopLinesSaved = nil
         // the last times seen here (if recent) show at once, marked, until live ones arrive
         if let saved = ArrivalCache.load(stop: stop.id), saved.at.timeIntervalSinceNow > -600 {
@@ -233,11 +306,20 @@ final class Model: NSObject, CLLocationManagerDelegate {
 
     func loadStopLines(_ stop: Stop) async {
         do {
-            let fresh = try await oasa.stopLines(stopID: stop.id)
+            let fresh = try await Model.stopLines(stop.id, names: lineNames)
             guard case .stop(let s) = screen, s.id == stop.id else { return }
+            if !City.current.isAthens {
+                // the server's arrivals already have the scheduled times and delays
+                stopLines = fresh
+                serviceDown = false; lastUpdated = .now; stopLinesSaved = nil
+                ArrivalCache.save(stop: stop.id, fresh)
+                await loadStopBuses(fresh)
+                return
+            }
             // keep the timetable estimates already found (they don't change every 15 s)
             let known = Dictionary((stopLines ?? []).compactMap { l in l.scheduled.map { (l.line, $0) } }, uniquingKeysWith: { a, _ in a })
-            stopLines = fresh.map { var l = $0; if l.arrivalsMinutes.isEmpty { l.scheduled = known[l.line] }; return l }
+            let lastLive = Set((stopLines ?? []).filter(\.lastToday).map(\.line))
+            stopLines = fresh.map { var l = $0; if l.arrivalsMinutes.isEmpty { l.scheduled = known[l.line] } else { l.lastToday = lastLive.contains(l.line) }; return l }
             serviceDown = false; lastUpdated = .now; stopLinesSaved = nil
             ArrivalCache.save(stop: stop.id, fresh)
             Task { [oasa] in await oasa.observe(stop: stop.id, lines: fresh) }  // learn (History)
@@ -285,8 +367,23 @@ final class Model: NSObject, CLLocationManagerDelegate {
             for await (id, s) in group { if let s { out[id] = s } }
             return out
         }
+        // in the evening: a bus on the road with no more departures behind it is the last one today
+        var lastLive: Set<String> = []
+        var cal = Calendar(identifier: .gregorian); cal.timeZone = OASAClient.athens
+        let hour = cal.component(.hour, from: Date())
+        if hour >= 19 || hour < 3 {
+            let live = lines.filter { $0.arrivalsMinutes.count == 1 && !$0.lineCode.isEmpty }
+            lastLive = await withTaskGroup(of: String?.self) { group in
+                for l in live {
+                    group.addTask { [oasa] in await oasa.departuresLeft(lineCode: l.lineCode, routeTypes: l.routeTypes, stopID: stop) == 0 ? l.line : nil }
+                }
+                var out: Set<String> = []
+                for await id in group { if let id { out.insert(id) } }
+                return out
+            }
+        }
         guard case .stop(let s) = screen, s.id == stop else { return }
-        stopLines = lines.map { var l = $0; l.scheduled = found[l.line]; return l }
+        stopLines = lines.map { var l = $0; l.scheduled = found[l.line]; l.lastToday = lastLive.contains(l.line); return l }
             .sorted { a, b in
                 let ta = a.arrivalsMinutes.first.map { Double($0) * 60 } ?? a.scheduled.map { $0.arrive.timeIntervalSinceNow } ?? .infinity
                 let tb = b.arrivalsMinutes.first.map { Double($0) * 60 } ?? b.scheduled.map { $0.arrive.timeIntervalSinceNow } ?? .infinity
@@ -306,15 +403,25 @@ final class Model: NSObject, CLLocationManagerDelegate {
         pinned = nil
         // the buses already on the map from the stop stay put (they vanished and came back)
         vehicles = stopBuses.filter { $0.line == id }.map(\.vehicle)
-        lineDetail = nil; lineMissing = false; official = [:]; lineLoading = true
+        lineDetail = nil; lineMissing = false; official = [:]; lineLoading = true; routeChange = nil
         lineTab = .arrivals
         lineTask?.cancel()
         lineTask = Task { [weak self] in
             guard let self else { return }
             // the route and the first live buses side by side (one after the other was twice as slow)
             async let live = try? self.transit.live(line: id)
-            self.lineDetail = try? await self.transit.detail(line: id)
+            let detail = try? await self.transit.detail(line: id)
+            // switched to another line meanwhile: this one's route must not land on it
+            guard !Task.isCancelled, case .line(id, _) = self.screen else { return }
+            self.lineDetail = detail
             self.lineMissing = self.lineDetail == nil
+            if Flags.on(.routeChanges), let now = self.lineDetail {
+                // in the background: the usual route, to see whether today's differs
+                Task { [transit = self.transit] in
+                    let change = await transit.routeChange(line: id, now: now)
+                    if case .line(id, _) = self.screen { self.routeChange = change }
+                }
+            }
             var first = await live
             while !Task.isCancelled, case .line(id, _) = self.screen {
                 await self.refreshLine(id, live: first?.vehicles)
@@ -361,7 +468,7 @@ final class Model: NSObject, CLLocationManagerDelegate {
             // for once, for that stop (picking after them waited on OASA twice: 20-30 s when slow)
             if lineStop == nil { pickStopNearYou() }
         } catch { failed(error) }
-        if let s = lineStop { official = await oasa.predictions(stopID: s) }
+        if let s = lineStop, City.current.isAthens { official = await oasa.predictions(stopID: s) }
     }
 
     /// Today, 1 Monday … 7 Sunday (in Athens).
@@ -376,6 +483,17 @@ final class Model: NSObject, CLLocationManagerDelegate {
     func loadTimetable(weekday: Int? = nil) async {
         guard case .line(let id, _) = screen, weekday != nil || timetable?.line != id else { return }
         timetableWeekday = weekday ?? Self.weekdayToday
+        if !City.current.isAthens {
+            // its server's timetable for the date of the chosen weekday (this week, from today)
+            var cal = Calendar(identifier: .gregorian); cal.timeZone = OASAClient.athens
+            let ahead = ((timetableWeekday - Self.weekdayToday) + 7) % 7
+            let date = cal.date(byAdding: .day, value: ahead, to: Date()) ?? Date()
+            timetableDays = []; timetableDay = nil
+            if weekday != nil { timetable = nil }
+            let out = (try? await ThessClient().timetable(line: id, on: date)) ?? []
+            if case .line(id, _) = screen { timetable = (id, out) }
+            return
+        }
         let day: String? = weekday == nil ? nil : OASAClient.day(for: weekday!, in: timetableDays)?.code
         if lineCodes == nil { lineCodes = try? await oasa.lineCodes() }
         if masterCodes == nil { masterCodes = try? await oasa.masterCodes() }
@@ -392,10 +510,15 @@ final class Model: NSObject, CLLocationManagerDelegate {
             timetableDay = day
             timetable = nil
         }
-        // that kind of day's timetable; without one (or the master code), OASA's "today"
+        // today: OASA's schedule for today, which leaves out trips cancelled for the day (218's 13:30 on
+        // a Saturday was in the weekly timetable but not running); other days: that kind of day's timetable
         var out: [Timetable] = []
+        if timetableWeekday == Self.weekdayToday {
+            out = await oasa.timetable(line: id, codes: lineCodes ?? [:])
+        }
         // OASA ignores the master code (any value gives the same timetable); many lines (810) have none
-        if let kind = timetableDay {
+        if !out.isEmpty {
+        } else if let kind = timetableDay {
             let master = masterCodes?[id] ?? "0"
             for v in variants {
                 if let d = try? await oasa.schedule(master: master, dayKind: kind, code: v.code), !(d.go.isEmpty && d.come.isEmpty) {

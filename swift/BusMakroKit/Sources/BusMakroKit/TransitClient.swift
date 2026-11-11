@@ -2,8 +2,9 @@ import Foundation
 
 /// athens-transit-rt (by @angelospk): live buses (`transit.haroldpoi.dev`) and static line data.
 public struct TransitClient: Sendable {
-    public static let live = URL(string: "https://transit.haroldpoi.dev")!
-    public static let staticBase = URL(string: "https://angelospk.github.io/athens-transit-rt/static/v1")!
+    /// The live feed and static data of the city shown (City.current).
+    public static var live: URL { City.current.liveBase }
+    public static var staticBase: URL { City.current.staticBase }
     let session: URLSession
 
     public init(session: URLSession = .shared) { self.session = session }
@@ -24,16 +25,32 @@ public struct TransitClient: Sendable {
     public func lines() async throws -> [LineSummary] {
         struct Wrapper: Decodable { let lines: [LineSummary] }
         async let main = try? get(Self.staticBase.appendingPathComponent("lines.json"), as: Wrapper.self).lines
-        async let backup = try? OASAClient().lineList()
+        async let backup = City.current.isAthens ? try? OASAClient().lineList() : nil
         let (a, b) = await (main, backup)
-        guard let a else { if let b, !b.isEmpty { return b }; throw URLError(.cannotConnectToHost) }
+        guard let a else {
+            if let b, !b.isEmpty { return b }
+            if let saved = Self.savedLines() { return saved }  // no signal: the list from last time
+            throw URLError(.cannotConnectToHost)
+        }
         let known = Set(a.map(\.id))
-        return a + (b ?? []).filter { !known.contains($0.id) }
+        let all = a + (b ?? []).filter { !known.contains($0.id) }
+        if let data = try? JSONEncoder().encode(all) { try? data.write(to: Self.linesFile, options: .atomic) }
+        return all
+    }
+
+    static var linesFile: URL { City.current.caches.appendingPathComponent("all_lines.json") }
+    static func savedLines() -> [LineSummary]? {
+        (try? Data(contentsOf: linesFile)).flatMap { try? JSONDecoder().decode([LineSummary].self, from: $0) }
     }
 
     /// The buses of one line right now; from OASA when athens-transit-rt is down, or when the line's
     /// route came from OASA (its variants are OASA's route codes, so the buses must be too).
     public func live(line: String) async throws -> LineLive {
+        // another city: its feed alone (OASA is Athens)
+        if !City.current.isAthens {
+            let live = try await get(Self.live.appendingPathComponent("v1/lines").appendingPathComponent(line), as: LineLive.self)
+            return LineLive(line: line, vehicles: OASAClient.once(live.vehicles))
+        }
         if await !OASABackup.shared.isUsed(line) {
             // both at once: athens-transit-rt for each bus's road ahead and pace, OASA for where it is
             let oasa = Task { try? await OASAClient().buses(line: line) }

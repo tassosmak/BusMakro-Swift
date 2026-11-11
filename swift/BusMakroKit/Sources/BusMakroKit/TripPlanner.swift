@@ -7,6 +7,9 @@ import Foundation
 /// here, and the app swaps the first wait for the real next arrival (OASA's live times, or the
 /// train timetable) before showing the trips.
 public struct TripPlanner: Sendable {
+    /// Look for trips with two changes when one isn't enough (a feature flag in the app).
+    nonisolated(unsafe) public static var twoChanges = true
+
     public enum Mode: String, Sendable, Hashable { case walk, bus, metro, tram }
 
     public struct Place: Sendable, Hashable {
@@ -30,6 +33,8 @@ public struct TripPlanner: Sendable {
         public var wait: Int           // before boarding (0 for walking)
         public var waitIsLive = false  // a real arrival time, not a typical wait
         public let direction: String   // a train's direction ("0"/"1"), for its timetable
+        /// The stops ridden through, boarding and alighting stops included (empty for walking).
+        public var path: [Place] = []
     }
 
     public struct Trip: Sendable, Hashable, Identifiable {
@@ -47,7 +52,10 @@ public struct TripPlanner: Sendable {
         let cumulative: [Double]
     }
 
-    static let walkPerMinute = 75.0      // metres, in a straight line (streets add the rest)
+    static let walkPerMinute = 75.0      // metres along the streets
+    /// Streets are longer than the straight line between two points: about 1.3× in Athens (the trip
+    /// map's Apple walking directions came out twice the planner's straight-line minutes).
+    static let streetFactor = 1.3
     static let busPerMinute = 270.0      // ~16 km/h along the road, between stops
     static let maxWalk = 750.0           // to the first stop / from the last one
     static let maxTransferWalk = 300.0
@@ -103,20 +111,27 @@ public struct TripPlanner: Sendable {
         return out
     }
 
-    static func walkMinutes(_ metres: Double) -> Double { metres / walkPerMinute }
+    static func walkMinutes(_ metres: Double) -> Double { metres * streetFactor / walkPerMinute }
 
     /// A typical wait before boarding (replaced by the real one for the first ride).
     static func typicalWait(_ mode: Mode) -> Double { mode == .metro ? 3 : mode == .tram ? 5 : 7 }
 
     /// The best few trips, fastest first, each with a different set of lines.
-    public func plan(from a: Place, to b: Place, limit: Int = 5) -> [Trip] {
+    /// `modes`: the kinds of ride allowed (nil: all); walking is always allowed.
+    public func plan(from a: Place, to b: Place, modes: Set<Mode>? = nil, limit: Int = 5) -> [Trip] {
+        // the lines at a stop, of the allowed kinds
+        func on(_ stop: String) -> [(pattern: Int, index: Int)] {
+            let all = at[stop] ?? []
+            guard let modes else { return all }
+            return all.filter { modes.contains(patterns[$0.pattern].mode) }
+        }
         // stations a little further than stops: worth the walk for a train
         let origins = near(a.lat, a.lon, within: Self.maxWalk * 1.4).filter { $0.id.hasPrefix("R") || $0.metres <= Self.maxWalk }
         let dests = Dictionary(near(b.lat, b.lon, within: Self.maxWalk * 1.4)
             .filter { $0.id.hasPrefix("R") || $0.metres <= Self.maxWalk }.map { ($0.id, $0.metres) }, uniquingKeysWith: min)
         // every pattern's stops that are near B
         var destHits: [Int: [(index: Int, metres: Double)]] = [:]
-        for (id, m) in dests { for (p, i) in at[id] ?? [] { destHits[p, default: []].append((i, m)) } }
+        for (id, m) in dests { for (p, i) in on(id) { destHits[p, default: []].append((i, m)) } }
 
         struct Arrival { var minutes: Double; var pattern: Int; var board: Int; var alight: Int; var walk0: Double; var origin: String }
         var first: [String: Arrival] = [:]   // best arrival at every stop with one ride
@@ -126,7 +141,8 @@ public struct TripPlanner: Sendable {
             let pat = patterns[p]
             return Leg(mode: pat.mode, line: pat.line, headsign: pat.headsign, from: places[pat.stops[i]]!, to: places[pat.stops[k]]!,
                        stops: k - i, minutes: Int((pat.cumulative[k] - pat.cumulative[i]).rounded()),
-                       wait: Int(Self.typicalWait(pat.mode).rounded()), direction: pat.direction)
+                       wait: Int(Self.typicalWait(pat.mode).rounded()), direction: pat.direction,
+                       path: pat.stops[i...k].compactMap { places[$0] })
         }
         func walk(_ from: Place, _ to: Place, _ metres: Double) -> Leg {
             Leg(mode: .walk, line: "", headsign: "", from: from, to: to, stops: 0, minutes: max(1, Int(Self.walkMinutes(metres).rounded())),
@@ -138,7 +154,7 @@ public struct TripPlanner: Sendable {
         }
 
         for (o, m0) in origins {
-            for (p, i) in at[o] ?? [] {
+            for (p, i) in on(o) {
                 let pat = patterns[p]
                 let start = Self.walkMinutes(m0) + Self.typicalWait(pat.mode)
                 // a bus for a single stop is never worth its wait: walk instead
@@ -158,7 +174,7 @@ public struct TripPlanner: Sendable {
         for (s, arr) in first {
             guard let sp = places[s] else { continue }
             for (s2, m) in near(sp.lat, sp.lon, within: Self.maxTransferWalk) {
-                for (q, j) in at[s2] ?? [] where patterns[q].line != patterns[arr.pattern].line {
+                for (q, j) in on(s2) where patterns[q].line != patterns[arr.pattern].line {
                     guard let hits = destHits[q] else { continue }
                     let pat = patterns[q]
                     for (k, md) in hits where k > j + (pat.mode == .bus ? 1 : 0) {
@@ -173,13 +189,13 @@ public struct TripPlanner: Sendable {
             }
         }
         // two changes, only when one wasn't enough (slower to work out, and slower to ride)
-        if found.isEmpty {
+        if found.isEmpty, Self.twoChanges {
             struct Board { var minutes: Double; var from: String; var walk: Double }
             var boards: [Int: [Int: Board]] = [:]   // pattern → stop index → best time to board there
             for (s, arr) in first {
                 guard let sp = places[s] else { continue }
                 for (s2, m) in near(sp.lat, sp.lon, within: Self.maxTransferWalk) {
-                    for (q, j) in at[s2] ?? [] where patterns[q].line != patterns[arr.pattern].line {
+                    for (q, j) in on(s2) where patterns[q].line != patterns[arr.pattern].line {
                         let t = arr.minutes + Self.walkMinutes(m) + Self.changePenalty + Self.typicalWait(patterns[q].mode)
                         if boards[q]?[j].map({ t < $0.minutes }) ?? true { boards[q, default: [:]][j] = Board(minutes: t, from: s, walk: m) }
                     }
@@ -205,7 +221,7 @@ public struct TripPlanner: Sendable {
             for (s, sec) in second {
                 guard let sp = places[s], let arr = first[sec.b.from], let fp = places[sec.b.from] else { continue }
                 for (s3, m) in near(sp.lat, sp.lon, within: Self.maxTransferWalk) {
-                    for (r, j) in at[s3] ?? [] where patterns[r].line != patterns[sec.pattern].line {
+                    for (r, j) in on(s3) where patterns[r].line != patterns[sec.pattern].line {
                         guard let hits = destHits[r] else { continue }
                         let pat = patterns[r]
                         for (k, md) in hits where k > j + (pat.mode == .bus ? 1 : 0) {
@@ -227,7 +243,10 @@ public struct TripPlanner: Sendable {
         // walking can be the best way
         let direct = Geo.distance(a.lat, a.lon, b.lat, b.lon)
         if direct < 2500 {
-            let w = Trip(legs: [walk(a, b, direct * 1.25)])
+            let w = Trip(legs: [walk(a, b, direct)])
+            // a ride that's no quicker than walking there, or has you walk more than the walk itself,
+            // isn't worth offering ("walk 6 min, the 230 for 2 stops, walk 5 min" to a place 1 min away)
+            trips.removeAll { $0.minutes >= w.minutes || $0.walking >= w.minutes }
             trips.insert(w, at: trips.firstIndex { $0.minutes > w.minutes } ?? trips.count)
         }
         // not ten variations of the same ride: one trip per first line, and none far slower than the best

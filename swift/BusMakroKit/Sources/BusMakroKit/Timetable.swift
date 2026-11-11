@@ -140,12 +140,26 @@ extension OASAClient {
             var metres = 0.0
             for k in 0..<i { metres += Geo.distance(stops[k].1, stops[k].2, stops[k + 1].1, stops[k + 1].2) }
             let travel = metres / Self.pace
-            for dep in (type == "2" ? sched.come : sched.go) where dep >= now.addingTimeInterval(-Self.departedSlack) {
+            let deps = type == "2" ? sched.come : sched.go
+            for dep in deps where dep >= now.addingTimeInterval(-Self.departedSlack) {
                 let arrive = max(dep.addingTimeInterval(travel), now)
-                if best == nil || arrive < best!.arrive { best = Scheduled(depart: dep, arrive: arrive) }
+                if best == nil || arrive < best!.arrive { best = Scheduled(depart: dep, arrive: arrive, last: dep == deps.last) }
                 break
             }
         }
         return best
+    }
+
+    /// How many more departures today head past a stop (nil: the timetable couldn't be read).
+    /// 0 while a bus is on the road means that bus is the last one.
+    public func departuresLeft(lineCode: String, routeTypes: [String: String], stopID: String, now: Date = Date()) async -> Int? {
+        guard let sched = try? await dailySchedule(code: lineCode, day: now) else { return nil }
+        var left = 0, found = false
+        for (code, type) in routeTypes {
+            guard let stops = try? await routeStops(routeCode: code), stops.contains(where: { $0.0 == stopID }) else { continue }
+            found = true
+            left += (type == "2" ? sched.come : sched.go).filter { $0 > now }.count
+        }
+        return found ? left : nil
     }
 }

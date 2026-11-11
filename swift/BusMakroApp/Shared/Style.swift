@@ -54,6 +54,14 @@ struct PanelGlass<S: Shape>: ViewModifier {
     @Environment(\.accessibilityReduceTransparency) private var solid
     @Environment(\.colorSchemeContrast) private var contrast
     func body(content: Content) -> some View {
+        if #available(iOS 26, macOS 26, *), Flags.on(.liquidGlass), !solid {
+            content.glassEffect(.regular, in: shape)
+        } else {
+            material(content)
+        }
+    }
+
+    private func material(_ content: Content) -> some View {
         // thick enough that the map behind doesn't wash out the text (ultra-thin failed the contrast
         // audit over busy streets); solid with Reduce Transparency, edged with Increase Contrast
         content
@@ -68,6 +76,14 @@ struct Glass<S: Shape>: ViewModifier {
     @Environment(\.accessibilityReduceTransparency) private var solid
     @Environment(\.colorSchemeContrast) private var contrast
     func body(content: Content) -> some View {
+        if #available(iOS 26, macOS 26, *), Flags.on(.liquidGlass), !solid {
+            content.glassEffect(.regular.interactive(), in: shape)
+        } else {
+            material(content)
+        }
+    }
+
+    private func material(_ content: Content) -> some View {
         content
             .background(solid ? AnyShapeStyle(.background.secondary) : AnyShapeStyle(.thinMaterial), in: shape)
             .overlay(shape.stroke(contrast == .increased ? AnyShapeStyle(.primary.opacity(0.5)) : AnyShapeStyle(.separator), lineWidth: contrast == .increased ? 1 : 0.5))

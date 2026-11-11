@@ -16,3 +16,23 @@
 "Line %@, in %lld minutes" = "Γραμμή %@, σε %lld λεπτά";
 "Get off at %@" = "Κατέβα στη στάση %@";
 "Star a stop in BusMakro" = "Βάλε αστέρι σε μια στάση στο BusMakro";
+"min" = "λεπ.";
+"then %lld min" = "μετά σε %lld λεπ.";
+"Updated %@" = "Ενημέρωση %@";
+
+/* 1.2 */
+"Opens BusMakro on your favourite stops' next buses." = "Ανοίγει το BusMakro στα επόμενα λεωφορεία των αγαπημένων σου στάσεων.";
+"Take Me Home" = "Πήγαινέ με σπίτι";
+"Plans the trip from where you are to your Home." = "Σχεδιάζει τη διαδρομή από εκεί που είσαι ως το Σπίτι σου.";
+"Plan a Trip" = "Σχεδίαση διαδρομής";
+"Opens BusMakro's trip planner." = "Ανοίγει τη σχεδίαση διαδρομής του BusMakro.";
+"Open BusMakro" = "Άνοιγμα BusMakro";
+"Place in BusMakro" = "Σημείο στο BusMakro";
+"Open" = "Άνοιγμα";
+"Favourites" = "Αγαπημένα";
+"Nearby Stops" = "Κοντινές στάσεις";
+"Take Me to Work" = "Πήγαινέ με στη δουλειά";
+"Search" = "Αναζήτηση";
+"Opens BusMakro at your favourites, nearby stops, a trip home or to work, or search." = "Ανοίγει το BusMakro στα αγαπημένα, στις κοντινές στάσεις, σε διαδρομή για σπίτι ή δουλειά, ή στην αναζήτηση.";
+"arrive" = "άφιξη";
+"Step %lld of %lld" = "Βήμα %1$lld από %2$lld";

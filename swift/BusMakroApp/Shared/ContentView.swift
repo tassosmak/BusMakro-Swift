@@ -17,7 +17,6 @@ struct ContentView: View {
     @State private var panel = Panel()
     @State private var fittedLine: String?
     @State private var menuOpen = false
-    @State private var showMetroMap = false
     @State private var showDebug = false  // Debug builds only
     @State private var refreshing = false
     /// Where the map was before a line opened, to go back there when it closes.
@@ -39,8 +38,19 @@ struct ContentView: View {
     @AppStorage("showMetro") private var showMetro = true
     @AppStorage("showTram") private var showTram = true
     @State private var camera: MapCameraPosition = .region(MKCoordinateRegion(
-        center: CLLocationCoordinate2D(latitude: 37.9755, longitude: 23.7348),  // Syntagma
+        center: CLLocationCoordinate2D(latitude: City.current.center.lat, longitude: City.current.center.lon),  // Syntagma (or the city's centre)
         span: MKCoordinateSpan(latitudeDelta: 0.012, longitudeDelta: 0.012)))
+
+    /// The map buttons, measured (the bars above are `topHeight`): the full panel fills what they leave.
+    @State private var buttonsHeight: CGFloat = 150
+
+    /// The tallest the panel can be and still end on screen: a fixed "screen minus 120" was taller
+    /// than the room under the map buttons, so the full panel ran off the bottom and its last rows
+    /// could never be scrolled to.
+    private func fullHeight(_ geo: GeometryProxy) -> CGFloat {
+        let room = geo.size.height + geo.safeAreaInsets.bottom - 4 - Style.panelInset - topHeight - buttonsHeight - 8 * 2
+        return max(360, min(geo.size.height - 120, room))
+    }
 
     var body: some View {
         GeometryReader { geo in
@@ -50,8 +60,9 @@ struct ContentView: View {
                     topArea.overlay(alignment: .top) { zoomHintView }  // outside the bars' fade
                     Spacer()
                     mapButtons
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { buttonsHeight = $0 }
                     PanelReader(panel: panel) { p in
-                    Sheet(model: model, height: Bindable(p).height, range: 66...(geo.size.height - 120))
+                    Sheet(model: model, height: Bindable(p).height, range: 66...fullHeight(geo))
                         // while searching the panel (and the map buttons) step aside for the keyboard and results
                         .offset(y: model.searchActive ? p.height + 40 : 0)
                         .opacity(model.searchActive ? 0 : 1)
@@ -65,8 +76,10 @@ struct ContentView: View {
                 .ignoresSafeArea(.container, edges: .bottom)  // measured from the screen edge, not the home indicator
             }
         }
-        .overlay { SideMenu(open: $menuOpen, onMetroMap: { showMetroMap = true }, onSettings: { model.showSettings = true }, onTrip: { model.showTrip = true }, onPlace: { model.takeMe(to: $0) }, onDebug: { showDebug = true }) }
-        .fullScreenCoverOrSheet(isPresented: $showMetroMap) { MetroMapView() }
+        .overlay { SideMenu(open: $menuOpen, onMetroMap: { model.showMetroMap = true }, onSettings: { model.showSettings = true }, onTrip: { model.showTrip = true }, onPlace: { model.takeMe(to: $0) }, trips: Flags.on(.savedTrips) ? model.savedTrips : [], onSavedTrip: { t in model.searchActive = false; model.pendingTrip = t; model.showTrip = true }, onDebug: { showDebug = true }) }
+        .fullScreenCoverOrSheet(isPresented: $model.showMetroMap) { MetroMapView() }
+        .sheet(isPresented: $model.showLineBrowser) { LineBrowser(model: model) }
+        .sheet(isPresented: $model.showNotices) { NoticesSheet(model: model) }
         .ignoresSafeArea(.keyboard)
         .preferredColorScheme(mapStyle == "light" ? .light : mapStyle == "dark" ? .dark : nil)
         .sheet(isPresented: $model.showSettings) { SettingsView(model: model) }
@@ -85,7 +98,7 @@ struct ContentView: View {
             await model.start()
             // central Athens until a fix arrives (start() is slow: by now your stops may already be listed)
             if model.userLocation == nil && model.stopsOrigin == nil {
-                await model.loadStops(near: CLLocationCoordinate2D(latitude: 37.9755, longitude: 23.7348))
+                await model.loadStops(near: CLLocationCoordinate2D(latitude: City.current.center.lat, longitude: City.current.center.lon))
             }
         }
         .modifier(LinkHandling(model: model, links: links, menuOpen: $menuOpen))
@@ -125,7 +138,7 @@ struct ContentView: View {
         .onChange(of: model.screen) { old, new in
             // back home after looking up a stop or line (it worked): the moment to ask for a rating,
             // never while an alert or a followed bus is on
-            if new == .home, old != .home, RatingPrompt.due, model.watches.isEmpty, model.pinned == nil {
+            if new == .home, old != .home, Flags.on(.ratingPrompt), RatingPrompt.due, model.watches.isEmpty, model.pinned == nil {
                 RatingPrompt.asked()
                 Task { try? await Task.sleep(for: .seconds(1.5)); requestReview() }
             }
@@ -136,6 +149,18 @@ struct ContentView: View {
             if let r = beforeLine { withAnimation(.easeInOut(duration: 0.5)) { camera = .region(r) } }
             beforeLine = nil
         }
+        .onChange(of: model.screen) { _, new in
+            guard case .station(let id) = new, let st = Rail.shared?.stations[id] else { return }
+            let exits = StationExit.at(id)
+            guard !exits.isEmpty else { return }
+            let lats = exits.map(\.lat) + [st.lat], lons = exits.map(\.lon) + [st.lon]
+            let span = max(0.0025, (lats.max()! - lats.min()!) * 2.2, (lons.max()! - lons.min()!) * 2.2)
+            withAnimation(.smooth(duration: 0.8)) {
+                camera = .region(MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: (lats.min()! + lats.max()!) / 2 - span * 0.3, longitude: (lons.min()! + lons.max()!) / 2),
+                                                    span: MKCoordinateSpan(latitudeDelta: span, longitudeDelta: span)))
+            }
+        }
+        .modifier(StationCamera(model: model, camera: $camera))
         .onChange(of: model.homeTab) { if model.homeTab == .favourites { Task { await model.loadFavourites() } } }
         .onChange(of: model.userLocation?.latitude) {
             // first fix only: centre on you and list the stops around you (later fixes don't move the map)
@@ -155,6 +180,9 @@ struct ContentView: View {
             if showResults {
                 SearchResults(model: model)
                     .transition(.opacity.combined(with: .move(edge: .top)))
+            } else if showRecentSearches {
+                RecentSearchList(model: model)
+                    .transition(.opacity.combined(with: .move(edge: .top)))
             }
             if showChips {
                 // two "SYNTAGMA"s (one each side of the road) were told apart by nothing: add their stop number
@@ -163,6 +191,7 @@ struct ContentView: View {
             }
         }
         .animation(.spring(response: 0.32, dampingFraction: 1), value: showResults)
+        .animation(.spring(response: 0.32, dampingFraction: 1), value: showRecentSearches)
         .modifier(BarsFollowPanel(panel: panel, searching: model.searchActive))
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { topHeight = $0 }
     }
@@ -187,6 +216,10 @@ struct ContentView: View {
 
     private var showResults: Bool {
         model.searchActive && !model.searchText.trimmingCharacters(in: .whitespaces).isEmpty
+    }
+
+    private var showRecentSearches: Bool {
+        Flags.on(.recents) && model.searchActive && model.searchText.trimmingCharacters(in: .whitespaces).isEmpty && !model.recentSearches.isEmpty
     }
 
     private var showChips: Bool {
@@ -296,10 +329,37 @@ struct ContentView: View {
                 default: EmptyMapContent()
                 }
             }
+            // a station's entrances: green for step-free (lift or ramp), named when zoomed in
+            if case .station(let sid) = model.screen {
+                let close = (visibleRegion?.span.latitudeDelta ?? 1) <= 0.006
+                ForEach(StationLift.onMap(sid)) { l in
+                    Annotation(close ? l.shown : "", coordinate: l.coord) {
+                        LiftPin().accessibilityLabel(Text("Lift \(l.shown)"))
+                    }
+                }
+                ForEach(StationExit.at(sid)) { e in
+                    Annotation(close ? e.shown : "", coordinate: e.coord) {
+                        ExitPin(stepFree: e.stepFree)
+                            .accessibilityLabel(Text(e.stepFree ? "Step-free entrance \(e.shown)" : "Entrance \(e.shown)"))
+                    }
+                }
+            }
+            // zoomed in to a few streets: each stop's name under its pin (MapKit keeps them from overlapping)
+            // (a little closer than MapKit's own labels needed: these don't move out of each other's way)
+            let named = Flags.on(.mapStopNames) && (visibleRegion?.span.latitudeDelta ?? 1) <= 0.005
             ForEach(shownStops) { stop in
                 Annotation("", coordinate: CLLocationCoordinate2D(latitude: stop.latitude, longitude: stop.longitude)) {
                     let selected = model.screen == .stop(stop)
                     StopPin(selected: selected, favourite: model.isFavourite(stop) ? Color(hex: favColor) : nil)
+                        // the name in a small glass capsule just under the stop (the pin's foot is the
+                        // annotation's centre; an overlay keeps the pin where it was)
+                        .overlay(alignment: .center) {
+                            if named {
+                                StopNameTag(name: stop.title).offset(y: 12)
+                                    .transition(.opacity.combined(with: .scale(scale: 0.8, anchor: .top)))
+                            }
+                        }
+                        .animation(.smooth(duration: 0.2), value: named)
                         .accessibilityElement(children: .ignore)
                         .onTapGesture { model.open(stop) }
                         .accessibilityLabel(Text("Stop \(stop.title)"))
@@ -423,6 +483,20 @@ extension View {
 }
 
 /// A bus-stop pin: a small rounded sign with a bus, on a short stem; orange and larger when selected.
+/// A stop's name on the map: small, in a glass capsule (Liquid Glass when that's on).
+struct StopNameTag: View {
+    let name: String
+    var body: some View {
+        Text(name)
+            .font(.system(size: 9, weight: .semibold))
+            .lineLimit(1)
+            .padding(.horizontal, 6).padding(.vertical, 2.5)
+            .glass(Capsule())
+            .fixedSize()
+            .accessibilityHidden(true)  // the pin already says "Stop …"
+    }
+}
+
 struct StopPin: View {
     var selected = false
     /// A favourite's colour (Settings → Favourite Stops); nil for the usual blue.
@@ -516,4 +590,18 @@ struct BarsFollowPanel: ViewModifier {
 struct HintFollowsPanel: ViewModifier {
     let panel: Panel, below: CGFloat
     func body(content: Content) -> some View { content.offset(y: 6 + panel.barShown * (below + 2)) }
+}
+
+/// The map goes to a station's entrances when it opens, and to one picked in its list.
+private struct StationCamera: ViewModifier {
+    @Bindable var model: Model
+    @Binding var camera: MapCameraPosition
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: model.mapFocus?.latitude) {
+                guard let c = model.mapFocus else { return }
+                withAnimation(.smooth(duration: 0.7)) { camera = .region(MKCoordinateRegion(center: c, span: MKCoordinateSpan(latitudeDelta: 0.0015, longitudeDelta: 0.0015))) }
+                model.mapFocus = nil
+            }
+    }
 }

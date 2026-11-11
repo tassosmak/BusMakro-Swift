@@ -1,0 +1,143 @@
+import Foundation
+
+/// Which city's buses the app shows. Athens is the app; Thessaloniki is an experiment behind a
+/// Debug feature flag, from the staseis-rt instance for Thessaloniki (same author and data format
+/// as the Athens live feed: OASTH telematics, OSETH, and OASTH's GTFS).
+public enum City: String, Sendable {
+    case athens, thessaloniki
+
+    /// Set once at launch, before anything is loaded (switching needs a relaunch).
+    nonisolated(unsafe) public static var current: City = .athens
+
+    public var isAthens: Bool { self == .athens }
+
+    var liveBase: URL {
+        switch self {
+        case .athens: URL(string: "https://transit.haroldpoi.dev")!
+        case .thessaloniki: URL(string: "https://transit-thess.haroldpoi.dev")!
+        }
+    }
+
+    var staticBase: URL {
+        switch self {
+        case .athens: URL(string: "https://angelospk.github.io/athens-transit-rt/static/v1")!
+        case .thessaloniki: URL(string: "https://transit-thess.haroldpoi.dev/static/v1")!
+        }
+    }
+
+    /// Where the map opens without a location fix.
+    public var center: (lat: Double, lon: Double) {
+        switch self {
+        case .athens: (37.9755, 23.7348)
+        case .thessaloniki: (40.6326, 22.9409)
+        }
+    }
+
+    /// Cached files: Athens keeps the folder it always had; another city gets its own, so the two
+    /// never mix (a stop index, line routes, the line list).
+    public var caches: URL {
+        let base = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+        guard self != .athens else { return base }
+        let dir = base.appendingPathComponent(rawValue, isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        return dir
+    }
+}
+
+/// Thessaloniki's stops and timetables, from the staseis-rt instance (its arrivals are worked out
+/// there from the live buses and the timetable, with delays).
+public struct ThessClient: Sendable {
+    let session: URLSession
+    public init(session: URLSession = .shared) { self.session = session }
+
+    private func get(_ path: String, query: [URLQueryItem] = []) async throws -> Data {
+        var c = URLComponents(url: City.thessaloniki.liveBase.appendingPathComponent(path), resolvingAgainstBaseURL: false)!
+        if !query.isEmpty { c.queryItems = query }
+        let (data, resp) = try await session.data(for: URLRequest(url: c.url!, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 10))
+        guard (resp as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
+        return data
+    }
+
+    private struct StopAnswer: Decodable {
+        struct Arrival: Decodable {
+            let line: String
+            let headsign: String?
+            let vehicle: String?
+            let eta_s: Double?
+            let at: Double?
+            let source: String?
+            let scheduled: Double?
+        }
+        let lines: [String]?
+        let arrivals: [Arrival]?
+    }
+
+    /// The lines at a stop and their next buses, as the app's StopLine rows: live buses with their
+    /// minutes, and a line with none on the road gets its next scheduled time.
+    public func stopLines(stopID: String, names: [String: LineSummary] = [:]) async throws -> [StopLine] {
+        let a = try JSONDecoder().decode(StopAnswer.self, from: try await get("v1/stops/\(stopID)"))
+        let now = Date()
+        var order: [String] = [], rows: [String: StopLine] = [:]
+        for line in a.lines ?? [] {
+            order.append(line)
+            let n = names[line]
+            rows[line] = StopLine(line: line, name: n?.name ?? "", nameEnglish: n?.nameEnglish ?? "", lineCode: "", routeCodes: [],
+                                  arrivalsMinutes: [], vehicles: [])
+        }
+        for x in a.arrivals ?? [] {
+            if rows[x.line] == nil {
+                order.append(x.line)
+                rows[x.line] = StopLine(line: x.line, name: names[x.line]?.name ?? x.headsign ?? "", nameEnglish: names[x.line]?.nameEnglish ?? "",
+                                        lineCode: "", routeCodes: [], arrivalsMinutes: [], vehicles: [])
+            }
+            let when = x.at.map { Date(timeIntervalSince1970: $0) } ?? now.addingTimeInterval(x.eta_s ?? 0)
+            let minutes = max(0, Int((when.timeIntervalSince(now) / 60).rounded()))
+            if x.source == "live", let v = x.vehicle, !v.isEmpty {
+                rows[x.line]!.arrivalsMinutes.append(minutes)
+                rows[x.line]!.vehicles.append(v)
+            } else if rows[x.line]!.scheduled == nil, rows[x.line]!.arrivalsMinutes.isEmpty {
+                let depart = x.scheduled.map { Date(timeIntervalSince1970: $0) } ?? when
+                rows[x.line]!.scheduled = Scheduled(depart: depart, arrive: when)
+            }
+        }
+        // lines with buses coming first, soonest first; then the scheduled ones; then the rest
+        return order.compactMap { rows[$0] }.sorted { a, b in
+            func key(_ l: StopLine) -> Double {
+                if let m = l.arrivalsMinutes.first { return Double(m) }
+                if let s = l.scheduled { return 10_000 + s.arrive.timeIntervalSinceNow / 60 }
+                return 100_000
+            }
+            return key(a) < key(b)
+        }
+    }
+
+    private struct ScheduleAnswer: Decodable {
+        struct Direction: Decodable {
+            struct Dep: Decodable { let t: String }
+            let direction: Int
+            let headsign: String?
+            let departures: [Dep]
+        }
+        let directions: [Direction]
+    }
+
+    /// A line's timetable on a day (today by default), as one Timetable: departures each way.
+    public func timetable(line: String, on day: Date = Date()) async throws -> [Timetable] {
+        let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd"; f.timeZone = OASAClient.athens
+        let a = try JSONDecoder().decode(ScheduleAnswer.self,
+                                         from: try await get("v1/lines/\(line)/schedule", query: [URLQueryItem(name: "date", value: f.string(from: day))]))
+        var cal = Calendar(identifier: .gregorian); cal.timeZone = OASAClient.athens
+        let start = cal.startOfDay(for: day)
+        func dates(_ d: ScheduleAnswer.Direction?) -> [Date] {
+            (d?.departures ?? []).compactMap { dep in
+                let p = dep.t.split(separator: ":").compactMap { Int($0) }
+                guard p.count >= 2 else { return nil }
+                return start.addingTimeInterval(Double(p[0] * 3600 + p[1] * 60))  // "24:30" runs past midnight
+            }.sorted()
+        }
+        let go = a.directions.first { $0.direction == 0 }, come = a.directions.first { $0.direction == 1 }
+        guard go != nil || come != nil else { return [] }
+        let name = [go?.headsign, come?.headsign].compactMap { $0 }.joined(separator: " / ")
+        return [Timetable(code: line, name: name, nameEnglish: "", go: dates(go), come: dates(come))]
+    }
+}

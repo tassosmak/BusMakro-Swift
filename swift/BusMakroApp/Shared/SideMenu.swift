@@ -8,6 +8,8 @@ struct SideMenu: View {
     var onSettings: () -> Void
     var onTrip: () -> Void = {}
     var onPlace: (SavedPlace) -> Void = { _ in }
+    var trips: [SavedTrip] = []
+    var onSavedTrip: (SavedTrip) -> Void = { _ in }
     var onDebug: () -> Void = {}
     @Environment(\.openURL) private var openURL
     @State private var dragX: CGFloat = 0
@@ -42,6 +44,13 @@ struct SideMenu: View {
                         ForEach(SavedPlace.allCases) { k in
                             Button { close(); onPlace(k) } label: { Label(k.title, systemImage: k.icon) }
                         }
+                        if !trips.isEmpty {
+                            Section("Saved Trips") {
+                                ForEach(trips) { t in
+                                    Button { close(); onSavedTrip(t) } label: { Label(t.title, systemImage: "star.fill") }
+                                }
+                            }
+                        }
                     } label: { rowFace("signpost.right.fill", "Take Me To…", trailing: "chevron.up.chevron.down") }
                     .buttonStyle(.plain)
                     row("arrow.triangle.turn.up.right.diamond.fill", "Plan a Trip") { close(); onTrip() }
@@ -62,7 +71,7 @@ struct SideMenu: View {
             .padding(.horizontal, 22)
             .frame(width: width, alignment: .leading)
             .frame(maxHeight: .infinity, alignment: .top)
-            .background(.regularMaterial)
+            .panelGlass(UnevenRoundedRectangle(bottomTrailingRadius: 28, topTrailingRadius: 28, style: .continuous))
             .clipShape(UnevenRoundedRectangle(bottomTrailingRadius: 28, topTrailingRadius: 28, style: .continuous))
             .shadow(color: .black.opacity(0.25), radius: 16, x: 4)
             .ignoresSafeArea()

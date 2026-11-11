@@ -20,6 +20,11 @@ extension Model {
     /// `leaving`: when you set off (now, or a time you chose). OASA predicts buses about an hour
     /// ahead: later than that a bus keeps its typical wait; trains follow their timetable any time.
     func refine(_ trips: [TripPlanner.Trip], leaving: Date = Date()) async -> [TripPlanner.Trip] {
+        await Self.refine(trips, leaving: leaving)
+    }
+
+    /// The same, without the app open (Siri, Shortcuts).
+    nonisolated static func refine(_ trips: [TripPlanner.Trip], leaving: Date = Date()) async -> [TripPlanner.Trip] {
         let ahead = max(0, Int(leaving.timeIntervalSinceNow / 60))  // minutes from now until you set off
         var out: [TripPlanner.Trip] = []
         let oasa = OASAClient()
@@ -33,7 +38,7 @@ extension Model {
                     for i in trip.legs.indices {
                         let leg = trip.legs[i]
                         if leg.mode == .bus {
-                            if let lines = try? await oasa.stopLines(stopID: leg.from.id),
+                            if let lines = try? await (City.current.isAthens ? oasa.stopLines(stopID: leg.from.id) : ThessClient().stopLines(stopID: leg.from.id)),
                                let m = lines.first(where: { $0.line == leg.line })?.arrivalsMinutes.first(where: { $0 >= elapsed }) {
                                 trip.legs[i].wait = m - elapsed
                                 trip.legs[i].waitIsLive = true
@@ -83,15 +88,28 @@ struct TripView: View {
     @State private var leaving = Date()
     /// When you set off: nil is now; a time you chose plans for then.
     @State private var departAt: Date?
+    /// Planning from My Location, but the phone doesn't know where it is.
+    @State private var noLocation = false
+    /// The trip shown step by step on a map.
+    @State private var mapTrip: TripPlanner.Trip?
+    /// Which plan is the latest: an older one finishing later (a filter tapped twice quickly, the live
+    /// waits slow to come) must not put its trips over the new ones.
+    @State private var planGen = 0
+    /// The kinds of ride allowed, kept for next time ("bus,metro,tram": all of them).
+    @AppStorage("tripModes") private var modesRaw = "bus,metro,tram"
+    @AppStorage("tripSort") private var sortRaw = TripSort.fastest.rawValue
+    private var sort: TripSort { Flags.on(.tripSort) ? TripSort(rawValue: sortRaw) ?? .fastest : .fastest }
     enum Field { case from, to }
 
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
                 ends.padding(.horizontal, Style.gap).padding(.top, Style.gap)
-                departure.padding(.horizontal, Style.gap).padding(.vertical, 8)
+                departure.padding(.horizontal, Style.gap).padding(.top, 8)
+                if Flags.on(.tripFilters) || Flags.on(.tripSort) { filters.padding(.horizontal, Style.gap).padding(.vertical, 8) } else { Color.clear.frame(height: 8) }
                 Divider()
                 if let editing {
+                    if (Flags.on(.savedTrips) && !model.savedTrips.isEmpty) || !shownRecentTrips.isEmpty { savedRow.transition(.opacity.combined(with: .move(edge: .top))) }
                     PlaceSearch(model: model, allowHere: model.pickingPlace == nil) { choice in
                         // setting Home or Work first ("Take Me Home" with none yet): keep it, then go there
                         if let k = model.pickingPlace, case .place(let p) = choice { model[place: k] = p; model.pickingPlace = nil; from = .here }
@@ -109,13 +127,81 @@ struct TripView: View {
             #endif
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } }
+                ToolbarItem(placement: .primaryAction) {
+                    if Flags.on(.savedTrips), let to, let b = point(to) {
+                        let fromPlace: TripPlanner.Place? = { if case .place(let p) = from { return p }; return nil }()
+                        let saved = model.savedTrips.first { $0.same(from: fromPlace, to: b) }
+                        Button {
+                            if let saved { model.savedTrips.removeAll { $0.id == saved.id } }
+                            else { model.savedTrips.append(SavedTrip(from: fromPlace.map(SavedTrip.Place.init), to: SavedTrip.Place(b))) }
+                        } label: {
+                            Image(systemName: saved == nil ? "star" : "star.fill").foregroundStyle(saved == nil ? Color.primary : .yellow)
+                                .contentTransition(.symbolEffect(.replace))
+                                .symbolEffect(.bounce, value: saved != nil)
+                        }
+                        .accessibilityLabel(saved == nil ? Text("Save this trip") : Text("Remove from saved trips"))
+                        .sensoryFeedback(.success, trigger: saved != nil) { _, on in on }
+                    }
+                }
             }
+            .navigationDestination(item: $mapTrip) { t in
+                TripMapView(model: model, trip: t, leaving: leaving) { leg in go(to: leg) }
+            }
+            .onChange(of: model.pendingTrip) { _, t in if let t { use(t); model.pendingTrip = nil } }
         }
         .onAppear {
-            if let t = model.tripTo { from = .here; to = .place(t); model.tripTo = nil; Task { await plan() } }
+            if let t = model.pendingTrip { use(t); model.pendingTrip = nil }
+            else if let t = model.tripTo { from = .here; to = .place(t); model.tripTo = nil; Task { await plan() } }
             else if to == nil { editing = .to }
         }
         .onDisappear { model.pickingPlace = nil }
+    }
+
+    /// Your saved trips, one tap each.
+    private var savedRow: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(Flags.on(.savedTrips) ? model.savedTrips : []) { t in
+                    Button { use(t) } label: {
+                        Label(t.title, systemImage: "star.fill")
+                            .font(.scaled(13, .semibold)).lineLimit(1)
+                            .padding(.horizontal, 12).frame(minHeight: 36)
+                            .background(.primary.opacity(0.07), in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .contextMenu { Button("Remove", role: .destructive) { model.savedTrips.removeAll { $0.id == t.id } } }
+                ForEach(shownRecentTrips) { t in
+                    Button { use(t) } label: {
+                        Label(t.title, systemImage: "clock.arrow.circlepath")
+                            .font(.scaled(13, .semibold)).lineLimit(1)
+                            .padding(.horizontal, 12).frame(minHeight: 36)
+                            .background(.primary.opacity(0.05), in: Capsule())
+                            .foregroundStyle(.secondary)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text("Recent trip \(t.title)"))
+                    .contextMenu {
+                        if Flags.on(.savedTrips) { Button("Save This Trip", systemImage: "star") { model.savedTrips.append(SavedTrip(from: t.from, to: t.to)) } }
+                        Button("Remove", role: .destructive) { model.recentTrips.removeAll { $0.id == t.id } }
+                    }
+                }
+                }
+            }
+            .padding(.horizontal, Style.gap).padding(.vertical, 8)
+        }
+    }
+
+    /// Recent trips that aren't saved ones.
+    private var shownRecentTrips: [SavedTrip] {
+        guard Flags.on(.recents) else { return [] }
+        return model.recentTrips.filter { r in !model.savedTrips.contains { $0.same(from: r.from?.place, to: r.to.place) } }
+    }
+
+    private func use(_ t: SavedTrip) {
+        from = t.from.map { .place($0.place) } ?? .here
+        to = .place(t.to.place)
+        editing = nil
+        Task { await plan() }
     }
 
     private var ends: some View {
@@ -163,6 +249,64 @@ struct TripView: View {
         }
     }
 
+    private var modes: Set<TripPlanner.Mode> {
+        Set(modesRaw.split(separator: ",").compactMap { TripPlanner.Mode(rawValue: String($0)) })
+    }
+    private var allModes: Bool { modes.isSuperset(of: [.bus, .metro, .tram]) }
+
+    /// Bus / Metro / Tram: tap to leave one out, long-press for only that one. One is always on.
+    private var filters: some View {
+        HStack(spacing: 8) {
+            ForEach(Flags.on(.tripFilters) ? [(TripPlanner.Mode.bus, "Bus", "bus.fill"), (.metro, "Metro", "tram.fill.tunnel"), (.tram, "Tram", "tram.fill")] : [], id: \.0) { m, title, symbol in
+                let on = modes.contains(m)
+                Button {
+                    var next = modes
+                    if on { next.remove(m) } else { next.insert(m) }
+                    if next.isEmpty { return }
+                    setModes(next)
+                } label: {
+                    Label(LocalizedStringKey(title), systemImage: symbol)
+                        .font(.scaled(12, .semibold))
+                        .padding(.horizontal, 11).frame(minHeight: 32)
+                        .foregroundStyle(on ? Color.white : .secondary)
+                        .background(on ? Color.accentColor : Color.primary.opacity(0.07), in: Capsule())
+                        .overlay(Capsule().stroke(Color.primary.opacity(on ? 0 : 0.12), lineWidth: 1))
+                }
+                .buttonStyle(.plain)
+                .simultaneousGesture(LongPressGesture().onEnded { _ in setModes([m]) })
+                .accessibilityAddTraits(on ? .isSelected : [])
+                .accessibilityHint(Text("Long-press to use only this"))
+            }
+            Spacer(minLength: 0)
+            if Flags.on(.tripSort) {
+                Menu {
+                    Picker("Sort", selection: $sortRaw) {
+                        ForEach(TripSort.allCases) { Label($0.title, systemImage: $0.symbol).tag($0.rawValue) }
+                    }
+                } label: {
+                    Image(systemName: sort == .fastest ? "arrow.up.arrow.down" : sort.symbol)
+                        .font(.scaled(13, .semibold)).frame(width: 34, height: 32)
+                        .background(sort == .fastest ? Color.primary.opacity(0.07) : Color.accentColor.opacity(0.18), in: Capsule())
+                        .contentTransition(.symbolEffect(.replace))
+                }
+                .accessibilityLabel(Text("Sort trips"))
+            }
+            if Flags.on(.tripFilters), !allModes {
+                Button("All") { setModes([.bus, .metro, .tram]) }
+                    .font(.scaled(12, .semibold))
+                    .transition(.opacity.combined(with: .scale))
+            }
+        }
+        .animation(.spring(duration: 0.3), value: modesRaw)
+        .animation(.spring(duration: 0.35), value: sortRaw)
+        .sensoryFeedback(.selection, trigger: modesRaw)
+    }
+
+    private func setModes(_ m: Set<TripPlanner.Mode>) {
+        modesRaw = [TripPlanner.Mode.bus, .metro, .tram].filter(m.contains).map(\.rawValue).joined(separator: ",")
+        Task { await plan() }
+    }
+
     private func endButton(_ title: String?, placeholder: LocalizedStringKey, field: Field) -> some View {
         Button { editing = field } label: {
             HStack {
@@ -186,14 +330,22 @@ struct TripView: View {
             LazyVStack(spacing: 8) {
                 if to == nil {
                     EmptyView()
+                } else if noLocation {
+                    note("BusMakro doesn't know where you are. Allow location in Settings, or choose where you're starting from.")
                 } else if model.stopIndex == nil {
                     note("Getting the bus network ready…")
                 } else if let trips {
                     if trips.isEmpty {
-                        note("No trip found with up to two changes. Try a place closer to a stop or station.")
+                        if Flags.on(.tripFilters), !allModes {
+                            note("No trip found with only these. Tap All to use every kind.")
+                        } else {
+                            note("No trip found with up to two changes. Try a place closer to a stop or station.")
+                        }
                     }
-                    ForEach(Array(trips.enumerated()), id: \.element.id) { i, t in
-                        TripCard(trip: t, leaving: leaving, expanded: open == t.id) {
+                    ForEach(Array(sort.sorted(trips).enumerated()), id: \.element.id) { i, t in
+                        TripCard(trip: t, leaving: leaving, expanded: open == t.id,
+                                 alerts: model.alerts(for: t.rides.filter { $0.mode == .bus }.map(\.line)) + model.networkAlerts.filter(\.strike),
+                                 onMap: Flags.on(.tripMap) ? { mapTrip = t } : nil) {
                             withAnimation(.smooth(duration: 0.25)) { open = open == t.id ? nil : t.id }
                         } onOpen: { leg in go(to: leg) }
                         .appearing(i)
@@ -223,14 +375,29 @@ struct TripView: View {
     }
 
     private func plan() async {
-        guard let to, let a = point(from), let b = point(to) else { return }
+        guard let to else { return }
+        planGen += 1
+        let gen = planGen
+        // from My Location before the phone has a fix: wait a moment, then say so (it spun for ever)
+        if case .here = from, model.userLocation == nil {
+            trips = nil
+            for _ in 0..<10 where model.userLocation == nil { try? await Task.sleep(for: .milliseconds(500)) }
+            if model.userLocation == nil { noLocation = true; return }
+        }
+        noLocation = false
+        guard let a = point(from), let b = point(to) else { return }
         trips = nil
         for _ in 0..<60 where model.planner == nil { try? await Task.sleep(for: .milliseconds(500)) }  // the index is still loading
         guard let planner = model.planner else { trips = []; return }
         leaving = max(Date(), departAt ?? Date())
-        let rough = await Task.detached { planner.plan(from: a, to: b) }.value
+        let allowed: Set<TripPlanner.Mode>? = !Flags.on(.tripFilters) || allModes ? nil : modes
+        let rough = await Task.detached { planner.plan(from: a, to: b, modes: allowed) }.value
+        guard gen == planGen else { return }
+        model.rememberTrip(from: { if case .place(let p) = from { return p }; return nil }(), to: b)
         trips = rough
-        trips = await model.refine(rough, leaving: leaving)
+        let refined = await model.refine(rough, leaving: leaving)
+        guard gen == planGen else { return }
+        trips = refined
     }
 
     /// Open the stop or station where a ride starts, in the main panel.
@@ -249,6 +416,10 @@ struct TripCard: View {
     let trip: TripPlanner.Trip
     let leaving: Date
     let expanded: Bool
+    /// OASA's notices about this trip's lines, and strikes.
+    var alerts: [ServiceAlert] = []
+    /// Show the trip step by step on a map (nil: no button).
+    var onMap: (() -> Void)? = nil
     let onTap: () -> Void
     let onOpen: (TripPlanner.Leg) -> Void
 
@@ -268,7 +439,23 @@ struct TripCard: View {
                             }
                         }
                     }
-                    chips
+                    HStack(alignment: .center) {
+                        chips
+                        Spacer(minLength: 4)
+                        if Flags.on(.tripFares), let f = TripFare.of(trip) {
+                            Text(TripFare.text(f.euros)).font(.scaled(12, .semibold, design: .rounded)).foregroundStyle(.secondary)
+                                .accessibilityLabel(Text("Fare \(TripFare.text(f.euros)), \(f.what)"))
+                        }
+                    }
+                    if let a = alerts.first {
+                        Label {
+                            Text(alerts.count == 1 ? a.title : String(localized: "\(alerts.count) service notices · tap to see"))
+                                .lineLimit(2).multilineTextAlignment(.leading)
+                        } icon: {
+                            Image(systemName: a.strike ? "xmark.octagon.fill" : "exclamationmark.triangle.fill")
+                        }
+                        .font(.scaled(11, .semibold)).foregroundStyle(a.strike ? .red : .orange)
+                    }
                 }
                 .contentShape(Rectangle())
             }
@@ -277,12 +464,28 @@ struct TripCard: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Speak.join([Speak.minutes(trip.minutes),
                                             String(localized: "arrive \(Speak.time(leaving.addingTimeInterval(Double(trip.minutes) * 60)))"),
-                                            spokenLegs, leaveText]))
+                                            spokenLegs, leaveText,
+                                            alerts.isEmpty ? nil : String(localized: "service notice")]))
             .accessibilityHint(expanded ? Text("Hides the steps") : Text("Shows each step"))
             .accessibilityAddTraits(expanded ? .isSelected : [])
             if expanded {
                 VStack(alignment: .leading, spacing: 0) {
+                    ForEach(alerts) { AlertCard(alert: $0).padding(.bottom, 6) }
                     ForEach(Array(trip.legs.enumerated()), id: \.offset) { _, leg in legRow(leg) }
+                    if Flags.on(.tripFares), let f = TripFare.of(trip) {
+                        Label {
+                            Text("\(TripFare.text(f.euros)) · \(f.what)")
+                        } icon: { Image(systemName: "ticket") }
+                        .font(.scaled(12, .semibold)).foregroundStyle(.secondary).padding(.vertical, 4)
+                    }
+                    if let onMap {
+                        Button(action: onMap) {
+                            Label("Show on the Map", systemImage: "map").font(.scaled(13, .semibold))
+                                .frame(maxWidth: .infinity, minHeight: 40)
+                                .background(Color.accentColor.opacity(0.14), in: RoundedRectangle(cornerRadius: 10))
+                        }
+                        .buttonStyle(.plain).foregroundStyle(Color.accentColor).padding(.top, 6)
+                    }
                 }
                 .transition(.opacity)
             }
@@ -347,9 +550,9 @@ struct TripCard: View {
                 } else {
                     Text(String(localized: "\(leg.line) towards \(Names.place(leg.headsign, nil))")).font(.scaled(13, .semibold))
                         .accessibilityLabel(String(localized: "\(leg.mode == .bus ? String(localized: "Bus \(leg.line)") : Rail.shared?.line(leg.line)?.shown ?? leg.line) towards \(Names.place(leg.headsign, nil))"))
-                    Text(String(localized: "From \(Names.place(leg.from.name, nil)) · \(leg.stops) stops · \(leg.minutes) min"))
+                    Text(String(localized: "From \(Names.place(leg.from.name, nil)) · \(Speak.stopCount(leg.stops)) · \(leg.minutes) min"))
                         .font(.scaled(11)).foregroundStyle(.secondary)
-                        .accessibilityLabel(Speak.join([String(localized: "From \(Names.place(leg.from.name, nil))"), String(localized: "\(leg.stops) stops"), Speak.minutes(leg.minutes)]))
+                        .accessibilityLabel(Speak.join([String(localized: "From \(Names.place(leg.from.name, nil))"), Speak.stopCount(leg.stops), Speak.minutes(leg.minutes)]))
                     Text(String(localized: "Get off at \(Names.place(leg.to.name, nil))")).font(.scaled(11)).foregroundStyle(.secondary)
                     // each change's wait: the real next bus or train when known, else a typical one
                     Text(leg.waitIsLive ? (leg.mode == .bus ? String(localized: "Next bus in \(leg.wait) min · live") : String(localized: "Next train in \(leg.wait) min · timetable"))
@@ -456,7 +659,7 @@ struct PlaceSearch: View {
 final class PlaceCompleter: NSObject, MKLocalSearchCompleterDelegate {
     var results: [MKLocalSearchCompletion] = []
     private let completer = MKLocalSearchCompleter()
-    static let athens = MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: 37.98, longitude: 23.73),
+    static let athens = MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: City.current.center.lat, longitude: City.current.center.lon),
                                            span: MKCoordinateSpan(latitudeDelta: 0.5, longitudeDelta: 0.5))
 
     override init() {

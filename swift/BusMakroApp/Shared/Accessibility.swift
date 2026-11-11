@@ -8,6 +8,11 @@ enum Speak {
         n == 1 ? String(localized: "1 minute") : String(localized: "\(n) minutes")
     }
 
+    /// "1 stop", "4 stops" (a ride's length; "1 stops" read wrong in both languages).
+    static func stopCount(_ n: Int) -> String {
+        n == 1 ? String(localized: "1 stop") : String(localized: "\(n) stops")
+    }
+
     static func stops(_ n: Int) -> String {
         n == 0 ? String(localized: "at the next stop") : n == 1 ? String(localized: "1 stop away") : String(localized: "\(n) stops away")
     }

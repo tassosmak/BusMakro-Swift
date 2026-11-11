@@ -194,6 +194,95 @@ struct TakeMeToWorkIntent: AppIntent {
     }
 }
 
+// MARK: Saved trips
+
+struct SavedTripEntity: AppEntity {
+    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Saved Trip"
+    static let defaultQuery = SavedTripQuery()
+    let id: String
+    let title: String
+    var displayRepresentation: DisplayRepresentation {
+        DisplayRepresentation(title: "\(title)", image: .init(systemName: "star.fill"))
+    }
+    init(_ t: SavedTrip) { id = t.id; title = t.title }
+}
+
+struct SavedTripQuery: EntityStringQuery {
+    func entities(for identifiers: [String]) async throws -> [SavedTripEntity] {
+        SavedTrips.load().filter { identifiers.contains($0.id) }.map(SavedTripEntity.init)
+    }
+    func entities(matching string: String) async throws -> [SavedTripEntity] {
+        let q = Translit.normalize(string)
+        return SavedTrips.load().filter { Translit.normalize($0.title).contains(q) }.map(SavedTripEntity.init)
+    }
+    func suggestedEntities() async throws -> [SavedTripEntity] { SavedTrips.load().map(SavedTripEntity.init) }
+}
+
+/// "When should I leave for work?": a saved trip planned now, with the real next bus, without opening the app.
+struct WhenToLeaveIntent: AppIntent {
+    static let title: LocalizedStringResource = "When to Leave"
+    static let description = IntentDescription("Plans one of your saved trips from now and says when to leave.")
+
+    @Parameter(title: "Trip") var trip: SavedTripEntity
+
+    static var parameterSummary: some ParameterSummary { Summary("When to leave for \(\.$trip)") }
+
+    func perform() async throws -> some IntentResult & ProvidesDialog & ReturnsValue<String> {
+        func say(_ t: String) -> some IntentResult & ProvidesDialog & ReturnsValue<String> { .result(value: t, dialog: IntentDialog(stringLiteral: t)) }
+        guard let saved = SavedTrips.load().first(where: { $0.id == trip.id }) else { return say(String(localized: "That trip isn't saved any more.")) }
+        guard let index = StopIndex.cached() else { return say(String(localized: "Open BusMakro once first, so it can learn the stops.")) }
+        let from: TripPlanner.Place
+        if let f = saved.from { from = f.place }
+        else if let here = CLLocationManager().location?.coordinate {
+            from = TripPlanner.Place(name: String(localized: "My Location"), lat: here.latitude, lon: here.longitude)
+        } else { return say(String(localized: "BusMakro doesn't know where you are. Allow location, or save the trip from a place.")) }
+        let rail = await MainActor.run { Rail.shared }
+        let planner = TripPlanner(index: index, rail: rail)
+        let trips = await Model.refine(planner.plan(from: from, to: saved.to.place, limit: 3))
+        guard let best = trips.first else { return say(String(localized: "No trip found to \(saved.to.name).")) }
+        let arrive = Date().addingTimeInterval(Double(best.minutes) * 60).formatted(date: .omitted, time: .shortened)
+        guard let i = best.legs.firstIndex(where: { $0.mode != .walk }) else {
+            return say(String(localized: "Walk: about \(best.minutes) min, there by \(arrive)."))
+        }
+        let ride = best.legs[i]
+        let lines = best.rides.map(\.line).joined(separator: ", ")
+        let when = ride.wait <= 1 ? String(localized: "Leave now") : String(localized: "Leave in \(ride.wait) min")
+        return say(String(localized: "\(when) for the \(lines). You'd be at \(saved.to.name) by \(arrive)."))
+    }
+}
+
+struct OpenSavedTripIntent: AppIntent {
+    static let title: LocalizedStringResource = "Open Saved Trip"
+    static let description = IntentDescription("Plans one of your saved trips in BusMakro.")
+    static let openAppWhenRun = true
+
+    @Parameter(title: "Trip") var trip: SavedTripEntity
+
+    @MainActor func perform() async throws -> some IntentResult {
+        Links.shared.pending = .trip(trip.id)
+        return .result()
+    }
+}
+
+/// "Any problems on the 040?": OASA's current notices about a line.
+struct LineAlertsIntent: AppIntent {
+    static let title: LocalizedStringResource = "Service Changes on a Line"
+    static let description = IntentDescription("OASA's current notices about a line: detours, closed stops, strikes.")
+
+    @Parameter(title: "Line") var line: LineEntity
+
+    static var parameterSummary: some ParameterSummary { Summary("Service changes on \(\.$line)") }
+
+    func perform() async throws -> some IntentResult & ProvidesDialog & ReturnsValue<String> {
+        let known = Set(StopIndex.cached()?.stops.values.flatMap(\.lines) ?? [line.id])
+        let alerts = await Alerts.fetch(known: known.union([line.id]))
+        let mine = alerts.filter { $0.lines.contains(line.id) || $0.strike }
+        let text = mine.isEmpty ? String(localized: "No notices about the \(line.id) right now.")
+            : mine.prefix(3).map(\.title).joined(separator: "\n")
+        return .result(value: text, dialog: IntentDialog(stringLiteral: text))
+    }
+}
+
 struct BusMakroShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(intent: NextBusesIntent(), phrases: [
@@ -219,6 +308,15 @@ struct BusMakroShortcuts: AppShortcutsProvider {
             "Take me to work with \(.applicationName)",
             "Get me to work with \(.applicationName)",
         ], shortTitle: "Take Me to Work", systemImageName: "briefcase.fill")
+        AppShortcut(intent: WhenToLeaveIntent(), phrases: [
+            "When should I leave in \(.applicationName)",
+            "When should I leave for \(\.$trip) in \(.applicationName)",
+            "Plan \(\.$trip) in \(.applicationName)",
+        ], shortTitle: "When to Leave", systemImageName: "star.fill")
+        AppShortcut(intent: LineAlertsIntent(), phrases: [
+            "Service changes in \(.applicationName)",
+            "Any problems on the \(\.$line) in \(.applicationName)",
+        ], shortTitle: "Service Changes", systemImageName: "exclamationmark.triangle.fill")
         AppShortcut(intent: SearchIntent(), phrases: ["Search \(.applicationName)"],
                     shortTitle: "Search", systemImageName: "magnifyingglass")
     }

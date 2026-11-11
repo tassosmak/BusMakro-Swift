@@ -9,7 +9,7 @@ struct NextBusesWidget: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: "NextBuses", intent: NextBusesConfig.self, provider: NextBusesProvider()) { entry in
             NextBusesView(entry: entry)
-                .containerBackground(.fill.tertiary, for: .widget)
+                .containerBackground(for: .widget) { Color.clear }  // see-through: the wallpaper or the system's glass shows
         }
         .configurationDisplayName("Next Buses")
         .description("The next buses at your favourite stops, or at one stop, or a line's timetable.")
@@ -36,8 +36,15 @@ struct NextBusesEntry: TimelineEntry {
 
 struct NextBusesProvider: AppIntentTimelineProvider {
     func placeholder(in context: Context) -> NextBusesEntry {
-        let line = StopLine(line: "040", name: "", nameEnglish: "", lineCode: "", routeCodes: [], arrivalsMinutes: [4, 16], vehicles: [])
-        return NextBusesEntry(date: .now, fetched: .now, stops: [(WidgetFavourites.Stop(id: "", title: "SYNTAGMA"), [line])])
+        // the gallery's preview: a busy stop, so the widget shows what it does
+        func l(_ n: String, _ to: String, _ m: [Int]) -> StopLine {
+            StopLine(line: n, name: to, nameEnglish: to, lineCode: "", routeCodes: [], arrivalsMinutes: m, vehicles: [])
+        }
+        let syntagma = [l("040", "PEIRAIAS - SYNTAGMA", [2, 14]), l("550", "KIFISIA - P. FALIRO", [6, 21]),
+                        l("A2", "AKADIMIA - VOULA", [9, 24]), l("224", "POLYGONO - KAISARIANI", [12, 30])]
+        let omonia = [l("049", "PEIRAIAS - OMONIA", [3, 17]), l("B12", "OMONIA - ANO LIOSIA", [8, 26]), l("A10", "OMONIA - NEA ERYTHRAIA", [11, 33])]
+        return NextBusesEntry(date: .now, fetched: .now, stops: [(WidgetFavourites.Stop(id: "", title: "SYNTAGMA"), syntagma),
+                                                                  (WidgetFavourites.Stop(id: "", title: "OMONIA"), omonia)])
     }
 
     func snapshot(for config: NextBusesConfig, in context: Context) async -> NextBusesEntry {
@@ -87,47 +94,32 @@ struct NextBusesView: View {
         } else if let t = entry.timetable {
             timetable(t.line, t.day, t.directions)
         } else if entry.noFavourites {
-            VStack(spacing: 6) {
-                Image(systemName: "star").font(.title2).foregroundStyle(.yellow)
-                Text("Star a stop in BusMakro to see its next buses here.")
-                    .font(.caption).multilineTextAlignment(.center).foregroundStyle(.secondary)
-            }
+            WidgetEmptyFace(family: family)
         } else {
-            VStack(alignment: .leading, spacing: family == .systemSmall ? 6 : 10) {
-                ForEach(entry.stops, id: \.stop.id) { s in
-                    Link(destination: URL(string: "busmakro://stop/\(s.stop.id)")!) { stop(s.stop, s.lines) }
-                }
-                Spacer(minLength: 0)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .widgetURL(URL(string: "busmakro://favourites"))
+            WidgetStopsFace(stops: faces, family: family, fetched: entry.fetched)
+                .widgetURL(URL(string: entry.stops.count == 1 ? "busmakro://stop/\(entry.stops[0].stop.id)" : "busmakro://favourites"))
         }
     }
 
-    private func stop(_ stop: WidgetFavourites.Stop, _ lines: [StopLine]) -> some View {
-        let shown = lines.compactMap { l in entry.minutes(l).map { (l, $0) } }.sorted { $0.1 < $1.1 }
-            .prefix(family == .systemSmall ? 3 : family == .systemMedium ? (entry.stops.count == 1 ? 4 : 2) : (entry.stops.count == 1 ? 8 : 3))
-        return VStack(alignment: .leading, spacing: 4) {
-            Text(stop.title).font(.caption.weight(.semibold)).foregroundStyle(.secondary).lineLimit(1)
-            if shown.isEmpty {
-                Text("No live buses").font(.footnote).foregroundStyle(.secondary)
+    /// Each stop's lines, soonest first, with where they go and the bus after.
+    private var faces: [WidgetFace.Stop] {
+        let greek = Locale.current.language.languageCode?.identifier == "el"
+        return entry.stops.map { s in
+            let rows = s.lines.compactMap { l -> WidgetFace.Row? in
+                guard let m = entry.minutes(l) else { return nil }
+                let passed = Int(entry.date.timeIntervalSince(entry.fetched) / 60)
+                let then = l.arrivalsMinutes.map { $0 - passed }.filter { $0 > m }.first
+                let name = greek || l.nameEnglish.isEmpty ? l.name : l.nameEnglish
+                return WidgetFace.Row(line: l.line, destination: Self.destination(name), minutes: m, then: then)
             }
-            ForEach(Array(shown), id: \.0.line) { l, m in
-                HStack(spacing: 8) {
-                    Text(l.line)
-                        .font(.system(.footnote, design: .rounded, weight: .bold)).foregroundStyle(.white)
-                        .lineLimit(1).minimumScaleFactor(0.7)
-                        .frame(width: 44, height: 22)
-                        .background(Color(red: 0.09, green: 0.47, blue: 1.0), in: RoundedRectangle(cornerRadius: 6))
-                    Spacer(minLength: 0)
-                    Text(m == 0 ? String(localized: "Now") : "\(m)'")
-                        .font(.system(.body, design: .rounded, weight: .semibold)).monospacedDigit()
-                        .foregroundStyle(m <= 2 ? .green : .primary)
-                }
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(m == 0 ? Text("Line \(l.line), now") : m == 1 ? Text("Line \(l.line), in 1 minute") : Text("Line \(l.line), in \(m) minutes"))
-            }
+            return WidgetFace.Stop(id: s.stop.id, title: s.stop.title, rows: rows.sorted { $0.minutes < $1.minutes })
         }
+    }
+
+    /// "PEIRAIAS - SYNTAGMA" → "Syntagma": where it's heading, in title case.
+    static func destination(_ name: String) -> String {
+        let last = name.components(separatedBy: " - ").last ?? name
+        return last.trimmingCharacters(in: .whitespaces).capitalized(with: Locale.current)
     }
 
     /// A line's next departures from each end (today from now; another day from this time of day).
@@ -138,9 +130,10 @@ struct NextBusesView: View {
         let perDir = family == .systemSmall ? 3 : family == .systemMedium ? 4 : 10
         return VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
-                LineBadgeSmall(line: line)
+                WidgetLineBadge(line: line)
                 Text(day.isToday ? String(localized: "Today") : day.localizedName).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
                 Spacer(minLength: 0)
+                Image(systemName: "calendar").font(.caption.weight(.bold)).foregroundStyle(WidgetFace.accent)
             }
             if dirs.isEmpty { Text("No timetable for this day").font(.footnote).foregroundStyle(.secondary) }
             HStack(alignment: .top, spacing: 12) {
@@ -163,18 +156,6 @@ struct NextBusesView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .widgetURL(URL(string: "busmakro://line/\(line)"))
-    }
-}
-
-/// The line number on the app's blue.
-struct LineBadgeSmall: View {
-    let line: String
-    var body: some View {
-        Text(line)
-            .font(.system(.footnote, design: .rounded, weight: .bold)).foregroundStyle(.white)
-            .lineLimit(1).minimumScaleFactor(0.7)
-            .frame(width: 44, height: 22)
-            .background(Color(red: 0.09, green: 0.47, blue: 1.0), in: RoundedRectangle(cornerRadius: 6))
     }
 }
 

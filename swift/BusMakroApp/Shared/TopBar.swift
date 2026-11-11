@@ -1,3 +1,4 @@
+import BusMakroKit
 import SwiftUI
 
 /// The floating search capsule with round buttons beside it. While you search, the capsule grows
@@ -8,6 +9,9 @@ struct TopBar: View {
     var refreshing = false
     var onRefresh: () -> Void
     var onMenu: () -> Void = {}
+    /// Whole-network notices (strikes, closures): a drop-down under the search field.
+    var alerts: [ServiceAlert] = []
+    var onHide: (ServiceAlert) -> Void = { _ in }
     @FocusState private var focused: Bool
     /// Searching: set when the field gets focus, cleared only by ✕ (or emptying it unfocused). Tapping ✕
     /// takes the focus first, so a state tied to focus removed the button before its tap landed.
@@ -15,7 +19,8 @@ struct TopBar: View {
     private var expanded: Bool { searching || !text.isEmpty }
 
     var body: some View {
-        HStack(spacing: 8) {
+        HStack(alignment: .top, spacing: 8) {
+            VStack(spacing: 0) {
             HStack(spacing: 8) {
                 // ☰ opens the side menu (where the magnifier was)
                 Button(action: onMenu) {
@@ -32,7 +37,14 @@ struct TopBar: View {
             }
             .padding(.leading, 8).padding(.trailing, 14)
             .frame(height: Style.barHeight)
-            .glass(Capsule())
+                // the notices hang under the field, in the same glass (not while you search)
+                if !alerts.isEmpty && !expanded {
+                    Divider().padding(.horizontal, 12)
+                    AlertsDrop(alerts: alerts, onHide: onHide)
+                        .transition(.opacity)
+                }
+            }
+            .glass(RoundedRectangle(cornerRadius: Style.barHeight / 2, style: .continuous))
             if expanded {
                 // ✕ ends the search: a full round button beside the field (a small ✕ inside the field
                 // lost its taps to the text field)
@@ -70,5 +82,121 @@ struct RecentChips: View {
             }
         }
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+    }
+}
+
+/// OASA's whole-network notices under the search field: open at first, a tap on the row folds them
+/// into one line ("2 service notices ⌄") until new ones are posted.
+struct AlertsDrop: View {
+    let alerts: [ServiceAlert]
+    /// Swiped away: this notice doesn't affect you.
+    var onHide: (ServiceAlert) -> Void = { _ in }
+    /// The notices that were folded away (their ids); new ones open it again.
+    @AppStorage("alertsFolded") private var folded = ""
+    @Environment(\.openURL) private var openURL
+    private static let day: DateFormatter = { let f = DateFormatter(); f.dateFormat = "dd/MM"; return f }()
+
+    private var key: String { alerts.map(\.id).sorted().joined(separator: "|") }
+    private var open: Bool { folded != key }
+    private var strike: Bool { alerts.contains(where: \.strike) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Button { withAnimation(.spring(response: 0.32, dampingFraction: 1)) { folded = open ? key : "" } } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: strike ? "xmark.octagon.fill" : "exclamationmark.triangle.fill")
+                        .foregroundStyle(strike ? .red : .orange)
+                    Text(strike ? String(localized: "Strike") : alerts.count == 1 ? String(localized: "Service notice") : String(localized: "\(alerts.count) service notices"))
+                        .font(.scaled(12, .semibold))
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.down").font(.scaled(11, .semibold)).foregroundStyle(.secondary)
+                        .rotationEffect(.degrees(open ? 180 : 0))
+                }
+                .padding(.horizontal, 14).frame(minHeight: 34).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint(open ? Text("Hides the notices") : Text("Shows the notices"))
+            if open {
+                ForEach(alerts.prefix(3)) { a in
+                    SwipeToHide(onTap: { if let u = URL(string: a.link), u.scheme == "https" { openURL(u) } },
+                                onHide: { withAnimation(.spring(response: 0.32, dampingFraction: 1)) { onHide(a) } }) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(a.title).font(.scaled(12)).lineLimit(2).multilineTextAlignment(.leading)
+                            Text(String(localized: "\(Self.day.string(from: a.date)) · tap to read")).font(.scaled(10)).foregroundStyle(.secondary)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 14).padding(.vertical, 6)
+                    }
+                    .accessibilityHint(Text("Opens the notice on oasa.gr. Swipe left to hide it."))
+                    .contextMenu { Button(role: .destructive) { onHide(a) } label: { Label("Hide This Notice", systemImage: "eye.slash") } }
+                    .accessibilityAction(named: Text("Hide this notice")) { onHide(a) }
+                }
+                .transition(.opacity.combined(with: .move(edge: .top)))
+                Color.clear.frame(height: 6)
+            }
+        }
+        .clipped()
+    }
+}
+
+/// Swipe a row left to hide it: a red "Hide" shows behind it, and past a third of the way (or a
+/// quick flick) it goes; short drags spring back. A tap (no movement) runs `onTap`: the row has no
+/// Button inside, or a swipe ending on it would count as a tap too and open the notice.
+struct SwipeToHide<Content: View>: View {
+    var onTap: () -> Void = {}
+    var onHide: () -> Void
+    @ViewBuilder var content: Content
+    @State private var dx: CGFloat = 0
+    @State private var width: CGFloat = 300
+
+    var body: some View {
+        if Flags.on(.swipeToHide) { swipeable } else { content.contentShape(Rectangle()).onTapGesture(perform: onTap) }
+    }
+    /// Dragged far enough that letting go hides it: a tick, and the "Hide" label grows.
+    private var armed: Bool { dx < -width / 3 }
+
+    private var swipeable: some View {
+        content
+            .contentShape(Rectangle())
+            .background { if dx < 0 { Rectangle().fill(.regularMaterial) } }  // the red mustn't show through the text
+            .offset(x: dx)
+            .frame(maxWidth: .infinity)
+            // behind the row and only as tall as it (a red layer of its own size stretched the list)
+            .background(alignment: .trailing) {
+                HStack(spacing: 6) { Image(systemName: "eye.slash.fill"); Text("Hide") }
+                    .font(.scaled(12, .semibold)).foregroundStyle(.white)
+                    .scaleEffect(armed ? 1.12 : 1, anchor: .trailing)
+                    .animation(.spring(response: 0.25, dampingFraction: 0.6), value: armed)
+                    .padding(.horizontal, 16)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
+                    .background(Color.red)
+                    .opacity(dx < -8 ? 1 : 0)
+                    .accessibilityHidden(true)
+            }
+            .clipped()
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+            // a tap opens it; the swipe only starts after a real sideways move (a drag that started at the
+            // first touch took the finger from the list, and the notices sheet couldn't scroll)
+            .onTapGesture { if dx == 0 { onTap() } }
+            .simultaneousGesture(
+                DragGesture(minimumDistance: 20)
+                    .onChanged { g in
+                        // sideways only: a vertical drag is the list scrolling
+                        guard abs(g.translation.width) > 10, abs(g.translation.width) > abs(g.translation.height) else { return }
+                        dx = min(0, g.translation.width)
+                    }
+                    .onEnded { g in
+                        if dx < -width / 3 || (dx < -20 && g.predictedEndTranslation.width < -width * 0.6) {
+                            withAnimation(.easeOut(duration: 0.18)) { dx = -width }
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.18) { onHide(); dx = 0 }
+                        } else {
+                            withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) { dx = 0 }
+                        }
+                    }
+            )
+            .sensoryFeedback(.impact(weight: .medium), trigger: armed) { _, on in on }
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction { onTap() }
     }
 }

@@ -12,6 +12,7 @@ struct SettingsView: View {
     @AppStorage("showBuses") private var showBuses = true
     @AppStorage("showMetro") private var showMetro = true
     @AppStorage("showTram") private var showTram = true
+    @AppStorage(AlertNotices.enabledKey) private var alertNotices = true
     @Environment(\.dismiss) private var dismiss
     @State private var picking: SavedPlace?
     @Environment(\.openURL) private var openURL
@@ -23,6 +24,10 @@ struct SettingsView: View {
                     // iPhone apps follow iOS's own per-app language setting
                     Button("Language") { openSettings() }
                     Button("Notifications") { openSettings() }
+                    Toggle("Notify me about service changes on my lines", isOn: $alertNotices)
+                    if model.hiddenCount > 0 {
+                        Button(String(localized: "Show Hidden Notices (\(model.hiddenCount))")) { model.hiddenAlerts = [] }
+                    }
                 }
                 Section("Recent Stops") {
                     Toggle("Show recent stops under the search bar", isOn: $showRecents)

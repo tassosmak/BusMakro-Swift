@@ -54,6 +54,8 @@ struct StopCard: View {
 /// A line at a stop: badge, name, and the next official arrival in green.
 struct LineCard: View {
     let line: StopLine
+    /// OASA has a notice about this line (a detour, closed stops): a ⚠︎ by its name.
+    var alerted = false
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
@@ -64,7 +66,8 @@ struct LineCard: View {
                     if !line.arrivalsMinutes.isEmpty { PulseDot(fast: due).offset(x: 4, y: -4) }  // official live time
                 }
             VStack(alignment: .leading, spacing: 3) {
-                Text(Names.place(line.name, line.nameEnglish))
+                ((alerted ? Text(Image(systemName: "exclamationmark.triangle.fill")).foregroundStyle(.orange) + Text(" ") : Text(""))
+                    + Text(Names.place(line.name, line.nameEnglish)))
                     .font(.scaled(13, .semibold)).lineLimit(typeSize.isAccessibilitySize ? 6 : 3)  // long route names wrap instead of being cut off
                 Text(next).font(.scaled(11)).foregroundStyle(.subtle).lineLimit(typeSize.isAccessibilitySize ? 5 : 2)  // "Scheduled · leaves the terminus 05:00 · in about 254 min" was cut
             }
@@ -80,7 +83,8 @@ struct LineCard: View {
         .background(due ? Color.green.opacity(0.16) : .clear, in: RoundedRectangle(cornerRadius: Style.cardRadius))
         // "Line 040, Peiraias - Syntagma, in 3 minutes, live, then 9 minutes, 22 minutes"
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Speak.join([String(localized: "Line \(line.line)"), Names.place(line.name, line.nameEnglish)]))
+        .accessibilityLabel(Speak.join([String(localized: "Line \(line.line)"), Names.place(line.name, line.nameEnglish),
+                                        alerted ? String(localized: "service notice") : nil]))
         .accessibilityValue(spoken)
     }
 
@@ -90,11 +94,13 @@ struct LineCard: View {
             let rest = line.arrivalsMinutes.dropFirst().prefix(2).map { Speak.minutes($0) }
             var parts = [m <= 1 ? String(localized: "arriving now") : String(localized: "in \(Speak.minutes(shown))"), String(localized: "live")]
             if !rest.isEmpty { parts.append(String(localized: "then \(rest.joined(separator: ", "))")) }
+            if line.lastToday && Flags.on(.lastBus) { parts.append(String(localized: "Last bus today")) }
             if let g = History.shared.ghostRate(line: line.line), g >= 0.25 { parts.append(String(localized: "\(Int(g * 100))% of buses don't arrive")) }
             return Speak.join(parts)
         }
         if let s = line.scheduled {
-            return String(localized: "scheduled, arrives at \(Speak.time(s.arrive)), leaves the terminus at \(Speak.time(s.depart))")
+            let said = String(localized: "scheduled, arrives at \(Speak.time(s.arrive)), leaves the terminus at \(Speak.time(s.depart))")
+            return s.last && Flags.on(.lastBus) ? Speak.join([said, String(localized: "Last bus today")]) : said
         }
         return String(localized: "No more buses today")
     }
@@ -119,12 +125,14 @@ struct LineCard: View {
     private var next: String {
         if line.arrivalsMinutes.isEmpty, let s = line.scheduled {
             let mins = max(0, Int(s.arrive.timeIntervalSinceNow / 60))
-            return String(localized: "Scheduled · leaves the terminus \(Self.clock.string(from: s.depart)) · in about \(mins) min")
+            let text = String(localized: "Scheduled · leaves the terminus \(Self.clock.string(from: s.depart)) · in about \(mins) min")
+            return s.last && Flags.on(.lastBus) ? String(localized: "Last bus today") + " · " + text : text
         }
         if line.arrivalsMinutes.isEmpty { return String(localized: "No more buses today") }
         let rest = line.arrivalsMinutes.dropFirst().prefix(2).map { String(localized: "\($0) min") }
         // the next times first: the hints after them got cut off (and the ghost emoji drew as "?")
-        var hints: [String] = [rest.isEmpty ? String(localized: "Live") : String(localized: "then \(rest.joined(separator: ", "))")]
+        var hints: [String] = [line.lastToday && Flags.on(.lastBus) ? String(localized: "Last bus today")
+                               : rest.isEmpty ? String(localized: "Live") : String(localized: "then \(rest.joined(separator: ", "))")]
         if let m = line.arrivalsMinutes.first, History.shared.learnedMinutes(line: line.line, minutes: m) != nil {
             hints.append(String(localized: "learned · OASA says \(m) min"))
         }
@@ -141,9 +149,17 @@ struct LineRow: View {
     let line: LineSummary
     /// Your nickname for the line, shown over its route name.
     var nickname: String? = nil
+    var alerted = false
     var body: some View {
         HStack(spacing: 12) {
             LineBadge(line: line.id)
+                .overlay(alignment: .topTrailing) {
+                    if alerted {
+                        Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 11)).foregroundStyle(.orange)
+                            .background(Circle().fill(.background).padding(-2)).offset(x: 5, y: -5)
+                            .accessibilityLabel("Service notice")
+                    }
+                }
             VStack(alignment: .leading, spacing: 1) {
                 if let nickname {
                     Text(nickname).font(.scaled(14, .semibold)).lineLimit(1)
@@ -163,31 +179,72 @@ struct LineRow: View {
 /// An OASA notice: orange ⚠︎ card (red ⛔︎ for strikes); tapping opens it on oasa.gr.
 struct AlertCard: View {
     let alert: ServiceAlert
+    /// Set: the card can be swiped (or long-pressed) away.
+    var onHide: ((ServiceAlert) -> Void)? = nil
+    /// Set: the lines it names are buttons that open that line in the app.
+    var onLine: ((String) -> Void)? = nil
     @Environment(\.openURL) private var openURL
     private static let day: DateFormatter = { let f = DateFormatter(); f.dateFormat = "dd/MM"; return f }()
 
     var body: some View {
-        let tint: Color = alert.strike ? .red : .orange
-        Button { if let u = URL(string: alert.link), u.scheme == "https" { openURL(u) } } label: {
-            HStack(alignment: .top, spacing: 12) {
-                Image(systemName: alert.strike ? "xmark.octagon.fill" : "exclamationmark.triangle.fill")
-                    .font(.scaled(18)).foregroundStyle(tint).padding(.top, 2)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(alert.title).font(.scaled(12, .semibold)).lineLimit(2).multilineTextAlignment(.leading)
-                    Text(meta).font(.scaled(11)).foregroundStyle(.subtle)
+        if let onHide {
+            SwipeToHide(onTap: open, onHide: { withAnimation { onHide(alert) } }) { face }
+                .clipShape(RoundedRectangle(cornerRadius: Style.cardRadius))
+                .contextMenu {
+                    if let onLine {
+                        ForEach(alert.lines.sorted().prefix(6), id: \.self) { l in
+                            Button { onLine(l) } label: { Label(String(localized: "Open Line \(l)"), systemImage: "bus") }
+                        }
+                    }
+                    Button(role: .destructive) { onHide(alert) } label: { Label("Hide This Notice", systemImage: "eye.slash") }
                 }
-                Spacer(minLength: 0)
-            }
-            .padding(12)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(tint.opacity(alert.strike ? 0.16 : 0.14), in: RoundedRectangle(cornerRadius: Style.cardRadius))
+                .accessibilityAction(named: Text("Hide this notice")) { onHide(alert) }
+        } else {
+            card
         }
-        .buttonStyle(.plain)
+    }
+
+    private func open() { if let u = URL(string: alert.link), u.scheme == "https" { openURL(u) } }
+
+    /// The card itself: icon, title, date.
+    private var face: some View {
+        let tint: Color = alert.strike ? .red : .orange
+        return HStack(alignment: .top, spacing: 12) {
+            Image(systemName: alert.strike ? "xmark.octagon.fill" : "exclamationmark.triangle.fill")
+                .font(.scaled(18)).foregroundStyle(tint).padding(.top, 2)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(alert.title).font(.scaled(12, .semibold)).lineLimit(2).multilineTextAlignment(.leading)
+                Text(meta).font(.scaled(11)).foregroundStyle(.subtle)
+                if let onLine, !alert.lines.isEmpty {
+                    // the lines it's about: one tap opens the line in the app
+                    HStack(spacing: 6) {
+                        ForEach(alert.lines.sorted().prefix(6), id: \.self) { l in
+                            Button { onLine(l) } label: {
+                                Text(l).font(.scaled(11, .bold)).foregroundStyle(.white)
+                                    .padding(.horizontal, 8).padding(.vertical, 3)
+                                    .background(Color(red: 0.09, green: 0.47, blue: 1.0), in: Capsule())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(Text("Open Line \(l)"))
+                        }
+                    }
+                    .padding(.top, 2)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(tint.opacity(alert.strike ? 0.16 : 0.14), in: RoundedRectangle(cornerRadius: Style.cardRadius))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Speak.join([alert.strike ? String(localized: "Strike") : String(localized: "Service notice"), alert.title,
                                         alert.lines.isEmpty ? String(localized: "whole network") : String(localized: "lines \(alert.lines.sorted().prefix(6).joined(separator: ", "))")]))
         .accessibilityHint(Text("Opens the notice on oasa.gr"))
         .accessibilityAddTraits(.isLink)
+    }
+
+    private var card: some View {
+        Button(action: open) { face }.buttonStyle(.plain)
     }
 
     private var meta: String {
@@ -229,4 +286,26 @@ func favouriteSubtitle(_ lines: [StopLine]?) -> String? {
     let live = lines.filter { !$0.arrivalsMinutes.isEmpty }.sorted { $0.arrivalsMinutes[0] < $1.arrivalsMinutes[0] }.prefix(3)
     if live.isEmpty { return String(localized: "No live buses") }
     return live.map { "\($0.line) " + ($0.arrivalsMinutes[0] <= 0 ? String(localized: "now") : String(localized: "\($0.arrivalsMinutes[0]) min")) }.joined(separator: " · ")  // not "810 0 min"
+}
+
+/// "Report a problem": a small link at the end of a stop's or line's list. It opens an email with the
+/// line, stop, time and app version already written in.
+struct ReportProblemLink: View {
+    let model: Model
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        if Flags.on(.reportProblem) { link }
+    }
+
+    private var link: some View {
+        Button { openURL(model.reportURL()) } label: {
+            Label("Report a Problem", systemImage: "exclamationmark.bubble")
+                .font(.scaled(12)).foregroundStyle(.subtle)
+                .frame(maxWidth: .infinity, minHeight: 44)
+        }
+        .buttonStyle(.plain)
+        .padding(.top, 4)
+        .accessibilityHint(Text("Writes an email to the developer about this screen"))
+    }
 }

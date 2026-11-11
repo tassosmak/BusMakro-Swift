@@ -8,10 +8,16 @@ struct Sheet: View {
     @Binding var height: CGFloat
     let range: ClosedRange<CGFloat>
     @State private var dragStart: CGFloat?
-    @AppStorage("favFilter") private var favFilter = "all"
+    /// The panel is being (or was just) dragged: a drag that ends on "Browse a line…" mustn't count as a tap.
+    @State private var dragged = false
+    /// Where the panel last snapped: a light tap of the Taptic Engine each time it settles somewhere new.
+    @State private var snapped: CGFloat = 0
     /// The favourite being renamed ("stop:ID" / "line:ID") and the name typed so far.
     @State private var renaming: String?
     @State private var nickname = ""
+    /// The line's whole name, shown for a moment after a long press on its number.
+    @State private var fullTitle = false
+    @State private var showInfo = false
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
@@ -19,7 +25,8 @@ struct Sheet: View {
             handle
             // the row's 44 pt targets are taller than what shows: the extra overlaps the gaps above and
             // below, so the handle, the menu and the tabs sit evenly and closer
-            header.padding(.vertical, -8).simultaneousGesture(drag)  // the menu row drags the panel too (taps still work)
+            header.padding(.vertical, -8).simultaneousGesture(drag)
+                .animation(.spring(response: 0.36, dampingFraction: 0.9), value: model.badgeAlerts.count)  // the menu row drags the panel too (taps still work)
             if !model.online || model.serviceDown { offline.transition(.opacity.combined(with: .move(edge: .top))) }
             // fades out as the panel nears the slim strip (the strip shows just the handle and the menu)
             // fades with the panel's height, so it follows the drag and the snap exactly
@@ -28,6 +35,7 @@ struct Sheet: View {
         }
         // the banner comes and goes with the panel's own spring, not in a jump
         .animation(.spring(response: 0.36, dampingFraction: 1), value: !model.online || model.serviceDown)
+        .sensoryFeedback(.impact(weight: .light), trigger: snapped)
         .padding(.horizontal, Style.gap)
         .padding(.bottom, 16)  // clear of the rounded bottom corners and the home indicator
         .frame(height: height, alignment: .top)
@@ -54,6 +62,14 @@ struct Sheet: View {
             .overlay {
                 // VoiceOver can't drag: swipe up or down on the handle to resize the panel
                 Color.clear.frame(height: 44).contentShape(Rectangle()).gesture(drag)
+                    // a tap fills the screen with the panel; tapped again at full, back to half
+                    .onTapGesture {
+                        guard Flags.on(.tapHandleToExpand) else { return }
+                        let full = height >= range.upperBound - 20
+                        let target = full ? min(360, range.upperBound) : range.upperBound
+                        snapped = target
+                        withAnimation(.spring(response: 0.36, dampingFraction: 1)) { height = target }
+                    }
                     .accessibilityElement()
             .accessibilityLabel(Text("Panel"))
             .accessibilityValue(height <= range.lowerBound + 20 ? Text("Small") : height >= range.upperBound - 20 ? Text("Full screen") : Text("Half"))
@@ -72,6 +88,7 @@ struct Sheet: View {
     private var drag: some Gesture {
         DragGesture(minimumDistance: 2, coordinateSpace: .global)
             .onChanged { g in
+                if abs(g.translation.height) > 4 { dragged = true }
                 let start = dragStart ?? height
                 dragStart = start
                 let raw = start - g.translation.height
@@ -82,11 +99,13 @@ struct Sheet: View {
             }
             .onEnded { g in
                 dragStart = nil
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { dragged = false }
                 // where a flick would carry it, then the nearest of strip / normal / full
                 let projected = height - (g.predictedEndTranslation.height - g.translation.height)
                 let normal = min(360, range.upperBound)
                 let stops = [range.lowerBound, normal, range.upperBound]
                 let target = stops.min { abs($0 - projected) < abs($1 - projected) }!
+                snapped = target
                 withAnimation(.spring(response: 0.36, dampingFraction: 1)) { height = target }
             }
     }
@@ -133,21 +152,55 @@ struct Sheet: View {
                     .frame(minHeight: Style.lineMenuHeight)  // grows with the text size instead of cutting it off
                     .background(.primary.opacity(0.10), in: Capsule())
                     .accessibilityAddTraits(.isHeader)
-            } else {
-            Menu {
-                ForEach(model.lines) { l in
-                    Button("\(l.id) — \(l.shown)") { withAnimation { model.openLine(l.id, at: nil) } }
+
+            } else if model.screen == .home {
+                // home: the Nearby / Favourites tabs right under the handle, the notices beside them
+                // (lines are found from the search bar; "Browse a line…" is gone)
+                Picker("Stops", selection: $model.homeTab) {
+                    Text("Nearby Stops").tag(Model.HomeTab.nearby)
+                    Text("Favourites").tag(Model.HomeTab.favourites)
                 }
-            } label: {
-                Text(menuTitle).font(.scaled(12)).lineLimit(typeSize.isAccessibilitySize ? 3 : 1).frame(maxWidth: .infinity, alignment: .leading)
+                .pickerStyle(.segmented).labelsHidden()
+                .frame(maxWidth: .infinity, minHeight: 44)
+            } else {
+                // a line: just its number; a long press shows the whole name for a few seconds
+                let id: String = { if case .line(let id, _) = model.screen { return id }; return "" }()
+                Text(fullTitle ? menuTitle : id)
+                    .font(.scaled(fullTitle ? 13 : 17, .bold)).lineLimit(typeSize.isAccessibilitySize ? 3 : 2).minimumScaleFactor(0.85)
+                    .contentTransition(.opacity)
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .contentShape(Rectangle())
+                    .onLongPressGesture(minimumDuration: 0.35) {
+                        withAnimation(.easeInOut(duration: 0.2)) { fullTitle = true }
+                        Task { try? await Task.sleep(for: .seconds(4)); withAnimation(.easeInOut(duration: 0.2)) { fullTitle = false } }
+                    }
+                    .sensoryFeedback(.impact(weight: .light), trigger: fullTitle) { _, on in on }
+                    .accessibilityLabel(Text(menuTitle))
+                    .accessibilityAddTraits(.isHeader)
             }
-            .buttonStyle(.plain)  // works on both iPhone and Mac (.borderlessButton is Mac-only)
-            .padding(.horizontal, 10).padding(.vertical, 3)
-            .frame(minHeight: Style.lineMenuHeight)
-            // the panel's bottom corners (39 pt) less the gap would be wider than the menu is tall:
-            // a capsule is as round as it gets, and follows the corners with the same gap all round
-            .background(.primary.opacity(0.10), in: Capsule())
-            .frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())  // a finger-sized target around the slim capsule, as wide as there's room
+            if model.screen == .home {
+                // OASA's whole-network notices: one tap away, not filling the panel
+                let strike = model.badgeAlerts.contains(where: \.strike)
+                Button { if !dragged { model.showNotices = true } } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: strike ? "xmark.octagon.fill" : "exclamationmark.triangle.fill")
+                            .contentTransition(.symbolEffect(.replace))
+                            .symbolEffect(.bounce, value: model.badgeAlerts.count)  // a new notice: a small hop
+                        if !model.badgeAlerts.isEmpty {
+                            Text("\(model.badgeAlerts.count)").font(.scaled(12, .bold, design: .rounded)).monospacedDigit()
+                                .contentTransition(.numericText())
+                        }
+                    }
+                    // nothing for you: a quiet icon (the sheet still lists every line's notices)
+                    .font(.scaled(12)).foregroundStyle(strike ? .red : model.badgeAlerts.isEmpty ? .secondary : .orange)
+                    .padding(.horizontal, 10).frame(minHeight: Style.lineMenuHeight + 6)
+                    .background((strike ? Color.red : model.badgeAlerts.isEmpty ? Color.primary.opacity(0.6) : .orange).opacity(0.16), in: Capsule())
+                    .frame(minHeight: 44).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(strike ? Text("Strike notice") : model.badgeAlerts.isEmpty ? Text("Service notices") : model.badgeAlerts.count == 1 ? Text("Service notice") : Text("\(model.badgeAlerts.count) service notices"))
+                .accessibilityHint(Text("Shows OASA's notices"))
+                .transition(.scale(scale: 0.6, anchor: .trailing).combined(with: .opacity))
             }
             if case .line(let id, _) = model.screen {
                 // share and star as one tight pair, the same size and weight, centred on the same line
@@ -168,13 +221,34 @@ struct Sheet: View {
                 }
             }
             if case .stop(let s) = model.screen {
-                Button { model.toggleFavourite(s) } label: {
-                    Image(systemName: model.isFavourite(s) ? "star.fill" : "star")
-                        .foregroundStyle(model.isFavourite(s) ? .yellow : .secondary)
-                        .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
-                }.buttonStyle(.plain)
-                .accessibilityLabel(model.isFavourite(s) ? "Remove from Favourites" : "Add to Favourites")
+                // star and share, the same pair as on a line
+                HStack(spacing: -2) {
+                    Button { model.toggleFavourite(s) } label: {
+                        headerIcon(model.isFavourite(s) ? "star.fill" : "star", tint: model.isFavourite(s) ? .yellow : .secondary)
+                    }.buttonStyle(.plain)
+                    .accessibilityLabel(model.isFavourite(s) ? "Remove from Favourites" : "Add to Favourites")
+                    if Flags.on(.shareStop) {
+                    let share = model.shareStopMessage(s)
+                    ShareLink(item: share.url, subject: Text("BusMakro"), message: Text(share.text)) {
+                        headerIcon("square.and.arrow.up", tint: .secondary).offset(y: -1.5)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text("Share This Stop"))
+                    }
+                    infoButton
+                }
             }
+            if case .station = model.screen { infoButton }
+        }
+    }
+
+    /// ⓘ after share: the stop's number, lines and accessibility (the same face as star and share).
+    @ViewBuilder private var infoButton: some View {
+        if Flags.on(.placeInfo) {
+            Button { showInfo = true } label: { headerIcon("info.circle", tint: .secondary) }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text("Stop number and accessibility"))
+                .sheet(isPresented: $showInfo) { PlaceInfoSheet(model: model) }
         }
     }
 
@@ -195,6 +269,14 @@ struct Sheet: View {
         }
     }
 
+    private var menuLabel: some View {
+        HStack(spacing: 6) {
+            Text(menuTitle).font(.scaled(12)).lineLimit(typeSize.isAccessibilitySize ? 3 : 1).frame(maxWidth: .infinity, alignment: .leading)
+            Image(systemName: "magnifyingglass").font(.scaled(11)).foregroundStyle(.secondary)
+        }
+        .contentShape(Rectangle())
+    }
+
     private var menuTitle: String {
         if case .line(let id, _) = model.screen {
             let name = model.lines.first { $0.id == id }?.shown ?? ""
@@ -203,122 +285,10 @@ struct Sheet: View {
         return String(localized: "Browse a line…")
     }
 
-    @ViewBuilder private var content: some View {
-        screenContent
-    }
-
-    private func sectionTitle(_ t: String) -> some View {
-        Text(t).font(.scaled(11, .semibold)).foregroundStyle(.secondary).padding(.top, 4)
-    }
-
-    @ViewBuilder private var screenContent: some View {
-        switch model.screen {
-        case .home:
-            Picker("Stops", selection: $model.homeTab) {
-                Text("Nearby Stops").tag(Model.HomeTab.nearby)
-                Text("Favourites").tag(Model.HomeTab.favourites)
-            }
-            .pickerStyle(.segmented).labelsHidden()
-            if model.homeTab == .nearby {
-                list(model.stops, empty: String(localized: "Finding stops near you…"))
-            } else {
-                favouritesFilter
-                list(favFilter == "lines" ? [] : model.favourites,
-                     lines: favFilter == "stops" ? [] : model.favouriteLines,
-                     empty: favFilter == "lines" ? String(localized: "No favourite lines yet. Tap ☆ on a line to add it.")
-                          : favFilter == "stops" ? String(localized: "No favourite stops yet. Tap ☆ on a stop to add it.")
-                          : String(localized: "No favourites yet. Tap ☆ on a stop or a line to add it."))
-            }
-        case .line:
-            LineContent(model: model)
-        case .station(let id):
-            StationContent(model: model, id: id)
-        case .stop(let stop):
-            Text(String(localized: "Stop \(stop.id)").uppercased())
-                .font(.scaled(11, .semibold)).foregroundStyle(.secondary)
-                .accessibilityLabel(Speak.join([stop.title, String(localized: "Stop \(stop.id)")])).heading()
-            if let at = model.stopLinesSaved { SavedTimesNote(at: at) }
-            if let lines = model.stopLines, !lines.isEmpty {
-                ScrollView {
-                    LazyVStack(spacing: 6) {
-                        ForEach(model.networkAlerts.prefix(2)) { AlertCard(alert: $0) }
-                        ForEach(model.alerts(for: lines.map(\.line))) { AlertCard(alert: $0) }
-                        ForEach(Array(lines.enumerated()), id: \.element.id) { i, line in
-                            Button { withAnimation { model.openLine(line.line, at: stop) } } label: { LineCard(line: line) }
-                                .buttonStyle(.plain)
-                                .appearing(i)
-                        }
-                    }
-                }
-            } else {
-                // outside the scroll view: a lone message inside it wasn't drawn
-                Text(model.stopLines == nil ? "Loading the lines at this stop…"
-                     : model.error == nil ? "No lines stop here." : "Couldn't reach the bus service. Tap ↻ to try again.")
-                    .font(.scaled(12)).foregroundStyle(.subtle)
-                    .accessibilityLabel(model.stopLines == nil ? Text("Loading the lines at this stop…")
-                                        : model.error == nil ? Text("No lines stop here.") : Text("Couldn't reach the bus service. Use the Refresh button to try again."))
-                    .frame(maxWidth: .infinity).padding(.top, 20)
-                Spacer(minLength: 0)
-            }
-        }
-    }
-
-    /// Long-press a favourite: give it a nickname, take it back, or remove the favourite.
-    @ViewBuilder private func favouriteMenu(_ key: String, name: String, index: Int, count: Int, remove: @escaping () -> Void) -> some View {
-        Button { nickname = model.nicknames[key] ?? ""; renaming = key } label: { Label("Rename…", systemImage: "pencil") }
-        if model.nicknames[key] != nil {
-            Button { model.setNickname("", for: key) } label: { Label("Remove Nickname", systemImage: "arrow.uturn.backward") }
-        }
-        if index > 0 {
-            Button { withAnimation { model.moveFavourite(key, by: -index) } } label: { Label("Move to Top", systemImage: "arrow.up.to.line") }
-            Button { withAnimation { model.moveFavourite(key, by: -1) } } label: { Label("Move Up", systemImage: "arrow.up") }
-        }
-        if index < count - 1 {
-            Button { withAnimation { model.moveFavourite(key, by: 1) } } label: { Label("Move Down", systemImage: "arrow.down") }
-        }
-        Button(role: .destructive, action: remove) { Label("Remove from Favourites", systemImage: "star.slash") }
-    }
-
-    /// Favourites: stops, lines, or both.
-    private var favouritesFilter: some View {
-        Picker("Show", selection: $favFilter) {
-            Text("All").tag("all")
-            Text("Stops").tag("stops")
-            Text("Lines").tag("lines")
-        }
-        .pickerStyle(.segmented).labelsHidden()
-        .controlSize(.small)
-    }
-
-    private func list(_ stops: [Stop], lines: [String] = [], empty: String) -> some View {
-        ScrollView {
-            LazyVStack(spacing: 6) {
-                ForEach(model.networkAlerts.prefix(2)) { AlertCard(alert: $0) }
-                if stops.isEmpty && lines.isEmpty {
-                    Text(empty).font(.scaled(12)).foregroundStyle(.secondary).padding(.top, 20)
-                }
-                ForEach(Array(stops.enumerated()), id: \.element.id) { i, stop in
-                    Button { model.open(stop) } label: {
-                        StopCard(stop: stop, metres: model.distance(to: stop), closest: i == 0 && (model.distance(to: stop) ?? .infinity) < 500,  // only when the list is around you
-                                 subtitle: model.homeTab == .favourites ? favouriteSubtitle(model.favLines[stop.id]) : nil,
-                                 favourite: model.homeTab == .nearby && model.isFavourite(stop))
-                    }
-                    .buttonStyle(.plain)
-                    .contextMenu { if model.homeTab == .favourites { favouriteMenu("stop:\(stop.id)", name: stop.title, index: i, count: stops.count) { model.toggleFavourite(stop) } } }
-                    .modifier(Reorderable(key: "stop:\(stop.id)", on: model.homeTab == .favourites, model: model))
-                    .appearing(i)
-                }
-                ForEach(Array(lines.enumerated()), id: \.element) { i, id in
-                    Button { withAnimation { model.openLine(id, at: nil) } } label: {
-                        LineRow(line: model.lines.first { $0.id == id } ?? LineSummary(id: id), nickname: model.nicknames["line:\(id)"])
-                    }
-                    .buttonStyle(.plain)
-                    .contextMenu { favouriteMenu("line:\(id)", name: model.nicknames["line:\(id)"] ?? id, index: i, count: lines.count) { model.toggleFavouriteLine(id) } }
-                    .modifier(Reorderable(key: "line:\(id)", on: true, model: model))
-                    .appearing(stops.count + i)
-                }
-            }
-        }
+    /// The stops, lines and favourites: its own view, so dragging the panel (which changes only
+    /// `height`) doesn't rebuild every card on every frame (the drag and the snap stuttered).
+    private var content: some View {
+        PanelContent(model: model, renaming: $renaming, nickname: $nickname)
     }
 }
 
@@ -389,6 +359,129 @@ struct SavedTimesNote: View {
             .padding(12)
             .accessibilityElement(children: .combine)
             .card()
+        }
+    }
+}
+
+
+/// What the panel lists under its header: nearby stops, favourites, a stop's lines, a line, a station.
+struct PanelContent: View {
+    @Bindable var model: Model
+    @Binding var renaming: String?
+    @Binding var nickname: String
+    @AppStorage("favFilter") private var favFilter = "all"
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View { screenContent }
+
+    private func sectionTitle(_ t: String) -> some View {
+        Text(t).font(.scaled(11, .semibold)).foregroundStyle(.secondary).padding(.top, 4)
+    }
+
+    @ViewBuilder private var screenContent: some View {
+        switch model.screen {
+        case .home:
+            if model.homeTab == .nearby {
+                list(model.stops, empty: String(localized: "Finding stops near you…"))
+            } else {
+                favouritesFilter
+                list(favFilter == "lines" ? [] : model.favourites,
+                     lines: favFilter == "stops" ? [] : model.favouriteLines,
+                     empty: favFilter == "lines" ? String(localized: "No favourite lines yet. Tap ☆ on a line to add it.")
+                          : favFilter == "stops" ? String(localized: "No favourite stops yet. Tap ☆ on a stop to add it.")
+                          : String(localized: "No favourites yet. Tap ☆ on a stop or a line to add it."))
+            }
+        case .line:
+            LineContent(model: model)
+        case .station(let id):
+            StationContent(model: model, id: id)
+        case .stop(let stop):
+            if !Flags.on(.placeInfo) {  // the number is in ⓘ
+                Text(String(localized: "Stop \(stop.id)").uppercased())
+                    .font(.scaled(11, .semibold)).foregroundStyle(.secondary)
+                    .accessibilityLabel(Speak.join([stop.title, String(localized: "Stop \(stop.id)")])).heading()
+            }
+            if let at = model.stopLinesSaved { SavedTimesNote(at: at) }
+            if let lines = model.stopLines, !lines.isEmpty {
+                ScrollView {
+                    LazyVStack(spacing: 6) {
+                        ForEach(model.alerts(for: lines.map(\.line))) { AlertCard(alert: $0, onHide: { model.hide($0) }) }
+                        ForEach(Array(lines.enumerated()), id: \.element.id) { i, line in
+                            Button { withAnimation { model.openLine(line.line, at: stop) } } label: { LineCard(line: line, alerted: !model.alerts(for: [line.line]).isEmpty) }
+                                .buttonStyle(.plain)
+                                .appearing(i)
+                        }
+                        ReportProblemLink(model: model)
+                    }
+                }
+            } else {
+                // outside the scroll view: a lone message inside it wasn't drawn
+                Text(model.stopLines == nil ? "Loading the lines at this stop…"
+                     : model.error == nil ? "No lines stop here." : "Couldn't reach the bus service. Tap ↻ to try again.")
+                    .font(.scaled(12)).foregroundStyle(.subtle)
+                    .accessibilityLabel(model.stopLines == nil ? Text("Loading the lines at this stop…")
+                                        : model.error == nil ? Text("No lines stop here.") : Text("Couldn't reach the bus service. Use the Refresh button to try again."))
+                    .frame(maxWidth: .infinity).padding(.top, 20)
+                Spacer(minLength: 0)
+            }
+        }
+    }
+
+    /// Long-press a favourite: give it a nickname, take it back, or remove the favourite.
+    @ViewBuilder private func favouriteMenu(_ key: String, name: String, index: Int, count: Int, remove: @escaping () -> Void) -> some View {
+        Button { nickname = model.nicknames[key] ?? ""; renaming = key } label: { Label("Rename…", systemImage: "pencil") }
+        if model.nicknames[key] != nil {
+            Button { model.setNickname("", for: key) } label: { Label("Remove Nickname", systemImage: "arrow.uturn.backward") }
+        }
+        if index > 0 {
+            Button { withAnimation { model.moveFavourite(key, by: -index) } } label: { Label("Move to Top", systemImage: "arrow.up.to.line") }
+            Button { withAnimation { model.moveFavourite(key, by: -1) } } label: { Label("Move Up", systemImage: "arrow.up") }
+        }
+        if index < count - 1 {
+            Button { withAnimation { model.moveFavourite(key, by: 1) } } label: { Label("Move Down", systemImage: "arrow.down") }
+        }
+        Button(role: .destructive, action: remove) { Label("Remove from Favourites", systemImage: "star.slash") }
+    }
+
+    /// Favourites: stops, lines, or both.
+    private var favouritesFilter: some View {
+        Picker("Show", selection: $favFilter) {
+            Text("All").tag("all")
+            Text("Stops").tag("stops")
+            Text("Lines").tag("lines")
+        }
+        .pickerStyle(.segmented).labelsHidden()
+        .controlSize(.small)
+    }
+
+    private func list(_ stops: [Stop], lines: [String] = [], empty: String) -> some View {
+        ScrollView {
+            LazyVStack(spacing: 6) {
+                if stops.isEmpty && lines.isEmpty {
+                    Text(empty).font(.scaled(12)).foregroundStyle(.secondary).padding(.top, 20)
+                }
+                ForEach(Array(stops.enumerated()), id: \.element.id) { i, stop in
+                    Button { model.open(stop) } label: {
+                        StopCard(stop: stop, metres: model.distance(to: stop), closest: i == 0 && (model.distance(to: stop) ?? .infinity) < 500,  // only when the list is around you
+                                 subtitle: model.homeTab == .favourites ? favouriteSubtitle(model.favLines[stop.id]) : nil,
+                                 favourite: model.homeTab == .nearby && model.isFavourite(stop))
+                    }
+                    .buttonStyle(.plain)
+                    .contextMenu { if model.homeTab == .favourites { favouriteMenu("stop:\(stop.id)", name: stop.title, index: i, count: stops.count) { model.toggleFavourite(stop) } } }
+                    .modifier(Reorderable(key: "stop:\(stop.id)", on: model.homeTab == .favourites, model: model))
+                    .appearing(i)
+                }
+                ForEach(Array(lines.enumerated()), id: \.element) { i, id in
+                    Button { withAnimation { model.openLine(id, at: nil) } } label: {
+                        LineRow(line: model.lines.first { $0.id == id } ?? LineSummary(id: id), nickname: model.nicknames["line:\(id)"],
+                               alerted: !model.alerts(for: [id]).isEmpty)
+                    }
+                    .buttonStyle(.plain)
+                    .contextMenu { favouriteMenu("line:\(id)", name: model.nicknames["line:\(id)"] ?? id, index: i, count: lines.count) { model.toggleFavouriteLine(id) } }
+                    .modifier(Reorderable(key: "line:\(id)", on: true, model: model))
+                    .appearing(stops.count + i)
+                }
+            }
         }
     }
 }

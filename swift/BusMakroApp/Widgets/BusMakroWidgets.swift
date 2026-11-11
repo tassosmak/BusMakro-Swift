@@ -6,7 +6,13 @@ import WidgetKit
 struct BusMakroWidgets: WidgetBundle {
     var body: some Widget {
         BusLiveActivity()
+        TripLiveActivity()
         NextBusesWidget()
+        if #available(iOS 18.0, *) {  // Control Center buttons
+            NextBusesControl()
+            TakeMeHomeControl()
+            PlanTripControl()
+        }
     }
 }
 
@@ -114,9 +120,132 @@ private struct StopsBar: View {
 
 private struct LineBadge: View {
     let line: String
+    @Environment(\.widgetRenderingMode) private var mode
     var body: some View {
-        Text(line).font(.system(size: 15, weight: .bold, design: .rounded)).foregroundStyle(.white)
+        let text = Text(line).font(.system(size: 15, weight: .bold, design: .rounded))
             .frame(minWidth: 46).frame(height: 28).padding(.horizontal, 4)
-            .background(.blue, in: RoundedRectangle(cornerRadius: 8))
+        let shape = RoundedRectangle(cornerRadius: 8)
+        if mode == .fullColor {
+            text.foregroundStyle(.white).background(.blue, in: shape)
+        } else {
+            // a one-colour style (StandBy at night, a tinted or clear Lock Screen): an outline, not a blank box
+            text.foregroundStyle(Color.primary).overlay(shape.strokeBorder(Color.primary, lineWidth: 1.5))
+        }
+    }
+}
+
+/// A followed trip on the Lock Screen and in the Dynamic Island: the step you're on, in words,
+/// with the ride's line, the stops left, and when you'll get there.
+struct TripLiveActivity: Widget {
+    var body: some WidgetConfiguration {
+        ActivityConfiguration(for: TripActivityAttributes.self) { ctx in
+            TripLockScreen(ctx: ctx)
+                .activityBackgroundTint(nil)
+                .widgetURL(URL(string: "busmakro://plan"))
+        } dynamicIsland: { ctx in
+            DynamicIsland {
+                DynamicIslandExpandedRegion(.leading) {
+                    TripStepIcon(state: ctx.state).padding(.leading, 4)
+                }
+                DynamicIslandExpandedRegion(.trailing) {
+                    VStack(alignment: .trailing, spacing: 0) {
+                        Text(ctx.attributes.arrive, style: .time).font(.system(size: 17, weight: .bold, design: .rounded))
+                        Text("arrive").font(.caption2).foregroundStyle(.secondary)
+                    }
+                    .padding(.trailing, 4)
+                }
+                DynamicIslandExpandedRegion(.bottom) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(ctx.state.headline).font(.headline).lineLimit(1)
+                        HStack {
+                            Text(ctx.state.detail).font(.caption.weight(.semibold)).foregroundStyle(.secondary).lineLimit(1)
+                            Spacer()
+                            TripProgress(step: ctx.state.step, steps: ctx.attributes.steps, done: ctx.state.done)
+                        }
+                    }
+                }
+            } compactLeading: {
+                HStack(spacing: 3) {
+                    Image(systemName: ctx.state.symbol).foregroundStyle(ctx.state.color.isEmpty ? Color.cyan : Color(tripHex: ctx.state.color))
+                    if !ctx.state.line.isEmpty { Text(ctx.state.line).font(.system(size: 14, weight: .bold, design: .rounded)) }
+                }
+            } compactTrailing: {
+                if let left = ctx.state.stopsLeft {
+                    Text(left == 0 ? "Now" : "\(left)").font(.system(size: 14, weight: .bold, design: .rounded))
+                        .foregroundStyle(left <= 1 ? .orange : .primary)
+                } else {
+                    Text(ctx.attributes.arrive, style: .time).font(.system(size: 13, weight: .semibold, design: .rounded)).frame(maxWidth: 56)
+                }
+            } minimal: {
+                Image(systemName: ctx.state.symbol)
+            }
+            .widgetURL(URL(string: "busmakro://plan"))
+        }
+    }
+}
+
+private struct TripLockScreen: View {
+    let ctx: ActivityViewContext<TripActivityAttributes>
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 12) {
+                TripStepIcon(state: ctx.state)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(ctx.state.headline).font(.headline).lineLimit(2)
+                    Text(ctx.state.detail).font(.subheadline.weight(.semibold))
+                        .foregroundStyle(ctx.state.stopsLeft.map { $0 <= 1 } ?? false ? Color.orange : .secondary).lineLimit(1)
+                }
+                Spacer(minLength: 0)
+            }
+            HStack {
+                TripProgress(step: ctx.state.step, steps: ctx.attributes.steps, done: ctx.state.done)
+                Spacer()
+                Label {
+                    (Text(ctx.attributes.destination) + Text(" · ") + Text(ctx.attributes.arrive, style: .time)).lineLimit(1)
+                } icon: { Image(systemName: "flag.checkered") }
+                .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+            }
+        }
+        .padding(16)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+private struct TripStepIcon: View {
+    let state: TripActivityAttributes.ContentState
+    @Environment(\.widgetRenderingMode) private var mode
+    var body: some View {
+        let tint = state.done ? Color.red : state.color.isEmpty ? Color.cyan : Color(tripHex: state.color)
+        let shape = RoundedRectangle(cornerRadius: 10)
+        VStack(spacing: 1) {
+            Image(systemName: state.symbol).font(.system(size: 17, weight: .bold))
+            if !state.line.isEmpty { Text(state.line).font(.system(size: 11, weight: .heavy, design: .rounded)) }
+        }
+        .frame(width: 46, height: 46)
+        .foregroundStyle(mode == .fullColor ? Color.white : .primary)
+        .background(mode == .fullColor ? tint : .clear, in: shape)
+        .overlay(shape.strokeBorder(mode == .fullColor ? Color.clear : .primary, lineWidth: 1.5))
+    }
+}
+
+/// One dot a step: done, now (long), to come.
+private struct TripProgress: View {
+    let step: Int, steps: Int, done: Bool
+    var body: some View {
+        HStack(spacing: 4) {
+            ForEach(0..<max(1, steps), id: \.self) { i in
+                Capsule().fill(done || i < step ? Color.green : i == step ? Color.primary : Color.secondary.opacity(0.4))
+                    .frame(width: i == step && !done ? 16 : 7, height: 7)
+            }
+        }
+        .accessibilityLabel(Text("Step \(min(step + 1, steps)) of \(steps)"))
+    }
+}
+
+private extension Color {
+    /// "#RRGGBB" (the widget extension has no copy of the app's colour helpers).
+    init(tripHex: String) {
+        let v = Int(tripHex.trimmingCharacters(in: CharacterSet(charactersIn: "#")), radix: 16) ?? 0x888888
+        self.init(red: Double((v >> 16) & 0xFF) / 255, green: Double((v >> 8) & 0xFF) / 255, blue: Double(v & 0xFF) / 255)
     }
 }

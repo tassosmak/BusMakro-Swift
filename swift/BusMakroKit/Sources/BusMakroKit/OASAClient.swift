@@ -36,11 +36,44 @@ public struct OASAClient: Sendable {
             + named.map { URLQueryItem(name: $0.key, value: $0.value) }
         var req = URLRequest(url: comps.url!, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)  // live answers, never cached
         req.httpMethod = "POST"
-        let (data, resp) = try await session.data(for: req)
-        guard (resp as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
+        let keep = Offline.kept.contains(act)
+        let data: Data
+        do {
+            let (d, resp) = try await session.data(for: req)
+            guard (resp as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
+            data = d
+            if keep { Offline.save(d, for: comps.url!) }
+        } catch {
+            // no signal (or OASA down): the copy saved last time, for answers that don't change by the minute
+            guard keep, !(error is CancellationError), let saved = Offline.load(for: comps.url!) else { throw error }
+            data = saved
+        }
         // OASA answers `null` (or nothing) when it has no rows, e.g. lines at a terminus: that's an empty list
         let any = try JSONSerialization.jsonObject(with: data.isEmpty ? Data("[]".utf8) : data, options: .fragmentsAllowed)
         return any is NSNull ? [Any]() : any
+    }
+
+    /// OASA's answers kept on the phone, for when there's no signal (underground, on the edge of town).
+    /// Only the ones that don't change by the minute: routes, stops, timetables, the stops near a place;
+    /// never arrivals or bus positions.
+    enum Offline {
+        static let kept: Set<String> = ["webGetLines", "webGetMasterLines", "webGetRoutes", "webGetStops", "webRouteDetails",
+                                        "webRoutesForStop", "getScheduleDaysMasterline", "getSchedLines", "getDailySchedule",
+                                        "getClosestStops"]
+        static let folder = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("oasa", isDirectory: true)
+
+        static func file(_ url: URL) -> URL {
+            // a short stable name for the request (FNV-1a of its URL)
+            var h: UInt64 = 0xcbf29ce484222325
+            for b in url.absoluteString.utf8 { h = (h ^ UInt64(b)) &* 0x100000001b3 }
+            return folder.appendingPathComponent(String(h, radix: 36) + ".json")
+        }
+        static func save(_ data: Data, for url: URL) {
+            try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try? data.write(to: file(url), options: .atomic)
+        }
+        static func load(for url: URL) -> Data? { try? Data(contentsOf: file(url)) }
     }
 
     private static func rows(_ any: Any) -> [[String: Any]] { any as? [[String: Any]] ?? [] }

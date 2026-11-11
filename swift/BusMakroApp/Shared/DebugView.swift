@@ -2,6 +2,7 @@ import BusMakroKit
 import CoreLocation
 import SwiftUI
 import UserNotifications
+import WidgetKit
 
 /// Developer tools, in the ☰ menu of Debug builds only (the ones Xcode installs on your phone).
 /// Release builds, the App Store ones, leave this whole file out. Not translated on purpose.
@@ -44,6 +45,16 @@ struct DebugView: View {
                     }
                     Button("End test Live Activity") { LiveBus.end("TEST", arrived: true) }
                 }
+                Section("Features") {
+                    NavigationLink {
+                        FlagsView()
+                    } label: {
+                        LabeledContent("Feature Flags", value: Flags.shared.overrides.isEmpty ? "as shipped" : "\(Flags.shared.overrides.count) changed")
+                    }
+                }
+                Section("Widgets") {
+                    NavigationLink("Preview the Home Screen widgets") { WidgetPreview() }
+                }
                 Section("Reset") {
                     Button("Show the welcome screen") { dismiss(); model.showWelcome = true }
                     Button("Reload everything") { Task { await model.retry() }; dismiss() }
@@ -79,6 +90,73 @@ struct DebugView: View {
     }
 }
 
+/// Turn features on or off on this device (Debug builds only).
+private struct FlagsView: View {
+    @State private var flags = Flags.shared
+    @State private var query = ""
+    /// Open categories (all closed at first; a search opens the ones with matches).
+    @State private var open: Set<FlagCategory> = []
+
+    private func matches(_ f: Flag) -> Bool {
+        let q = query.trimmingCharacters(in: .whitespaces)
+        guard !q.isEmpty else { return true }
+        return [f.title, f.note, f.rawValue, f.category.title].contains { $0.localizedCaseInsensitiveContains(q) }
+    }
+
+    var body: some View {
+        Form {
+            ForEach(FlagCategory.allCases) { cat in
+                let shown = Flag.allCases.filter { $0.category == cat && matches($0) }
+                if !shown.isEmpty {
+                    Section {
+                        DisclosureGroup(isExpanded: Binding(get: { !query.isEmpty || open.contains(cat) },
+                                                            set: { if $0 { open.insert(cat) } else { open.remove(cat) } })) {
+                            ForEach(shown) { row($0) }
+                        } label: {
+                            let changed = shown.filter(flags.isOverridden).count
+                            HStack {
+                                Label(cat.title, systemImage: cat.symbol)
+                                Spacer()
+                                if changed > 0 { Text("\(changed) changed").font(.caption.weight(.semibold)).foregroundStyle(.orange) }
+                                Text("\(shown.filter(flags.value).count)/\(shown.count) on").font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                            }
+                        }
+                    }
+                }
+            }
+            if Flag.allCases.allSatisfy({ !matches($0) }) {
+                Text("No flags match \"\(query)\"").foregroundStyle(.secondary)
+            }
+            Section {
+            } footer: {
+                Text("Changes apply at once and stay on this device. TestFlight and App Store builds always use the shipped value.")
+            }
+            Section {
+                Button("Reset to shipped values", role: .destructive) { flags.reset() }
+                    .disabled(flags.overrides.isEmpty)
+            }
+        }
+        .navigationTitle("Feature Flags")
+        .searchable(text: $query, prompt: "Search flags")
+        .animation(.smooth, value: query)
+    }
+
+    private func row(_ flag: Flag) -> some View {
+        Toggle(isOn: Binding(get: { flags.value(flag) }, set: { flags.set(flag, $0) })) {
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 6) {
+                    Text(flag.title)
+                    if flags.isOverridden(flag) {
+                        Text("changed").font(.caption2.weight(.semibold)).foregroundStyle(.orange)
+                    }
+                }
+                Text(flag.note).font(.caption).foregroundStyle(.secondary)
+                Text("Shipped: \(flag.shipped ? "on" : "off")").font(.caption2).foregroundStyle(.tertiary)
+            }
+        }
+    }
+}
+
 private extension Bool {
     var inverted: Bool { get { !self } set { self = !newValue } }
 }
@@ -92,4 +170,37 @@ enum DebugTools {
         return false
         #endif
     }()
+}
+
+/// The Home Screen widgets' faces at their real sizes, with sample buses.
+private struct WidgetPreview: View {
+    private static func r(_ l: String, _ d: String, _ m: Int, _ t: Int?) -> WidgetFace.Row { .init(line: l, destination: d, minutes: m, then: t) }
+    private let one = WidgetFace.Stop(id: "1", title: "SYNTAGMA", rows: [r("040", "Syntagma", 2, 14), r("550", "P. Faliro", 6, 21),
+        r("A2", "Voula", 9, 24), r("224", "Kaisariani", 12, 30), r("E14", "Peiraias", 15, nil), r("025", "Ano Kypseli", 19, 41)])
+    private let two = WidgetFace.Stop(id: "2", title: "OMONIA", rows: [r("049", "Omonia", 3, 17), r("B12", "Ano Liosia", 8, 26), r("A10", "Nea Erythraia", 11, nil)])
+    private let three = WidgetFace.Stop(id: "3", title: "PANEPISTIMIO", rows: [r("022", "Kypseli", 0, 12), r("060", "Lycabettus", 7, nil)])
+    private let four = WidgetFace.Stop(id: "4", title: "EVANGELISMOS", rows: [])
+
+    private func tile(_ w: CGFloat, _ h: CGFloat, @ViewBuilder _ v: () -> some View) -> some View {
+        v().padding(16).frame(width: w, height: h)
+            .background(Color(uiColor: .secondarySystemGroupedBackground)).clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 18) {
+                HStack(spacing: 18) {
+                    tile(170, 170) { WidgetStopsFace(stops: [one], family: .systemSmall, fetched: .now) }
+                    tile(170, 170) { WidgetEmptyFace(family: .systemSmall) }
+                }
+                tile(364, 170) { WidgetStopsFace(stops: [one], family: .systemMedium, fetched: .now) }
+                tile(364, 170) { WidgetStopsFace(stops: [one, two], family: .systemMedium, fetched: .now) }
+                tile(364, 382) { WidgetStopsFace(stops: [one], family: .systemLarge, fetched: .now) }
+                tile(364, 382) { WidgetStopsFace(stops: [one, two, three, four], family: .systemLarge, fetched: .now) }
+            }
+            .padding()
+        }
+        .background(Color(uiColor: .systemGroupedBackground))
+        .navigationTitle("Widgets")
+    }
 }

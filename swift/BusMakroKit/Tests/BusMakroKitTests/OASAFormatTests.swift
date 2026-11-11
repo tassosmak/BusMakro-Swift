@@ -111,3 +111,70 @@ final class OnceTests: XCTestCase {
         XCTAssertEqual(once.first { $0.id == "44578" }?.latitude, 3)
     }
 }
+
+final class OfflineTests: XCTestCase {
+    /// OASA's answers that don't change by the minute are kept, and found again by the same request.
+    func testKeptAnswerComesBack() {
+        let url = URL(string: "https://telematics.oasa.gr/api/?act=webGetStops&p1=TEST\(UUID().uuidString)")!
+        XCTAssertNil(OASAClient.Offline.load(for: url))
+        OASAClient.Offline.save(Data("[{\"StopCode\":\"1\"}]".utf8), for: url)
+        XCTAssertEqual(OASAClient.Offline.load(for: url), Data("[{\"StopCode\":\"1\"}]".utf8))
+        try? FileManager.default.removeItem(at: OASAClient.Offline.file(url))
+        XCTAssertFalse(OASAClient.Offline.kept.contains("getStopArrivals"), "live arrivals are never kept")
+    }
+
+    /// Alerts survive a trip to disk (what shows with no signal).
+    func testAlertsRoundTrip() throws {
+        let a = ServiceAlert(title: "Line 040 detour", link: "https://www.oasa.gr/x", date: Date(timeIntervalSince1970: 1000), lines: ["040"], strike: false)
+        let back = try JSONDecoder().decode([ServiceAlert].self, from: JSONEncoder().encode([a]))
+        XCTAssertEqual(back, [a])
+    }
+}
+
+final class CircularTests: XCTestCase {
+    /// A loop out to a far point and back: it turns at the far point; a line between two ends has no turn.
+    func testTurnOfALoop() {
+        var stops: [String: LineDetail.StopInfo] = [:]
+        let out = (0...5).map { i -> String in let id = "s\(i)"; stops[id] = .init(name: id, lat: 37.95 + 0.002 * Double(i), lon: 23.70); return id }
+        let back = (1...4).reversed().map { i -> String in let id = "b\(i)"; stops[id] = .init(name: id, lat: 37.95 + 0.002 * Double(i), lon: 23.701); return id }
+        let loop = LineDetail.Variant(headsign: "A - B (circular)", shape: [], stops: out + back + ["s0"])
+        let line = LineDetail.Variant(headsign: "A - B", shape: [], stops: out)
+        let d = LineDetail(id: "824", variants: ["l": loop, "o": line], stops: stops)
+        XCTAssertEqual(d.turn(of: loop), 5, "turns at the far end")
+        XCTAssertNil(d.turn(of: line), "a line between two ends doesn't turn")
+        XCTAssertGreaterThan(d.minutes(of: loop, to: 5), 0)
+    }
+}
+
+final class RouteChangeTests: XCTestCase {
+    private func line(_ variants: [String: [String]]) -> LineDetail {
+        var info: [String: LineDetail.StopInfo] = [:]
+        for (i, s) in Set(variants.values.flatMap { $0 }).sorted().enumerated() { info[s] = .init(name: "Stop \(s)", lat: 37.9 + Double(i) * 0.001, lon: 23.7) }
+        return LineDetail(id: "730", variants: variants.mapValues { .init(headsign: "End", shape: [], stops: $0) }, stops: info)
+    }
+
+    /// A route OASA marks as temporary: the usual stops it skips, in order, and the ones only it serves.
+    func testTemporaryRoute() {
+        let usual = line(["a": ["1", "2", "3", "4", "5", "6"]])
+        let now = line(["t": ["1", "2", "9", "6"]])
+        let c = RouteChange.between(usual: usual, now: now, temporary: ["t"])
+        XCTAssertEqual(c?.notServed.map(\.id), ["3", "4", "5"])
+        XCTAssertEqual(c?.temporary, ["9"])
+        XCTAssertEqual(c?.temporaryRoutes, ["t"])
+    }
+
+    /// 810's first bus on to Piraeus: an extra route, but a regular one (not marked temporary).
+    func testRegularExtraRouteIsNoChange() {
+        let usual = line(["a": ["1", "2", "3", "4"]])
+        let now = line(["a": ["1", "2", "3", "4"], "b": ["1", "2", "7", "8", "9"]])
+        XCTAssertNil(RouteChange.between(usual: usual, now: now, temporary: []))
+    }
+
+    /// OASA's names: "[ΠΡΟΣΩΡΙΝΗ ΛΟΓΩ ΕΡΓΩΝ]" and "Προσωρινή…" are temporary; "[ΕΩΣ …]" is not.
+    func testTemporaryNames() {
+        XCTAssertTrue(RouteChange.isTemporary("ΑΧΑΡΝΑΙ - ΚΗΦΙΣΙΑ [ΠΡΟΣΩΡΙΝΗ ΛΟΓΩ ΕΡΓΩΝ]"))
+        XCTAssertTrue(RouteChange.isTemporary("ΑXAΡΝΑΙ - Κ. ΜΥΛΟΣ - ΣΤ. ΚΑΤΩ ΠΑΤΗΣΙΑ [Προσωρινή λόγω έργων]"))
+        XCTAssertFalse(RouteChange.isTemporary("ΣΧΙΣΤΟ - ΣΤ.ΚΟΡΥΔΑΛΛΟΣ [ΕΩΣ ΓΟΥΝΑΡΗ-ΠΕΙΡΑΙΑΣ]"))
+        XCTAssertFalse(RouteChange.isTemporary("ΠΕΡΙΣΣΟΣ - ΛΑΜΠΡΙΝΗ - ΟΜΟΝΟΙΑ [ΕΝΑΛΛΑΚΤΙΚΗ ΛΟΓΩ ΛΑΪΚΗΣ ΚΑΘΕ ΣΑΒΒΑΤΟ ΕΩΣ 18:00]"))
+    }
+}
