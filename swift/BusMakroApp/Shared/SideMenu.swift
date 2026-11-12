@@ -71,7 +71,9 @@ struct SideMenu: View {
             .padding(.horizontal, 22)
             .frame(width: width, alignment: .leading)
             .frame(maxHeight: .infinity, alignment: .top)
-            .panelGlass(UnevenRoundedRectangle(bottomTrailingRadius: 28, topTrailingRadius: 28, style: .continuous))
+            // frosted and nearly solid: the map behind made the menu hard to read through clear glass
+            .background(.thickMaterial, in: UnevenRoundedRectangle(bottomTrailingRadius: 28, topTrailingRadius: 28, style: .continuous))
+            .background(Color(uiColor: .systemBackground).opacity(0.55), in: UnevenRoundedRectangle(bottomTrailingRadius: 28, topTrailingRadius: 28, style: .continuous))
             .clipShape(UnevenRoundedRectangle(bottomTrailingRadius: 28, topTrailingRadius: 28, style: .continuous))
             .shadow(color: .black.opacity(0.25), radius: 16, x: 4)
             .ignoresSafeArea()
