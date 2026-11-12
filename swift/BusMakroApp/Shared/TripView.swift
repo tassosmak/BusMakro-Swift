@@ -166,7 +166,7 @@ struct TripView: View {
                         Label(t.title, systemImage: "star.fill")
                             .font(.scaled(13, .semibold)).lineLimit(1)
                             .padding(.horizontal, 12).frame(minHeight: 36)
-                            .background(.primary.opacity(0.07), in: Capsule())
+                            .background(.subtleFill, in: Capsule())
                     }
                     .buttonStyle(.plain)
                     .contextMenu { Button("Remove", role: .destructive) { model.savedTrips.removeAll { $0.id == t.id } } }
@@ -175,7 +175,7 @@ struct TripView: View {
                         Label(t.title, systemImage: "clock.arrow.circlepath")
                             .font(.scaled(13, .semibold)).lineLimit(1)
                             .padding(.horizontal, 12).frame(minHeight: 36)
-                            .background(.primary.opacity(0.05), in: Capsule())
+                            .background(.subtleFill, in: Capsule())
                             .foregroundStyle(.secondary)
                     }
                     .buttonStyle(.plain)
@@ -269,7 +269,7 @@ struct TripView: View {
                         .font(.scaled(12, .semibold))
                         .padding(.horizontal, 11).frame(minHeight: 32)
                         .foregroundStyle(on ? Color.white : .secondary)
-                        .background(on ? Color.accentColor : Color.primary.opacity(0.07), in: Capsule())
+                        .background(on ? Color.accentColor : Color.subtleFill, in: Capsule())
                         .overlay(Capsule().stroke(Color.primary.opacity(on ? 0 : 0.12), lineWidth: 1))
                 }
                 .buttonStyle(.plain)
@@ -286,7 +286,7 @@ struct TripView: View {
                 } label: {
                     Image(systemName: sort == .fastest ? "arrow.up.arrow.down" : sort.symbol)
                         .font(.scaled(13, .semibold)).frame(width: 34, height: 32)
-                        .background(sort == .fastest ? Color.primary.opacity(0.07) : Color.accentColor.opacity(0.18), in: Capsule())
+                        .background(sort == .fastest ? Color.subtleFill : Color.accentColor.opacity(0.18), in: Capsule())
                         .contentTransition(.symbolEffect(.replace))
                 }
                 .accessibilityLabel(Text("Sort trips"))
@@ -316,7 +316,7 @@ struct TripView: View {
             }
             .font(.scaled(15)).lineLimit(1)
             .padding(.horizontal, 12).frame(minHeight: 40)
-            .background(.primary.opacity(editing == field ? 0.12 : 0.07), in: RoundedRectangle(cornerRadius: 10))
+            .background(editing == field ? Color.strongFill : Color.subtleFill, in: RoundedRectangle(cornerRadius: Style.controlRadius, style: .continuous))
         }
         .buttonStyle(.plain)
         // "From, My Location" / "To, not set"
@@ -484,7 +484,7 @@ struct TripCard: View {
                         Button(action: onMap) {
                             Label("Show on the Map", systemImage: "map").font(.scaled(13, .semibold))
                                 .frame(maxWidth: .infinity, minHeight: 40)
-                                .background(Color.accentColor.opacity(0.14), in: RoundedRectangle(cornerRadius: 10))
+                                .background(Color.accentColor.opacity(0.14), in: RoundedRectangle(cornerRadius: Style.controlRadius, style: .continuous))
                         }
                         .buttonStyle(.plain).foregroundStyle(Color.accentColor).padding(.top, 6)
                     }
@@ -493,7 +493,7 @@ struct TripCard: View {
             }
         }
         .padding(12)
-        .background(.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: Style.cardRadius))
+        .card()
     }
 
     /// The rides in order, for VoiceOver: "walk 11 minutes, then M1".
@@ -535,7 +535,7 @@ struct TripCard: View {
             }.foregroundStyle(.secondary)
         case .bus:
             Text(leg.line).font(.scaled(12, .bold, design: .rounded)).foregroundStyle(.white)
-                .padding(.horizontal, 6).frame(height: 22).background(.blue, in: RoundedRectangle(cornerRadius: 6))
+                .padding(.horizontal, 6).frame(height: 22).background(.blue, in: RoundedRectangle(cornerRadius: Style.badgeRadius, style: .continuous))
         case .metro, .tram:
             RailBadge(line: leg.line)
         }
@@ -586,7 +586,7 @@ struct PlaceSearch: View {
                 .textFieldStyle(.plain).focused($focused)
                 .autocorrectionDisabled()  // place names aren't words: "Kifisia" became "Kiwis is"
                 .padding(.horizontal, 12).frame(minHeight: 40)
-                .background(.primary.opacity(0.07), in: RoundedRectangle(cornerRadius: 10))
+                .background(.subtleFill, in: RoundedRectangle(cornerRadius: Style.controlRadius, style: .continuous))
                 .padding(Style.gap)
                 .onChange(of: text) { completer.query(text) }
             List {
@@ -645,7 +645,7 @@ struct PlaceSearch: View {
             HStack(spacing: 12) {
                 Image(systemName: symbol).foregroundStyle(tint).frame(width: 22)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(title).font(.scaled(14)).lineLimit(1)
+                    Text(title).font(.scaled(15)).lineLimit(1)
                     if let sub, !sub.isEmpty { Text(sub).font(.scaled(11)).foregroundStyle(.secondary).lineLimit(1) }
                 }
                 Spacer()

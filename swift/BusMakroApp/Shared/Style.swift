@@ -21,6 +21,9 @@ enum Style {
     static let gap: CGFloat = 13              // SHEET_GAP: one inset for everything in the panel
     static let lineMenuHeight: CGFloat = 22   // LINE_MENU_H
     static let cardRadius: CGFloat = 14
+    // The app's three other roundings (one each, so nothing rounds "almost the same"):
+    static let badgeRadius: CGFloat = 8       // line badges, small signs and pins
+    static let controlRadius: CGFloat = 12    // fields, buttons, pictures inside cards
     static let chipHeight: CGFloat = 26       // CHIP_H
     /// Favourite stops on the map, until you pick another colour in Settings (a warm pink).
     static let favouriteColor = "#E8467C"
@@ -213,9 +216,9 @@ struct LineBadge: View {
             let trolley = TripColors.isTrolley(line)
             text.foregroundStyle(trolley ? Color.black : .white)
                 .glassEffect(.regular.tint((trolley ? Color(red: 0.98, green: 0.70, blue: 0.10) : Self.blue).opacity(0.9)),
-                             in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                             in: RoundedRectangle(cornerRadius: Style.badgeRadius, style: .continuous))
         } else {
-            text.foregroundStyle(.white).background(Self.blue, in: RoundedRectangle(cornerRadius: 8))
+            text.foregroundStyle(.white).background(Self.blue, in: RoundedRectangle(cornerRadius: Style.badgeRadius, style: .continuous))
         }
     }
 }
@@ -259,4 +262,11 @@ struct TipGlass: ViewModifier {
 extension Color {
     static let liveText = Color(UIColor { $0.userInterfaceStyle == .dark ? .systemGreen : UIColor(red: 0.106, green: 0.498, blue: 0.227, alpha: 1) })   // #1B7F3A
     static let laterText = Color(UIColor { $0.userInterfaceStyle == .dark ? .systemOrange : UIColor(red: 0.702, green: 0.361, blue: 0.0, alpha: 1) })  // #B35C00
+}
+
+/// The app's two quiet fills, instead of a different grey on every screen: behind chips, fields and
+/// idle buttons (subtle), and behind the chosen or pressed one (strong).
+extension ShapeStyle where Self == Color {
+    static var subtleFill: Color { Color.primary.opacity(0.07) }
+    static var strongFill: Color { Color.primary.opacity(0.12) }
 }

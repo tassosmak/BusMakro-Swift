@@ -26,7 +26,7 @@ struct SearchResults: View {
                             ForEach(r.station.lines, id: \.self) { RailBadge(line: $0, small: true) }
                         }
                         .padding(10)
-                        .background(.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: Style.cardRadius))
+                        .card()
                         .accessibilityElement(children: .ignore)
                         .accessibilityLabel(Speak.join([String(localized: "Station \(r.station.shown)"),
                                                         r.station.lines.map { Rail.shared?.line($0)?.shown ?? $0 }.joined(separator: ", ")]))
@@ -117,7 +117,7 @@ struct RecentSearchList: View {
             case .line:
                 Text(r.title).font(.scaled(13, .bold, design: .rounded)).foregroundStyle(.white)
                     .padding(.horizontal, 7).frame(minWidth: 44).frame(height: 26)
-                    .background(.blue, in: RoundedRectangle(cornerRadius: 7))
+                    .background(.blue, in: RoundedRectangle(cornerRadius: Style.badgeRadius, style: .continuous))
             case .station:
                 Image(systemName: "tram.fill.tunnel").frame(width: 44).foregroundStyle(.secondary)
             case .stop:
@@ -136,7 +136,7 @@ struct RecentSearchList: View {
             Image(systemName: "clock.arrow.circlepath").font(.scaled(11)).foregroundStyle(.tertiary)
         }
         .padding(10)
-        .background(.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: Style.cardRadius))
+        .card()
         .contentShape(Rectangle())
     }
 }

@@ -150,7 +150,7 @@ struct Sheet: View {
                 Text(place).font(.scaled(12, .semibold)).lineLimit(3).frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 10).padding(.vertical, 3)
                     .frame(minHeight: Style.lineMenuHeight)  // grows with the text size instead of cutting it off
-                    .background(.primary.opacity(0.10), in: Capsule())
+                    .background(.subtleFill, in: Capsule())
                     .accessibilityAddTraits(.isHeader)
 
             } else if model.screen == .home {

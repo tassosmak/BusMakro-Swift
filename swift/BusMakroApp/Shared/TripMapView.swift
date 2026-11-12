@@ -188,11 +188,11 @@ struct TripMapView: View {
                 Image(systemName: following ? "stop.fill" : "location.north.line.fill")
                     .contentTransition(.symbolEffect(.replace))
                     .symbolEffect(.pulse, isActive: following && !reduceMotion)
-                Text(following ? "Stop Following" : "Follow This Trip").font(.scaled(14, .semibold))
+                Text(following ? "Stop Following" : "Follow This Trip").font(.scaled(15, .semibold))
             }
             .frame(maxWidth: .infinity, minHeight: 46)
             .foregroundStyle(.white)
-            .background(following ? Color.red.opacity(0.85) : Color.accentColor, in: RoundedRectangle(cornerRadius: 12))
+            .background(following ? Color.red.opacity(0.85) : Color.accentColor, in: RoundedRectangle(cornerRadius: Style.controlRadius, style: .continuous))
         }
         .buttonStyle(PressScale())
         .sensoryFeedback(.success, trigger: following)
@@ -228,7 +228,7 @@ struct TripMapView: View {
                     HStack(spacing: 6) {
                         if leg.mode == .bus {
                             Text(leg.line).font(.scaled(12, .bold, design: .rounded)).foregroundStyle(.white)
-                                .padding(.horizontal, 6).frame(height: 22).background(tint, in: RoundedRectangle(cornerRadius: 6))
+                                .padding(.horizontal, 6).frame(height: 22).background(tint, in: RoundedRectangle(cornerRadius: Style.badgeRadius, style: .continuous))
                         } else {
                             RailBadge(line: leg.line)
                         }
@@ -241,7 +241,7 @@ struct TripMapView: View {
                         VStack(alignment: .leading, spacing: 6) {
                             if let scene = lookAround[i] {
                                 LookAroundPreview(initialScene: scene, allowsNavigation: true, badgePosition: .bottomTrailing)
-                                    .frame(height: 150).clipShape(RoundedRectangle(cornerRadius: 12))
+                                    .frame(height: 150).clipShape(RoundedRectangle(cornerRadius: Style.controlRadius, style: .continuous))
                                     .overlay(alignment: .topLeading) {
                                         Text(leg.mode == .bus ? "The stop" : "The station").font(.scaled(10, .semibold))
                                             .padding(.horizontal, 6).padding(.vertical, 3).glass(Capsule(), interactive: false).padding(6)
@@ -257,14 +257,14 @@ struct TripMapView: View {
             }
             Spacer(minLength: 0)
             if current {
-                Text("NOW").font(.scaled(9, .heavy)).foregroundStyle(.white)
+                Text("NOW").font(.scaled(10, .heavy)).foregroundStyle(.white)
                     .padding(.horizontal, 6).padding(.vertical, 3).background(tint, in: Capsule())
             }
             Image(systemName: "chevron.down").font(.scaled(11, .semibold)).foregroundStyle(.tertiary).padding(.top, 3)
                 .rotationEffect(.degrees(focused ? 180 : 0))
         }
         .padding(10)
-        .background(focused ? tint.opacity(0.16) : Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: Style.cardRadius))
+        .background(focused ? tint.opacity(0.16) : Color.subtleFill, in: RoundedRectangle(cornerRadius: Style.cardRadius, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: Style.cardRadius).stroke(tint.opacity(focused ? 0.5 : 0), lineWidth: 1.5))
         .contentShape(Rectangle())
         .padding(.horizontal, 12)

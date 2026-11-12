@@ -183,7 +183,7 @@ private struct WidgetPreview: View {
 
     private func tile(_ w: CGFloat, _ h: CGFloat, @ViewBuilder _ v: () -> some View) -> some View {
         v().padding(16).frame(width: w, height: h)
-            .background(Color(uiColor: .secondarySystemGroupedBackground)).clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .background(Color(uiColor: .secondarySystemGroupedBackground)).clipShape(RoundedRectangle(cornerRadius: Style.sheetRadius, style: .continuous))
     }
 
     var body: some View {

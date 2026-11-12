@@ -29,7 +29,7 @@ struct SideMenu: View {
                 // app info
                 HStack(spacing: 14) {
                     Image("Logo").resizable().frame(width: 56, height: 56)
-                        .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
+                        .clipShape(RoundedRectangle(cornerRadius: Style.controlRadius, style: .continuous))
                     VStack(alignment: .leading, spacing: 2) {
                         Text("BusMakro").font(.scaled(22, .bold, design: .rounded))
                         Text("Athens buses, live").font(.scaled(13)).foregroundStyle(.secondary)
@@ -96,7 +96,7 @@ struct SideMenu: View {
     private func rowFace(_ symbol: String, _ title: LocalizedStringKey, trailing: String) -> some View {
         HStack(spacing: 14) {
             Image(systemName: symbol).font(.scaled(17)).foregroundStyle(.tint).frame(width: 28)
-            Text(title).font(.scaled(16, .medium)).foregroundStyle(.primary)
+            Text(title).font(.scaled(17, .medium)).foregroundStyle(.primary)
             Spacer()
             Image(systemName: trailing).font(.scaled(13)).foregroundStyle(.tertiary)
         }

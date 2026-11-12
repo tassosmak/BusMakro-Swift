@@ -163,7 +163,7 @@ struct LineRow: View {
                 }
             VStack(alignment: .leading, spacing: 1) {
                 if let nickname {
-                    Text(nickname).font(.scaled(14, .semibold)).lineLimit(1)
+                    Text(nickname).font(.scaled(15, .semibold)).lineLimit(1)
                     Text(line.shown).font(.scaled(11)).foregroundStyle(.subtle).lineLimit(1)
                 } else {
                     Text(line.shown).font(.scaled(13, .semibold)).lineLimit(2)

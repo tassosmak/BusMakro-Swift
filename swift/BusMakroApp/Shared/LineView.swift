@@ -34,7 +34,7 @@ struct LineContent: View {
                         Image(systemName: "chevron.down").font(.scaled(9, .bold))
                     }
                     .padding(.horizontal, 10).frame(minHeight: 30)
-                    .background(.primary.opacity(0.10), in: Capsule())
+                    .background(.subtleFill, in: Capsule())
                     .frame(minHeight: 44).contentShape(Rectangle())
                 }
                 .menuOrder(.fixed)  // Mon–Fri, Sat, Sun from the top, however the menu opens
@@ -385,7 +385,7 @@ struct ArrivalCard: View {
             Image(systemName: symbol).font(.scaled(15)).foregroundStyle(.subtle).frame(width: 22)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.scaled(11, .semibold)).foregroundStyle(.subtle).textCase(.uppercase)
-                Text(value).font(.scaled(16, .semibold))
+                Text(value).font(.scaled(17, .semibold))
                 Text(note).font(.scaled(12)).foregroundStyle(.subtle)
             }
         }
@@ -408,7 +408,7 @@ struct ArrivalCard: View {
         icon()
             .foregroundStyle(on ? Color.orange : Color.primary.opacity(0.7))
             .frame(width: 40, height: 40)
-            .background(on ? Color.orange.opacity(0.16) : Color.primary.opacity(0.06), in: Circle())
+            .background(on ? Color.orange.opacity(0.16) : Color.subtleFill, in: Circle())
             .contentShape(Circle())
             .frame(width: 44, height: 44)
             .dynamicTypeSize(...DynamicTypeSize.xxxLarge)  // the symbol stays inside its circle
@@ -455,7 +455,7 @@ struct RouteStopRow: View {
                 HStack(spacing: 6) {
                     Text("Stop \(id)").font(.scaled(11)).foregroundStyle(.subtle)
                     if temporary {
-                        Text("Temporary").font(.scaled(9, .bold)).textCase(.uppercase).foregroundStyle(Color.laterText)
+                        Text("Temporary").font(.scaled(10, .bold)).textCase(.uppercase).foregroundStyle(Color.laterText)
                             .padding(.horizontal, 5).padding(.vertical, 1).background(Color.orange.opacity(0.15), in: Capsule())
                     }
                 }
@@ -465,7 +465,7 @@ struct RouteStopRow: View {
         }
         .padding(.horizontal, 6)
         .frame(minHeight: 46)
-        .background(selected ? Color.orange.opacity(0.16) : .clear, in: RoundedRectangle(cornerRadius: 10))
+        .background(selected ? Color.orange.opacity(0.16) : .clear, in: RoundedRectangle(cornerRadius: Style.controlRadius, style: .continuous))
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Speak.join([name, String(localized: "Stop \(id)"), first ? String(localized: "first stop") : last ? String(localized: "last stop") : nil,

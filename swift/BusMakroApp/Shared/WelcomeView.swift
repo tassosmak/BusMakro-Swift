@@ -21,7 +21,7 @@ struct WelcomeView: View {
         VStack(spacing: 0) {
             Spacer(minLength: 24)
             Image("Logo").resizable().frame(width: 96, height: 96)
-                .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: Style.sheetRadius, style: .continuous))
                 .appearing(0)
             Text("Welcome to BusMakro").font(.scaled(28, .bold)).multilineTextAlignment(.center)
                 .padding(.top, 18).appearing(1)
@@ -31,7 +31,7 @@ struct WelcomeView: View {
                         Image(systemName: f.0).font(.scaled(26)).foregroundStyle(.tint).frame(width: 40)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(f.1).font(.scaled(15, .semibold))
-                            Text(f.2).font(.scaled(14)).foregroundStyle(.secondary)
+                            Text(f.2).font(.scaled(15)).foregroundStyle(.secondary)
                         }
                     }
                     .appearing(3 + i)
@@ -148,7 +148,7 @@ struct PlaceQuestion: View {
                     Text(place.question).font(.scaled(22, .bold))
                     Text(place == .home ? "Then Take Me Home plans the trip there in one tap, from wherever you are."
                                         : "Then Take Me to Work plans the trip there in one tap, from wherever you are.")
-                        .font(.scaled(14)).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                        .font(.scaled(15)).foregroundStyle(.secondary).multilineTextAlignment(.center)
                 }
                 .padding(.horizontal, 32).padding(.top, 24)
                 PlaceSearch(model: model, allowHere: false) { choice in

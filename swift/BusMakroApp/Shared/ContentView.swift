@@ -56,19 +56,13 @@ struct ContentView: View {
         GeometryReader { geo in
             ZStack(alignment: .bottom) {
                 map
+                NativeTabs(model: model, panel: panel)  // under the map buttons, which stay tappable
                 VStack(spacing: 8) {
                     topArea.overlay(alignment: .top) { zoomHintView }  // outside the bars' fade
                     Spacer()
                     mapButtons
                         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { buttonsHeight = $0 }
-                    PanelReader(panel: panel) { p in
-                    Sheet(model: model, height: Bindable(p).height, range: 66...fullHeight(geo))
-                        // while searching the panel (and the map buttons) step aside for the keyboard and results
-                        .offset(y: model.searchActive ? p.height + 40 : 0)
-                        .opacity(model.searchActive ? 0 : 1)
-                        .allowsHitTesting(!model.searchActive)
-                        .animation(.spring(response: 0.36, dampingFraction: 1), value: model.searchActive)
-                    }
+                    PanelSlot(model: model, panel: panel, full: fullHeight(geo))
                 }
                 .padding(.horizontal, Style.panelInset)
                 .padding(.top, 4)                  // right under the status bar
@@ -629,4 +623,74 @@ struct BusGlass: ViewModifier {
             content.background(green, in: Circle())
         }
     }
+}
+
+/// The nativeTabBar test: iOS's own tab bar (the Find My pill) over the map while the panel is folded
+/// at home. The tabs hold nothing: the map behind is shared; picking one opens the panel on it.
+struct NativeTabs: View {
+    @Bindable var model: Model
+    let panel: Panel
+    /// A tab's page: nothing, see-through (the shared map shows behind the bar).
+    static var page: some View {
+        Color.clear.allowsHitTesting(false).background(SeeThrough())
+    }
+    var body: some View {
+        PanelReader(panel: panel) { p in
+            if #available(iOS 26, *), Flags.on(.nativeTabBar), model.screen == .home, !model.searchActive, p.height <= 66 {
+                TabView(selection: Binding(get: { model.homeTab }, set: { tab in
+                    model.homeTab = tab
+                    withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { p.height = 360 }
+                })) {
+                    Tab("Nearby", systemImage: "location.fill", value: Model.HomeTab.nearby) { Self.page }
+                    Tab("Favourites", systemImage: "star.fill", value: Model.HomeTab.favourites) { Self.page }
+                }
+                // only the bar's strip at the bottom: the map above stays the map
+                .frame(height: 110)
+                .frame(maxHeight: .infinity, alignment: .bottom)
+                .ignoresSafeArea(.container, edges: .bottom)
+                // the pill grows out of the folding panel and back into it
+                .transition(.scale(scale: 2.2, anchor: .bottom).combined(with: .opacity))
+            }
+        }
+        .animation(.spring(response: 0.42, dampingFraction: 0.78), value: panel.height <= 66)
+    }
+}
+
+/// The panel in its place (its own view: inline, the main body was too big for the compiler).
+/// While searching it steps aside for the keyboard and results; folded at home with the native tab
+/// bar, it gives way to the bar.
+struct PanelSlot: View {
+    @Bindable var model: Model
+    let panel: Panel
+    let full: CGFloat
+    var body: some View {
+        PanelReader(panel: panel) { p in
+            let bar = Flags.on(.nativeTabBar) && model.screen == .home && p.height <= 66
+            let away = model.searchActive || bar
+            Sheet(model: model, height: Bindable(p).height, range: 66...full)
+                // searching: it slides away; giving way to the tab bar: it shrinks into the pill (and grows out of it)
+                .scaleEffect(x: bar ? 0.42 : 1, y: bar ? 0.8 : 1, anchor: .bottom)
+                .offset(y: model.searchActive ? p.height + 40 : 0)
+                .opacity(away ? 0 : 1)
+                .allowsHitTesting(!away)
+                .animation(.spring(response: 0.42, dampingFraction: 0.78), value: away)
+                // a stop, line or station opened (a pin on the map) with the panel folded: it comes up to show it
+                .onChange(of: model.screen) { _, s in
+                    if s != .home, p.height <= 66 { withAnimation(.spring(response: 0.42, dampingFraction: 0.82)) { p.height = 360 } }
+                }
+        }
+    }
+}
+
+/// Clears the white the tab view's page controllers paint, so the map behind shows through.
+private struct SeeThrough: UIViewRepresentable {
+    func makeUIView(context: Context) -> UIView {
+        let v = UIView()
+        DispatchQueue.main.async {
+            var p = v.superview
+            while let view = p { view.backgroundColor = .clear; p = view.superview; if view is UIWindow { break } }
+        }
+        return v
+    }
+    func updateUIView(_ uiView: UIView, context: Context) {}
 }

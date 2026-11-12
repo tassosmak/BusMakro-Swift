@@ -101,7 +101,7 @@ struct LineBrowser: View {
                 LineBadge(line: l.id)
                 VStack(alignment: .leading, spacing: 2) {
                     if let nick = model.nicknames["line:\(l.id)"] {
-                        Text(nick).font(.scaled(14, .semibold))
+                        Text(nick).font(.scaled(15, .semibold))
                         Text(l.shown).font(.scaled(11)).foregroundStyle(.secondary).lineLimit(1)
                     } else {
                         Text(l.shown).font(.scaled(13, .semibold)).lineLimit(2)

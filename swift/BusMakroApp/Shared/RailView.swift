@@ -92,8 +92,8 @@ struct RailBadge: View {
     var body: some View {
         Text(line)
             .font(.system(size: small ? 10 : 13, weight: .heavy, design: .rounded)).foregroundStyle(.white)
-            .frame(minWidth: small ? 22 : 34).frame(height: small ? 16 : 24).padding(.horizontal, small ? 2 : 4)
-            .modifier(TintedGlass(color: Rail.shared?.line(line)?.tint ?? .gray, radius: small ? 4 : 6))
+            .frame(minWidth: small ? 22 : 34).frame(height: small ? 16 : 28).padding(.horizontal, small ? 2 : 6)
+            .modifier(TintedGlass(color: Rail.shared?.line(line)?.tint ?? .gray, radius: small ? 5 : Style.badgeRadius))
             .accessibilityLabel(Text(Rail.shared?.line(line)?.shown ?? line))
     }
 }
@@ -174,7 +174,7 @@ struct StationContent: View {
                             }
                         }
                         .padding(10)
-                        .background(.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: Style.cardRadius))
+                        .card()
                         .accessibilityElement(children: .ignore)
                         .accessibilityLabel(Speak.join([rail.line(lid)?.shown ?? lid,
                                                         String(localized: "towards \(Names.place(dir.to, rail.stations.values.first { $0.name == dir.to }?.nameEnglish))"),
@@ -223,7 +223,7 @@ struct TrainCard: View {
             }
         }
         .padding(10)
-        .background(.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: Style.cardRadius))
+        .card()
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Speak.join([Rail.shared?.line(line)?.shown ?? line,
                                         String(localized: "towards \(Names.place(to, Rail.shared?.stations.values.first { $0.name == to }?.nameEnglish))")]))

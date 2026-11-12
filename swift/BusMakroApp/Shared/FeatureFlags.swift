@@ -21,6 +21,7 @@ enum Flag: String, CaseIterable, Identifiable {
     case tips
     case ratingPrompt
     case liquidGlass
+    case nativeTabBar
     case lastBus
     case reportProblem
     case shareStop
@@ -53,6 +54,7 @@ enum Flag: String, CaseIterable, Identifiable {
         case .tips: "First-time tips"
         case .ratingPrompt: "Rating prompt"
         case .liquidGlass: "Liquid Glass"
+        case .nativeTabBar: "Native tab bar"
         case .lastBus: "Last-bus warning"
         case .reportProblem: "Report a Problem"
         case .shareStop: "Share a stop"
@@ -101,6 +103,7 @@ enum Flag: String, CaseIterable, Identifiable {
         case .tripFilters: "Bus / Metro / Tram chips in the trip planner: leave a kind out, or long-press for only that one."
         case .tripMap: "A planned trip's Show on the Map: walking routes along the streets, where to get on and off, the route ridden, and Look Around at each boarding stop."
         case .weekdayTabs: "The old timetable picker with all seven days (Mon … Sun). Off: days with the same timetable share one tab (Mon–Fri, Sat, Sun)."
+        case .nativeTabBar: "Test: folded at home, the panel gives way to iOS's own tab bar (Nearby, Favourites), the Find My pill; a tab opens the panel again. Needs iOS 26."
         case .liquidGlass: "iOS 26's Liquid Glass for the panel, search bar, buttons and side menu, instead of the frosted material. It flashed dark during the panel animation on iOS 26.0, so check that. Needs iOS 26."
         }
     }
@@ -112,14 +115,14 @@ enum Flag: String, CaseIterable, Identifiable {
         case .serviceAlerts, .noticeNotifications, .swipeToHide, .routeChanges: .notices
         case .circularLines, .weekdayTabs, .lastBus, .railFrequencies: .lines
         case .stationExits, .placeInfo, .mapStopNames, .shareStop, .recents: .stops
-        case .liquidGlass, .tapHandleToExpand, .tips, .ratingPrompt, .reportProblem, .thessaloniki: .app
+        case .liquidGlass, .nativeTabBar, .tapHandleToExpand, .tips, .ratingPrompt, .reportProblem, .thessaloniki: .app
         }
     }
 
     /// What release builds use.
     var shipped: Bool {
         switch self {
-        case .circularLines, .liquidGlass, .weekdayTabs, .railFrequencies, .thessaloniki: false
+        case .circularLines, .liquidGlass, .nativeTabBar, .weekdayTabs, .railFrequencies, .thessaloniki: false
         default: true
         }
     }

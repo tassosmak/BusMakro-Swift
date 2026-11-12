@@ -44,8 +44,8 @@ struct ExitPin: View {
         Image(systemName: stepFree ? "figure.roll" : "door.left.hand.open")
             .font(.system(size: 11, weight: .bold)).foregroundStyle(.white)
             .frame(width: 24, height: 24)
-            .background(stepFree ? Color.green : Color.indigo, in: RoundedRectangle(cornerRadius: 7))
-            .overlay(RoundedRectangle(cornerRadius: 7).stroke(.white, lineWidth: 1.5))
+            .background(stepFree ? Color.green : Color.indigo, in: RoundedRectangle(cornerRadius: Style.badgeRadius, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: Style.badgeRadius, style: .continuous).stroke(.white, lineWidth: 1.5))
             .shadow(color: .black.opacity(0.25), radius: 2, y: 1)
     }
 }
@@ -103,11 +103,11 @@ struct StationExitsRow: View {
                         .buttonStyle(.plain)
                         .transition(.opacity.combined(with: .move(edge: .top)))
                     }
-                    Text("Entrances © OpenStreetMap contributors").font(.scaled(9)).foregroundStyle(.tertiary)
+                    Text("Entrances © OpenStreetMap contributors").font(.scaled(10)).foregroundStyle(.tertiary)
                 }
             }
             .padding(10)
-            .background(.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: Style.cardRadius))
+            .card()
         }
     }
 }
@@ -314,8 +314,8 @@ struct LiftPin: View {
         Image(systemName: "arrow.up.arrow.down")
             .font(.system(size: 11, weight: .bold)).foregroundStyle(.white)
             .frame(width: 24, height: 24)
-            .background(Color.orange, in: RoundedRectangle(cornerRadius: 7))
-            .overlay(RoundedRectangle(cornerRadius: 7).stroke(.white, lineWidth: 1.5))
+            .background(Color.orange, in: RoundedRectangle(cornerRadius: Style.badgeRadius, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: Style.badgeRadius, style: .continuous).stroke(.white, lineWidth: 1.5))
             .shadow(color: .black.opacity(0.25), radius: 2, y: 1)
     }
 }
