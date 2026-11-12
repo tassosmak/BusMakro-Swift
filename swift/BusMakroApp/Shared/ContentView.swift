@@ -649,10 +649,13 @@ struct NativeTabs: View {
                 .frame(maxHeight: .infinity, alignment: .bottom)
                 .ignoresSafeArea(.container, edges: .bottom)
                 // the pill grows out of the folding panel and back into it
-                .transition(.scale(scale: 2.2, anchor: .bottom).combined(with: .opacity))
+                .transition(.asymmetric(
+                    // appears once the panel has mostly shrunk, disappears as it starts to grow: they crossfade
+                    insertion: .scale(scale: 2.2, anchor: .bottom).combined(with: .opacity).animation(.spring(response: 0.7, dampingFraction: 0.86).delay(0.12)),
+                    removal: .scale(scale: 2.2, anchor: .bottom).combined(with: .opacity).animation(.spring(response: 0.5, dampingFraction: 0.9))))
             }
         }
-        .animation(.spring(response: 0.42, dampingFraction: 0.78), value: panel.height <= 66)
+        .animation(.spring(response: 0.7, dampingFraction: 0.86), value: panel.height <= 66)
     }
 }
 
@@ -673,7 +676,7 @@ struct PanelSlot: View {
                 .offset(y: model.searchActive ? p.height + 40 : 0)
                 .opacity(away ? 0 : 1)
                 .allowsHitTesting(!away)
-                .animation(.spring(response: 0.42, dampingFraction: 0.78), value: away)
+                .animation(.spring(response: 0.7, dampingFraction: 0.86), value: away)  // slow enough to read as one handing over to the other
                 // a stop, line or station opened (a pin on the map) with the panel folded: it comes up to show it
                 .onChange(of: model.screen) { _, s in
                     if s != .home, p.height <= 66 { withAnimation(.spring(response: 0.42, dampingFraction: 0.82)) { p.height = 360 } }
