@@ -251,7 +251,7 @@ struct ContentView: View {
         }
         .animation(.spring(response: 0.32, dampingFraction: 1), value: showResults)
         .animation(.spring(response: 0.32, dampingFraction: 1), value: showRecentSearches)
-        .modifier(BarsFollowPanel(panel: panel, searching: model.searchActive))
+        .modifier(BarsFollowPanel(panel: panel, searching: model.searchActive || systemSheet))
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { topHeight = $0 }
     }
 
@@ -799,6 +799,7 @@ struct NativeTabBar: View {
     let hidden: Bool
     let source: Namespace.ID
     let onPick: () -> Void
+    @State private var pillCentre: CGFloat = 200
     var body: some View {
         TabView(selection: Binding(get: { model.homeTab }, set: { tab in model.homeTab = tab; onPick() })) {
             Tab("Nearby", systemImage: "location.fill", value: Model.HomeTab.nearby) { NativeTabs.page }
@@ -806,6 +807,10 @@ struct NativeTabBar: View {
         }
         // only the bar's strip at the bottom: the map above stays the map
         .frame(height: 110)
+        .simultaneousGesture(SpatialTapGesture().onEnded { t in
+            if !hidden, t.location.y > 40, abs(t.location.x - pillCentre) < 150 { onPick() }
+        })
+        .onGeometryChange(for: CGFloat.self) { $0.size.width / 2 } action: { pillCentre = $0 }
         .matchedTransitionSource(id: "tabs", in: source)
         .frame(maxHeight: .infinity, alignment: .bottom)
         .ignoresSafeArea(.container, edges: .bottom)
