@@ -43,6 +43,42 @@ struct ContentView: View {
 
     /// The map buttons, measured (the bars above are `topHeight`): the full panel fills what they leave.
     @State private var buttonsHeight: CGFloat = 150
+    /// systemSheet: iOS's sheet is up (false: folded into the tab bar), and the detent it sits at.
+    @State private var sheetShown = true
+    @State private var detent: PresentationDetent = .height(360)
+    @Namespace private var tabsNS
+
+    /// The systemSheet layout: one TabView, the map behind it, the panel as iOS's sheet.
+    private var systemSheet: Bool {
+        if #available(iOS 26, *) { return Flags.on(.systemSheet) }
+        return false
+    }
+
+    /// The sheet as presented: it steps aside while searching (the results and keyboard need the room).
+    private var sheetBinding: Binding<Bool> {
+        Binding(get: { sheetShown && !model.searchActive }, set: { up in
+            guard !up, !model.searchActive else { return }
+            fold()
+        })
+    }
+
+    /// The app's other sheets come from this screen only while iOS's sheet isn't up (then from it).
+    private var presentHere: Bool { !(systemSheet && sheetShown && !model.searchActive) }
+
+    /// A stop, line or station opened (a pin on the map) with the sheet folded: it comes up to show it.
+    private func raiseSheet(for s: Model.Screen) {
+        if systemSheet, s != .home, !sheetShown { detent = .height(360); sheetShown = true }
+    }
+
+    /// Down into the tab bar: a stop, line or station closes with it (the pill is the home screen's).
+    private func fold() {
+        sheetShown = false
+        switch model.screen {
+        case .home: break
+        case .line: withAnimation { model.closeLine() }
+        default: withAnimation { model.screen = .home }
+        }
+    }
 
     /// The tallest the panel can be and still end on screen: a fixed "screen minus 120" was taller
     /// than the room under the map buttons, so the full panel ran off the bottom and its last rows
@@ -54,26 +90,13 @@ struct ContentView: View {
 
     var body: some View {
         GeometryReader { geo in
-            ZStack(alignment: .bottom) {
-                map
-                NativeTabs(model: model, panel: panel)  // under the map buttons, which stay tappable
-                VStack(spacing: 8) {
-                    topArea.overlay(alignment: .top) { zoomHintView }  // outside the bars' fade
-                    Spacer()
-                    mapButtons
-                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { buttonsHeight = $0 }
-                    PanelSlot(model: model, panel: panel, full: fullHeight(geo))
-                }
-                .padding(.horizontal, Style.panelInset)
-                .padding(.top, 4)                  // right under the status bar
-                .padding(.bottom, Style.panelInset) // the panel hugs the screen's bottom corners
-                .ignoresSafeArea(.container, edges: .bottom)  // measured from the screen edge, not the home indicator
-            }
+            if systemSheet { nativeHome(geo) } else { customHome(geo) }
         }
-        .overlay { SideMenu(open: $menuOpen, onMetroMap: { model.showMetroMap = true }, onSettings: { model.showSettings = true }, onTrip: { model.showTrip = true }, onPlace: { model.takeMe(to: $0) }, trips: Flags.on(.savedTrips) ? model.savedTrips : [], onSavedTrip: { t in model.searchActive = false; model.pendingTrip = t; model.showTrip = true }, onDebug: { showDebug = true }) }
+        .modifier(MenuHost(above: systemSheet, open: menuOpen, style: mapStyle, menu: AnyView(sideMenu)))
         .ignoresSafeArea(.keyboard)
         .preferredColorScheme(mapStyle == "light" ? .light : mapStyle == "dark" ? .dark : nil)
-        .modifier(Presenters(model: model, showDebug: $showDebug))
+        .modifier(Presenters(model: model, showDebug: $showDebug, active: presentHere))
+        .onChange(of: model.screen) { _, s in raiseSheet(for: s) }
         .onChange(of: model.stopIndex == nil) { if let r = visibleRegion { regionStops = model.stops(in: r) } }
         .task {
             if let link = links.pending { links.pending = nil; Task { await model.follow(link) } }  // launched from a quick action
@@ -153,6 +176,60 @@ struct ContentView: View {
         }
     }
 
+    /// The custom panel's layout (systemSheet off).
+    private func customHome(_ geo: GeometryProxy) -> some View {
+        ZStack(alignment: .bottom) {
+            map
+            NativeTabs(model: model, panel: panel)  // under the map buttons, which stay tappable
+            VStack(spacing: 8) {
+                topArea.overlay(alignment: .top) { zoomHintView }  // outside the bars' fade
+                Spacer()
+                mapButtons
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { buttonsHeight = $0 }
+                PanelSlot(model: model, panel: panel, full: fullHeight(geo))
+            }
+            .padding(.horizontal, Style.panelInset)
+            .padding(.top, 4)                  // right under the status bar
+            .padding(.bottom, Style.panelInset) // the panel hugs the screen's bottom corners
+            .ignoresSafeArea(.container, edges: .bottom)  // measured from the screen edge, not the home indicator
+        }
+    }
+
+    /// systemSheet: the map, one TabView (its bar the Find My pill) and iOS's sheet growing out of the bar.
+    @ViewBuilder private func nativeHome(_ geo: GeometryProxy) -> some View {
+        let screenBottom = geo.frame(in: .global).maxY + geo.safeAreaInsets.bottom
+        // the sheet's tallest: under the bars and map buttons, so it never reaches iOS's large detent (opaque)
+        let full = max(420, geo.size.height + geo.safeAreaInsets.bottom - 4 - topHeight - buttonsHeight - 8 * 3)
+        ZStack(alignment: .bottom) {
+            map
+            if #available(iOS 26, *) {
+                NativeTabBar(model: model, hidden: sheetShown && !model.searchActive, source: tabsNS) {
+                    detent = .height(360); sheetShown = true
+                }
+            }
+            VStack(spacing: 8) {
+                topArea.overlay(alignment: .top) { zoomHintView }
+                Spacer()
+                PanelReader(panel: panel) { p in
+                    mapButtons
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { buttonsHeight = $0 }
+                        // they sit on the sheet's top edge wherever it is, or on the tab bar when folded
+                        .padding(.bottom, p.sheetTop.map { max(96, screenBottom - $0 + 8) } ?? 96)
+                }
+            }
+            .padding(.horizontal, Style.panelInset)
+            .padding(.top, 4)
+            .ignoresSafeArea(.container, edges: .bottom)
+        }
+        .sheet(isPresented: sheetBinding) {
+            if #available(iOS 26, *) { NativeSheet(model: model, panel: panel, detent: $detent, full: full, source: tabsNS, showDebug: $showDebug) }
+        }
+    }
+
+    private var sideMenu: some View {
+        SideMenu(open: $menuOpen, onMetroMap: { model.showMetroMap = true }, onSettings: { model.showSettings = true }, onTrip: { model.showTrip = true }, onPlace: { model.takeMe(to: $0) }, trips: Flags.on(.savedTrips) ? model.savedTrips : [], onSavedTrip: { t in model.searchActive = false; model.pendingTrip = t; model.showTrip = true }, onDebug: { showDebug = true })
+    }
+
     /// The search bar, the results that drop down from it, and the recent-stop chips. The bar slides
     /// away as the panel goes down to the strip (the Mac app's map focus); while searching it stays.
     private var topArea: some View {
@@ -213,11 +290,18 @@ struct ContentView: View {
         HStack {
             Spacer()
             GlassGroup { VStack(spacing: 10) {
+                if systemSheet {
+                    RoundButton(symbol: sheetShown ? "arrow.up.left.and.arrow.down.right" : "arrow.down.right.and.arrow.up.left",
+                                help: "Expand the map") {
+                        if sheetShown { fold() } else { detent = .height(360); sheetShown = true }
+                    }
+                } else {
                 PanelReader(panel: panel) { p in
                 let folded = p.height <= 66
                 RoundButton(symbol: folded ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right",
                             help: "Expand the map") {
                     withAnimation(.spring(response: 0.36, dampingFraction: 1)) { p.height = p.height <= 66 ? 360 : 66 }
+                }
                 }
                 }
                 RoundButton(symbol: "location", help: "Locate Me") { locate() }
@@ -547,6 +631,8 @@ struct LinkHandling: ViewModifier {
 
 @Observable final class Panel {
     var height: CGFloat = 360
+    /// systemSheet: the top of iOS's sheet on screen (global), nil while it's folded into the tab bar.
+    var sheetTop: CGFloat?
     /// 1 with the panel up, 0 down at the slim strip: the top bars slide away in between.
     var barShown: Double { min(1, max(0, (height - 66) / (360 - 66))) }
 }
@@ -593,15 +679,21 @@ private struct StationCamera: ViewModifier {
 struct Presenters: ViewModifier {
     @Bindable var model: Model
     @Binding var showDebug: Bool
+    /// False where another presenter is on top (iOS's sheet with the systemSheet flag presents them instead).
+    var active = true
+    private func gate(_ b: Binding<Bool>) -> Binding<Bool> {
+        let on = active
+        return Binding(get: { on && b.wrappedValue }, set: { if on { b.wrappedValue = $0 } })
+    }
     func body(content: Content) -> some View {
         content
-            .fullScreenCoverOrSheet(isPresented: $model.showMetroMap) { MetroMapView() }
-            .sheet(isPresented: $model.showLineBrowser) { LineBrowser(model: model) }
-            .sheet(isPresented: $model.showNotices) { NoticesSheet(model: model) }
-            .sheet(isPresented: $model.showSettings) { SettingsView(model: model) }
-            .sheet(isPresented: $model.showTrip) { TripView(model: model) }
-            .sheet(isPresented: $showDebug) { DebugView(model: model) }
-            .fullScreenCoverOrSheet(isPresented: $model.showWelcome) {
+            .fullScreenCoverOrSheet(isPresented: gate($model.showMetroMap)) { MetroMapView() }
+            .sheet(isPresented: gate($model.showLineBrowser)) { LineBrowser(model: model) }
+            .sheet(isPresented: gate($model.showNotices)) { NoticesSheet(model: model) }
+            .sheet(isPresented: gate($model.showSettings)) { SettingsView(model: model) }
+            .sheet(isPresented: gate($model.showTrip)) { TripView(model: model) }
+            .sheet(isPresented: gate($showDebug)) { DebugView(model: model) }
+            .fullScreenCoverOrSheet(isPresented: gate($model.showWelcome)) {
                 Onboarding(model: model) {
                     UserDefaults.standard.set(true, forKey: "onboarded")
                     model.showWelcome = false
@@ -696,4 +788,119 @@ private struct SeeThrough: UIViewRepresentable {
         return v
     }
     func updateUIView(_ uiView: UIView, context: Context) {}
+}
+
+/// systemSheet: iOS's tab bar, the one TabView of the home screen. Its pages are see-through: the map
+/// behind is shared by both tabs. Picking a tab grows the sheet out of the bar.
+@available(iOS 26, *)
+struct NativeTabBar: View {
+    @Bindable var model: Model
+    /// The sheet is up and covers it.
+    let hidden: Bool
+    let source: Namespace.ID
+    let onPick: () -> Void
+    var body: some View {
+        TabView(selection: Binding(get: { model.homeTab }, set: { tab in model.homeTab = tab; onPick() })) {
+            Tab("Nearby", systemImage: "location.fill", value: Model.HomeTab.nearby) { NativeTabs.page }
+            Tab("Favourites", systemImage: "star.fill", value: Model.HomeTab.favourites) { NativeTabs.page }
+        }
+        // only the bar's strip at the bottom: the map above stays the map
+        .frame(height: 110)
+        .matchedTransitionSource(id: "tabs", in: source)
+        .frame(maxHeight: .infinity, alignment: .bottom)
+        .ignoresSafeArea(.container, edges: .bottom)
+        .opacity(hidden ? 0 : 1)
+        .allowsHitTesting(!hidden)
+        .animation(.smooth(duration: 0.3), value: hidden)
+    }
+}
+
+/// systemSheet: the panel inside iOS's sheet. Detents are heights under the map buttons, never
+/// .large, so it stays Liquid Glass; its top is reported for the map buttons to sit on.
+@available(iOS 26, *)
+struct NativeSheet: View {
+    @Bindable var model: Model
+    let panel: Panel
+    @Binding var detent: PresentationDetent
+    let full: CGFloat
+    let source: Namespace.ID
+    @Binding var showDebug: Bool
+    var body: some View {
+        Sheet(model: model, height: .constant(.infinity), range: 66...full, system: true)
+            .presentationDetents([.height(360), .height(full)], selection: $detent)
+            .presentationBackgroundInteraction(.enabled)
+            .presentationDragIndicator(.visible)
+            .presentationContentInteraction(.resizes)
+            .navigationTransition(.zoom(sourceID: "tabs", in: source))
+            // the app's other sheets come from here, the top of the stack (from the screen behind they couldn't)
+            .modifier(Presenters(model: model, showDebug: $showDebug))
+            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { top in
+                let jump = abs((panel.sheetTop ?? top) - top) > 30
+                withAnimation(jump ? .smooth(duration: 0.35) : nil) {
+                    panel.sheetTop = top
+                    panel.height = 360  // the search bar and chips show while the sheet is up
+                }
+            }
+            .onAppear { panel.height = 360 }
+            .onDisappear { withAnimation(.smooth(duration: 0.35)) { panel.sheetTop = nil; panel.height = 66 } }
+    }
+}
+
+/// Shows its content in a window of its own over everything, iOS's sheets included (the side menu
+/// must open above the sheet, which an overlay can't). The window is there only while shown.
+struct WindowOverlay<C: View>: UIViewRepresentable {
+    let shown: Bool
+    let style: String
+    @ViewBuilder var content: () -> C
+
+    final class Coordinator { var window: UIWindow?; var host: UIHostingController<C>?; var shown = false }
+    func makeCoordinator() -> Coordinator { Coordinator() }
+    /// Makes the window as soon as this is on screen, so the first ☰ tap already finds it there.
+    final class Anchor: UIView {
+        var onWindow: () -> Void = {}
+        override func didMoveToWindow() { super.didMoveToWindow(); if window != nil { onWindow() } }
+    }
+    func makeUIView(context: Context) -> UIView { Anchor() }
+
+    func updateUIView(_ view: UIView, context: Context) {
+        let c = context.coordinator
+        c.shown = shown
+        if let host = c.host { host.rootView = content() }
+        let make = { [content] in
+            if c.window == nil, let scene = view.window?.windowScene {
+                let host = UIHostingController(rootView: content())
+                host.view.backgroundColor = .clear
+                let w = UIWindow(windowScene: scene)
+                w.windowLevel = .normal + 1
+                w.backgroundColor = .clear
+                w.rootViewController = host
+                w.isHidden = true
+                c.window = w; c.host = host
+            }
+        }
+        (view as? Anchor)?.onWindow = make
+        let apply = { [style, shown] in
+            make()
+            c.window?.overrideUserInterfaceStyle = style == "light" ? .light : style == "dark" ? .dark : .unspecified
+            if shown { c.window?.isHidden = false }
+            else {
+                // after the menu has slid away
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { if !c.shown { c.window?.isHidden = true } }
+            }
+        }
+        DispatchQueue.main.async(execute: apply)
+    }
+}
+
+/// The side menu: over the screen, or (systemSheet) in a window of its own above iOS's sheet.
+struct MenuHost: ViewModifier {
+    let above: Bool, open: Bool, style: String
+    let menu: AnyView
+    func body(content: Content) -> some View {
+        if above {
+            content.background { WindowOverlay(shown: open, style: style) { menu } }
+        } else {
+            content.overlay { menu }
+        }
+    }
 }

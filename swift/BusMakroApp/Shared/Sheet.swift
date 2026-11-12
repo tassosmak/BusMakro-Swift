@@ -7,6 +7,8 @@ struct Sheet: View {
     @Bindable var model: Model
     @Binding var height: CGFloat
     let range: ClosedRange<CGFloat>
+    /// Shown in iOS's own sheet (the systemSheet flag): no handle, drag or glass of its own, iOS does those.
+    var system = false
     @State private var dragStart: CGFloat?
     /// The panel is being (or was just) dragged: a drag that ends on "Browse a line…" mustn't count as a tap.
     @State private var dragged = false
@@ -22,10 +24,10 @@ struct Sheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            handle
+            if !system { handle }
             // the row's 44 pt targets are taller than what shows: the extra overlaps the gaps above and
             // below, so the handle, the menu and the tabs sit evenly and closer
-            header.padding(.vertical, -8).simultaneousGesture(drag)
+            header.padding(.vertical, -8).simultaneousGesture(drag, including: system ? .subviews : .all)
                 .animation(.spring(response: 0.36, dampingFraction: 0.9), value: model.badgeAlerts.count)  // the menu row drags the panel too (taps still work)
             if !model.online || model.serviceDown { offline.transition(.opacity.combined(with: .move(edge: .top))) }
             // fades out as the panel nears the slim strip (the strip shows just the handle and the menu)
@@ -38,11 +40,7 @@ struct Sheet: View {
         .sensoryFeedback(.impact(weight: .light), trigger: snapped)
         .padding(.horizontal, Style.gap)
         .padding(.bottom, 16)  // clear of the rounded bottom corners and the home indicator
-        .frame(height: height, alignment: .top)
-        .frame(maxWidth: 480)
-        // what doesn't fit stays inside the panel (dragged small, the tabs and list were drawn below it)
-        .clipShape(Style.panelShape)
-        .panelGlass(Style.panelShape)
+        .modifier(OwnPanel(on: !system, height: height))
         .alert("Nickname", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
             TextField("Home, Work, Gym…", text: $nickname)
             Button("Save") { if let k = renaming { model.setNickname(nickname, for: k) }; renaming = nil }
@@ -289,6 +287,23 @@ struct Sheet: View {
     /// `height`) doesn't rebuild every card on every frame (the drag and the snap stuttered).
     private var content: some View {
         PanelContent(model: model, renaming: $renaming, nickname: $nickname)
+    }
+}
+
+/// The custom panel's own size and glass (iOS's sheet brings its own).
+private struct OwnPanel: ViewModifier {
+    let on: Bool, height: CGFloat
+    func body(content: Content) -> some View {
+        if on {
+            content
+                .frame(height: height, alignment: .top)
+                .frame(maxWidth: 480)
+                // what doesn't fit stays inside the panel (dragged small, the tabs and list were drawn below it)
+                .clipShape(Style.panelShape)
+                .panelGlass(Style.panelShape)
+        } else {
+            content.padding(.top, 22).frame(maxHeight: .infinity, alignment: .top)
+        }
     }
 }
 
