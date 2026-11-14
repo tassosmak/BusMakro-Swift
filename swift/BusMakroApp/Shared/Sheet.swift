@@ -164,14 +164,36 @@ struct Sheet: View {
             } else if model.screen == .home {
                 // home: the Nearby / Favourites tabs right under the handle, the notices beside them
                 // (lines are found from the search bar; "Browse a line…" is gone)
-                Picker("Stops", selection: $model.homeTab) {
-                    Text("Nearby Stops").tag(Model.HomeTab.nearby)
-                    Text("Favourites").tag(Model.HomeTab.favourites)
+                // one set of tabs, open or folded (two controls handing over changed the text mid-fold):
+                // the chosen tab a glass capsule, on a faint track that fades away in the pill
+                HStack(spacing: 0) {
+                    ForEach([Model.HomeTab.nearby, .favourites], id: \.self) { tab in
+                        Button {
+                            model.homeTab = tab
+                            guard folded > 0.5 else { return }  // folded: it opens the whole panel there
+                            let target = min(360, range.upperBound)
+                            snapped = target
+                            withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) { height = target }
+                        } label: {
+                            Text(tab == .nearby ? "Nearby Stops" : "Favourites")
+                                .font(.scaled(15, .semibold))
+                                .foregroundStyle(.primary)
+                                .frame(maxWidth: .infinity).frame(height: 30)
+                                .modifier(PillTab(on: model.homeTab == tab))
+                                .padding(.horizontal, 2)
+                                .frame(maxHeight: .infinity)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(tab == .nearby ? Text("Nearby Stops") : Text("Favourites"))
+                        .accessibilityAddTraits(model.homeTab == tab ? .isSelected : [])
+                    }
                 }
-                .pickerStyle(.segmented).labelsHidden()
+                .frame(height: 34)
+                .background(Color.subtleFill.opacity(1 - folded), in: Capsule())
                 .frame(maxWidth: .infinity, minHeight: 44)
-                // sliding a finger across picks the tab under it (the panel's drag on the header took the
-                // gesture, so the control's own scrubbing never worked)
+                .animation(.snappy(duration: 0.25), value: model.homeTab)
+                // sliding a finger across picks the tab under it
                 .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { tabsWidth = $0 }
                 .simultaneousGesture(DragGesture(minimumDistance: 6).onChanged { g in
                     guard abs(g.translation.width) > abs(g.translation.height) else { return }
@@ -179,35 +201,6 @@ struct Sheet: View {
                     if model.homeTab != tab { model.homeTab = tab }
                 })
                 .sensoryFeedback(.selection, trigger: model.homeTab)
-                .opacity(folded > 0.5 ? 0 : 1)  // folded: the glass tabs below stand in for it
-                // folded: two real buttons over the tabs (taps on the overlay never reached it past the
-                // panel's drag); either one picks its tab and opens the whole panel
-                .overlay {
-                    if folded > 0.5 {
-                        HStack(spacing: 0) {
-                            ForEach([Model.HomeTab.nearby, .favourites], id: \.self) { tab in
-                                Button {
-                                    model.homeTab = tab
-                                    let target = min(360, range.upperBound)
-                                    snapped = target
-                                    withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) { height = target }
-                                } label: {
-                                    // see-through tabs: the chosen one a pane of clear glass, the other just its name
-                                    Text(tab == .nearby ? "Nearby Stops" : "Favourites")
-                                        .font(.scaled(15, model.homeTab == tab ? .semibold : .medium))
-                                        .foregroundStyle(.primary)
-                                        .frame(maxWidth: .infinity).frame(height: 30)  // the tab control's own height: same margins as before
-                                        .modifier(PillTab(on: model.homeTab == tab))
-                                        .padding(.horizontal, 2)
-                                        .frame(maxHeight: .infinity)
-                                        .contentShape(Rectangle())
-                                }
-                                .buttonStyle(.plain)
-                                .accessibilityLabel(tab == .nearby ? Text("Nearby Stops") : Text("Favourites"))
-                            }
-                        }
-                    }
-                }
                 .padding(.horizontal, 4 * folded)  // a little room at the sides in the pill
                 .scaleEffect(1 + 0.08 * folded)  // a touch bigger in the pill
                 .offset(y: -20 * folded)  // up into the handle's place: even margins all round in the pill
