@@ -268,8 +268,8 @@ struct TripView: View {
                     Label(LocalizedStringKey(title), systemImage: symbol)
                         .font(.scaled(12, .semibold))
                         .padding(.horizontal, 11).frame(minHeight: 32)
-                        .foregroundStyle(on ? Color.white : .secondary)
-                        .background(on ? Color.accentColor : Color.subtleFill, in: Capsule())
+                        .foregroundStyle(on ? Color.accentColor : .secondary)
+                        .background(on ? Color.accentColor.opacity(0.16) : Color.subtleFill, in: Capsule())
                         .overlay(Capsule().stroke(Color.primary.opacity(on ? 0 : 0.12), lineWidth: 1))
                 }
                 .buttonStyle(.plain)

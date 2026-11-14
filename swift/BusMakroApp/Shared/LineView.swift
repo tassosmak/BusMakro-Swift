@@ -12,12 +12,7 @@ struct LineContent: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Picker("Line view", selection: $model.lineTab) {
-                Text("Arrivals").tag(Model.LineTab.arrivals)
-                Text("Route").tag(Model.LineTab.route)
-                Text("Timetable").tag(Model.LineTab.timetable)
-            }
-            .pickerStyle(.segmented).labelsHidden()
+            GlassTabs(selection: $model.lineTab, items: [(.arrivals, "Arrivals"), (.route, "Route"), (.timetable, "Timetable")])
             if model.lineTab == .timetable, model.timetableDays.count > 1, !Flags.on(.weekdayTabs) {
                 // which days: a small menu here, not a second row of tabs
                 let groups = TimetableList.dayGroups(model)

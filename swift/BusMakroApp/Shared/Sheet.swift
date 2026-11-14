@@ -156,10 +156,9 @@ struct Sheet: View {
             }
             if let place = placeTitle {
                 // in a stop or station: its name where "Browse a line…" was
-                Text(place).font(.scaled(12, .semibold)).lineLimit(3).frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 10).padding(.vertical, 3)
-                    .frame(minHeight: Style.lineMenuHeight)  // grows with the text size instead of cutting it off
-                    .background(.subtleFill, in: Capsule())
+                // the stop's or station's name as a title, like a line's number (no grey capsule)
+                Text(place).font(.scaled(15, .bold)).lineLimit(2).minimumScaleFactor(0.85).frame(maxWidth: .infinity, alignment: .leading)
+                    .frame(minHeight: 44)
                     .accessibilityAddTraits(.isHeader)
 
             } else if model.screen == .home {
@@ -182,7 +181,7 @@ struct Sheet: View {
                                 .frame(maxWidth: .infinity).frame(height: 30)
                                 // the chosen one's capsule slides across to the other, like a segmented control
                                 .background {
-                                    if model.homeTab == tab { PillIndicator().matchedGeometryEffect(id: "chosenTab", in: tabsSpace) }
+                                    if model.homeTab == tab { GlassTabThumb().matchedGeometryEffect(id: "chosenTab", in: tabsSpace) }
                                 }
                                 .padding(.horizontal, 2)
                                 .frame(maxHeight: .infinity)
@@ -492,13 +491,7 @@ struct PanelContent: View {
 
     /// Favourites: stops, lines, or both.
     private var favouritesFilter: some View {
-        Picker("Show", selection: $favFilter) {
-            Text("All").tag("all")
-            Text("Stops").tag("stops")
-            Text("Lines").tag("lines")
-        }
-        .pickerStyle(.segmented).labelsHidden()
-        .controlSize(.small)
+        GlassTabs(selection: $favFilter, items: [("all", "All"), ("stops", "Stops"), ("lines", "Lines")], height: 28)
     }
 
     private func list(_ stops: [Stop], lines: [String] = [], empty: String) -> some View {
