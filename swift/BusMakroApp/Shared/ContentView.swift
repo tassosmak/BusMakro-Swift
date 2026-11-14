@@ -197,7 +197,6 @@ struct ContentView: View {
 
     /// systemSheet: the map, one TabView (its bar the Find My pill) and iOS's sheet growing out of the bar.
     @ViewBuilder private func nativeHome(_ geo: GeometryProxy) -> some View {
-        let screenBottom = geo.frame(in: .global).maxY + geo.safeAreaInsets.bottom
         // the sheet's tallest: under the bars and map buttons, so it never reaches iOS's large detent (opaque)
         let full = max(420, geo.size.height + geo.safeAreaInsets.bottom - 4 - topHeight - buttonsHeight - 8 * 3)
         ZStack(alignment: .bottom) {
@@ -217,8 +216,8 @@ struct ContentView: View {
                     mapButtons
                         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { buttonsHeight = $0 }
                         // they sit on the sheet's top edge wherever it is, or on the tab bar when folded
-                        .padding(.bottom, p.sheetTop.map { max(96, screenBottom - $0 + 8) } ?? 96)
-                        .animation(.smooth(duration: 0.35), value: p.sheetTop == nil)
+                        .padding(.bottom, buttonsLift(full: full))
+                        .animation(.spring(response: 0.42, dampingFraction: 0.9), value: buttonsLift(full: full))
                 }
             }
             .padding(.horizontal, Style.panelInset)
@@ -228,6 +227,12 @@ struct ContentView: View {
         .sheet(isPresented: sheetBinding) {
             if #available(iOS 26, *) { NativeSheet(model: model, panel: panel, detent: $detent, full: full, source: tabsNS, showDebug: $showDebug) }
         }
+    }
+
+    /// How high the map buttons sit: on the sheet's top at its size, or on the tab bar when folded.
+    private func buttonsLift(full: CGFloat) -> CGFloat {
+        guard sheetShown && !model.searchActive else { return 96 }
+        return (detent == .height(full) ? full : 360) + 8
     }
 
     private var sideMenu: some View {
@@ -839,7 +844,7 @@ struct NativeSheet: View {
             .presentationDetents([.height(360), .height(full)], selection: $detent)
             .presentationBackgroundInteraction(.enabled)
             .presentationDragIndicator(.visible)
-            .presentationContentInteraction(.resizes)
+            .presentationContentInteraction(.scrolls)
             .navigationTransition(.zoom(sourceID: "tabs", in: source))
             // the app's other sheets come from here, the top of the stack (from the screen behind they couldn't)
             .modifier(Presenters(model: model, showDebug: $showDebug))
@@ -873,8 +878,9 @@ struct WindowOverlay<C: View>: UIViewRepresentable {
 
     func updateUIView(_ view: UIView, context: Context) {
         let c = context.coordinator
+        let changed = c.shown != shown
         c.shown = shown
-        if let host = c.host { host.rootView = content() }
+        if changed, let host = c.host { host.rootView = content() }
         let make = { [content] in
             if c.window == nil, let scene = view.window?.windowScene {
                 let host = UIHostingController(rootView: content())
