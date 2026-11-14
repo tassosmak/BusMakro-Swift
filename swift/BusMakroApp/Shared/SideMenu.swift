@@ -75,6 +75,7 @@ struct SideMenu: View {
             .background(.thickMaterial, in: UnevenRoundedRectangle(bottomTrailingRadius: 28, topTrailingRadius: 28, style: .continuous))
             .background(Color(uiColor: .systemBackground).opacity(0.55), in: UnevenRoundedRectangle(bottomTrailingRadius: 28, topTrailingRadius: 28, style: .continuous))
             .clipShape(UnevenRoundedRectangle(bottomTrailingRadius: 28, topTrailingRadius: 28, style: .continuous))
+            .compositingGroup()  // drawn once as one layer, then moved: smoother to slide over the map
             .shadow(color: .black.opacity(0.25), radius: 16, x: 4)
             .ignoresSafeArea()
             .offset(x: open ? min(0, dragX) : -width - 20)

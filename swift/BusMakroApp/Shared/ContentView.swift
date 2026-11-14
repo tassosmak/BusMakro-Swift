@@ -881,7 +881,6 @@ struct WindowOverlay<C: View>: UIViewRepresentable {
         let c = context.coordinator
         let changed = c.shown != shown
         c.shown = shown
-        if changed, let host = c.host { host.rootView = content() }
         let make = { [content] in
             if c.window == nil, let scene = view.window?.windowScene {
                 let host = UIHostingController(rootView: content())
@@ -895,16 +894,21 @@ struct WindowOverlay<C: View>: UIViewRepresentable {
             }
         }
         (view as? Anchor)?.onWindow = make
-        let apply = { [style, shown] in
+        guard changed else { return }
+        let style = style
+        DispatchQueue.main.async {
             make()
             c.window?.overrideUserInterfaceStyle = style == "light" ? .light : style == "dark" ? .dark : .unspecified
-            if shown { c.window?.isHidden = false }
-            else {
-                // after the menu has slid away
+            if shown {
+                // the window first, then the menu slides in on the next frame: set together, the slide's
+                // first frames ran before the window was on screen and it jumped in, laggy
+                c.window?.isHidden = false
+                DispatchQueue.main.async { if c.shown { c.host?.rootView = content() } }
+            } else {
+                c.host?.rootView = content()  // slides away
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { if !c.shown { c.window?.isHidden = true } }
             }
         }
-        DispatchQueue.main.async(execute: apply)
     }
 }
 
