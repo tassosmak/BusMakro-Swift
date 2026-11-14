@@ -178,11 +178,14 @@ extension Model {
         guard watchTask == nil else { return }
         keepRunningInBackground(true)
         watchTask = Task { [weak self] in
+            // each line's route once (it was read from disk and decoded every 20 s, in the background too)
+            var routes: [String: LineDetail] = [:]
             while let self, !self.watches.isEmpty {
                 try? await Task.sleep(for: .seconds(20))
                 for line in Set(self.watches.values.map(\.line)) {
+                    if routes[line] == nil { routes[line] = try? await TransitClient().detail(line: line) }
                     if let live = try? await TransitClient().live(line: line),
-                       let detail = try? await TransitClient().detail(line: line) {
+                       let detail = routes[line] {
                         self.checkWatches(line: line, vehicles: live.vehicles, detail: detail)
                     }
                 }
