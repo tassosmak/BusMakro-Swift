@@ -85,7 +85,10 @@ public enum Alerts {
                 if let last = days.max(), last < today { continue }  // every day it is about has passed
                 let lines = lines(in: item.title, known: known)
                 let mentionsLines = after.firstMatch(in: item.title, range: NSRange(item.title.startIndex..., in: item.title)) != nil
-                let network = lines.isEmpty && (strike || !mentionsLines) && (!days.isEmpty || now.timeIntervalSince(item.date) < networkMaxAge)
+                // no line numbers: a strike, a notice about no lines in particular, or one about "the bus and
+                // trolley lines" in general (the Polytechnic anniversary changes were dropped as neither)
+                _ = mentionsLines
+                let network = lines.isEmpty && (!days.isEmpty || now.timeIntervalSince(item.date) < networkMaxAge)
                 guard !lines.isEmpty || network else { continue }
                 seen.insert(item.link)
                 out.append(ServiceAlert(title: item.title, link: item.link, date: item.date, lines: lines, strike: strike))

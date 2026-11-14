@@ -22,7 +22,11 @@ struct BusMakroApp: App {
 
     var body: some Scene {
         WindowGroup { ContentView() }  // follows Text Size all the way, Accessibility sizes included (the map's buttons cap their own)
-            .onChange(of: phase) { _, p in if p == .background { AlertNotices.schedule() } }
+            .onChange(of: phase) { _, p in
+                if p == .background { AlertNotices.schedule() }
+                // back in the app: new notices since (it only checked at launch and a few times a day)
+                if p == .active { Task { await AlertNotices.background() } }
+            }
             .backgroundTask(.appRefresh(AlertNotices.task)) {  // a few times a day: new notices about your lines
                 await AlertNotices.background()
                 AlertNotices.schedule()

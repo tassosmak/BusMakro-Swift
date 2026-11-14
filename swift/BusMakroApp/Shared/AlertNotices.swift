@@ -33,7 +33,8 @@ enum AlertNotices {
         d.set(Array(seen.suffix(300)), forKey: seenKey)
         // the first time: what's already posted isn't news
         guard !first, enabled else { return }
-        let mine = fresh.filter { $0.strike || !$0.lines.isDisjoint(with: watched) }
+        // strikes and whole-network notices reach everyone; a line's notice, those who use it
+        let mine = fresh.filter { $0.strike || $0.lines.isEmpty || !$0.lines.isDisjoint(with: watched) }
         guard !mine.isEmpty else { return }
         let center = UNUserNotificationCenter.current()
         guard await center.notificationSettings().authorizationStatus == .authorized else { return }
@@ -41,6 +42,7 @@ enum AlertNotices {
             let c = UNMutableNotificationContent()
             let affected = a.lines.intersection(watched).sorted()
             c.title = a.strike ? String(localized: "Strike")
+                : a.lines.isEmpty ? String(localized: "Service notice")
                 : affected.count == 1 ? String(localized: "Line \(affected[0])")
                 : String(localized: "Lines \(affected.prefix(4).joined(separator: ", "))")
             c.body = a.title
@@ -60,10 +62,10 @@ enum AlertNotices {
         await check(alerts, watched: watched)
     }
 
-    /// Asks iOS to wake the app for a check in about four hours.
+    /// Asks iOS to wake the app for a check (from 90 minutes on; iOS picks when).
     static func schedule() {
         let r = BGAppRefreshTaskRequest(identifier: task)
-        r.earliestBeginDate = Date().addingTimeInterval(4 * 3600)
+        r.earliestBeginDate = Date().addingTimeInterval(90 * 60)  // as often as iOS allows (it decides)
         try? BGTaskScheduler.shared.submit(r)
     }
 }
