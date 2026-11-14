@@ -18,6 +18,7 @@ struct Sheet: View {
     /// The line's whole name, shown for a moment after a long press on its number.
     @State private var fullTitle = false
     @State private var showInfo = false
+    @State private var tabsWidth: CGFloat = 300
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
@@ -25,7 +26,7 @@ struct Sheet: View {
             handle.opacity(1 - folded)
             // the row's 44 pt targets are taller than what shows: the extra overlaps the gaps above and
             // below, so the handle, the menu and the tabs sit evenly and closer
-            header.padding(.vertical, -8).simultaneousGesture(drag)
+            header.padding(.vertical, -8).simultaneousGesture(drag, including: folded > 0.5 ? .subviews : .all)
                 .animation(.spring(response: 0.36, dampingFraction: 0.9), value: model.badgeAlerts.count)  // the menu row drags the panel too (taps still work)
             if !model.online || model.serviceDown { offline.transition(.opacity.combined(with: .move(edge: .top))) }
             // fades out as the panel nears the slim strip (the strip shows just the handle and the menu)
@@ -169,23 +170,47 @@ struct Sheet: View {
                 }
                 .pickerStyle(.segmented).labelsHidden()
                 .frame(maxWidth: .infinity, minHeight: 44)
-                .padding(.horizontal, 4 * folded)  // a little room at the sides in the pill
-                .scaleEffect(1 + 0.08 * folded)  // a touch bigger in the pill
-                .offset(y: -20 * folded)  // up into the handle's place: even margins all round in the pill
-                // folded: a tap on either tab (even the chosen one) picks it and opens the whole panel
+                // sliding a finger across picks the tab under it (the panel's drag on the header took the
+                // gesture, so the control's own scrubbing never worked)
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { tabsWidth = $0 }
+                .simultaneousGesture(DragGesture(minimumDistance: 6).onChanged { g in
+                    guard abs(g.translation.width) > abs(g.translation.height) else { return }
+                    let tab: Model.HomeTab = g.location.x < tabsWidth / 2 ? .nearby : .favourites
+                    if model.homeTab != tab { model.homeTab = tab }
+                })
+                .sensoryFeedback(.selection, trigger: model.homeTab)
+                .opacity(folded > 0.5 ? 0 : 1)  // folded: the glass tabs below stand in for it
+                // folded: two real buttons over the tabs (taps on the overlay never reached it past the
+                // panel's drag); either one picks its tab and opens the whole panel
                 .overlay {
                     if folded > 0.5 {
-                        GeometryReader { g in
-                            Color.clear.contentShape(Rectangle())
-                                .onTapGesture(coordinateSpace: .local) { at in
-                                    model.homeTab = at.x < g.size.width / 2 ? .nearby : .favourites
+                        HStack(spacing: 0) {
+                            ForEach([Model.HomeTab.nearby, .favourites], id: \.self) { tab in
+                                Button {
+                                    model.homeTab = tab
                                     let target = min(360, range.upperBound)
                                     snapped = target
                                     withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) { height = target }
+                                } label: {
+                                    // see-through tabs: the chosen one a pane of clear glass, the other just its name
+                                    Text(tab == .nearby ? "Nearby Stops" : "Favourites")
+                                        .font(.scaled(15, model.homeTab == tab ? .semibold : .medium))
+                                        .foregroundStyle(.primary)
+                                        .frame(maxWidth: .infinity).frame(height: 30)  // the tab control's own height: same margins as before
+                                        .modifier(PillTab(on: model.homeTab == tab))
+                                        .padding(.horizontal, 2)
+                                        .frame(maxHeight: .infinity)
+                                        .contentShape(Rectangle())
                                 }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel(tab == .nearby ? Text("Nearby Stops") : Text("Favourites"))
+                            }
                         }
                     }
                 }
+                .padding(.horizontal, 4 * folded)  // a little room at the sides in the pill
+                .scaleEffect(1 + 0.08 * folded)  // a touch bigger in the pill
+                .offset(y: -20 * folded)  // up into the handle's place: even margins all round in the pill
             } else {
                 // a line: just its number; a long press shows the whole name for a few seconds
                 let id: String = { if case .line(let id, _) = model.screen { return id }; return "" }()
@@ -508,5 +533,15 @@ struct PanelContent: View {
                 }
             }
         }
+    }
+}
+
+/// A tab in the folded pill: the chosen one a capsule of clear Liquid Glass (thin frost before iOS 26).
+private struct PillTab: ViewModifier {
+    let on: Bool
+    func body(content: Content) -> some View {
+        if !on { content }
+        else if #available(iOS 26, *) { content.glassEffect(.clear.interactive(), in: Capsule()) }
+        else { content.background(.ultraThinMaterial, in: Capsule()) }
     }
 }
