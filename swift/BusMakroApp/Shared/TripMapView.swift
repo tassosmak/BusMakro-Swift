@@ -105,19 +105,23 @@ struct TripMapView: View {
         .mapControls { MapUserLocationButton(); MapCompass() }
         .overlay(alignment: .bottomLeading) { legend.padding(10) }
         .overlay(alignment: .bottomTrailing) { satelliteButton.padding(10).padding(.bottom, 18) }
+        // a new map when the style changes: the redraws every frame (the walking dots) kept the old style
+        // on screen; the camera is bound, so the view stays where it was
+        .id(satellite)
         .frame(maxHeight: .infinity)
     }
 
     /// Map ⇄ satellite.
     private var satelliteButton: some View {
         Button {
-            withAnimation(.smooth) { satellite.toggle() }
+            satellite.toggle()  // (a map style can't animate: inside an animation the change was dropped)
         } label: {
             Image(systemName: satellite ? "map.fill" : "globe.europe.africa.fill")
                 .font(.system(size: 17, weight: .semibold))
                 .contentTransition(.symbolEffect(.replace))
                 .frame(width: 44, height: 44)
-                .glass(Circle())
+                .glass(Circle(), interactive: false)
+                .contentShape(Circle())
         }
         .buttonStyle(PressScale())
         .accessibilityLabel(satellite ? Text("Show the map") : Text("Show satellite view"))
