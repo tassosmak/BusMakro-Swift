@@ -22,7 +22,7 @@ struct Sheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            handle
+            handle.opacity(1 - folded)
             // the row's 44 pt targets are taller than what shows: the extra overlaps the gaps above and
             // below, so the handle, the menu and the tabs sit evenly and closer
             header.padding(.vertical, -8).simultaneousGesture(drag)
@@ -30,7 +30,7 @@ struct Sheet: View {
             if !model.online || model.serviceDown { offline.transition(.opacity.combined(with: .move(edge: .top))) }
             // fades out as the panel nears the slim strip (the strip shows just the handle and the menu)
             // fades with the panel's height, so it follows the drag and the snap exactly
-            content.opacity(Double(min(1, max(0, (height - 90) / 70))))
+            content.opacity(Double(min(1, max(0, (height - 90) / 70)))).opacity(folded > 0.9 ? 0 : 1)  // (its scroll bar showed in the pill)
                 .accessibilityHidden(height < 120)  // folded away: VoiceOver mustn't read what can't be seen
         }
         // the banner comes and goes with the panel's own spring, not in a jump
@@ -38,8 +38,9 @@ struct Sheet: View {
         .sensoryFeedback(.impact(weight: .light), trigger: snapped)
         .padding(.horizontal, Style.gap)
         .padding(.bottom, 16)  // clear of the rounded bottom corners and the home indicator
-        .frame(height: height, alignment: .top)
-        .frame(maxWidth: 480)
+        .frame(height: height - 18 * folded, alignment: .top)  // the pill hugs the tabs: same margin above and below as at the sides
+        // folded at home: just the two tabs, a pill in the middle (it narrows as it comes down)
+        .frame(maxWidth: 480 - 180 * folded)
         // what doesn't fit stays inside the panel (dragged small, the tabs and list were drawn below it)
         .clipShape(Style.panelShape)
         .panelGlass(Style.panelShape)
@@ -50,6 +51,12 @@ struct Sheet: View {
         } message: {
             Text("Shown instead of its name. Leave empty to use the name again.")
         }
+    }
+
+    /// 0 with the panel open, 1 folded down to its strip; only at home (a stop or line keeps its header).
+    private var folded: Double {
+        guard model.screen == .home else { return 0 }
+        return min(1, max(0, (range.lowerBound + 50 - height) / 50))
     }
 
     // Drag the handle to resize; it snaps to the nearest of strip / normal / full.
@@ -162,6 +169,23 @@ struct Sheet: View {
                 }
                 .pickerStyle(.segmented).labelsHidden()
                 .frame(maxWidth: .infinity, minHeight: 44)
+                .padding(.horizontal, 4 * folded)  // a little room at the sides in the pill
+                .scaleEffect(1 + 0.08 * folded)  // a touch bigger in the pill
+                .offset(y: -20 * folded)  // up into the handle's place: even margins all round in the pill
+                // folded: a tap on either tab (even the chosen one) picks it and opens the whole panel
+                .overlay {
+                    if folded > 0.5 {
+                        GeometryReader { g in
+                            Color.clear.contentShape(Rectangle())
+                                .onTapGesture(coordinateSpace: .local) { at in
+                                    model.homeTab = at.x < g.size.width / 2 ? .nearby : .favourites
+                                    let target = min(360, range.upperBound)
+                                    snapped = target
+                                    withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) { height = target }
+                                }
+                        }
+                    }
+                }
             } else {
                 // a line: just its number; a long press shows the whole name for a few seconds
                 let id: String = { if case .line(let id, _) = model.screen { return id }; return "" }()
@@ -178,8 +202,8 @@ struct Sheet: View {
                     .accessibilityLabel(Text(menuTitle))
                     .accessibilityAddTraits(.isHeader)
             }
-            if model.screen == .home {
-                // OASA's whole-network notices: one tap away, not filling the panel
+            if model.screen == .home && folded < 0.98 {
+                // OASA's whole-network notices: one tap away, not filling the panel (not in the folded pill)
                 let strike = model.badgeAlerts.contains(where: \.strike)
                 Button { if !dragged { model.showNotices = true } } label: {
                     HStack(spacing: 4) {
@@ -198,6 +222,7 @@ struct Sheet: View {
                     .frame(minHeight: 44).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .opacity(1 - folded)
                 .accessibilityLabel(strike ? Text("Strike notice") : model.badgeAlerts.isEmpty ? Text("Service notices") : model.badgeAlerts.count == 1 ? Text("Service notice") : Text("\(model.badgeAlerts.count) service notices"))
                 .accessibilityHint(Text("Shows OASA's notices"))
                 .transition(.scale(scale: 0.6, anchor: .trailing).combined(with: .opacity))
