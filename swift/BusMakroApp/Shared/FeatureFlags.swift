@@ -122,7 +122,7 @@ enum Flag: String, CaseIterable, Identifiable {
     /// What release builds use.
     var shipped: Bool {
         switch self {
-        case .circularLines, .liquidGlass, .nativeTabBar, .weekdayTabs, .railFrequencies, .thessaloniki: false
+        case .circularLines, .nativeTabBar, .weekdayTabs, .railFrequencies, .thessaloniki: false
         default: true
         }
     }
