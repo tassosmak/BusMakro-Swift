@@ -19,6 +19,7 @@ struct Sheet: View {
     @State private var fullTitle = false
     @State private var showInfo = false
     @State private var tabsWidth: CGFloat = 300
+    @Namespace private var tabsSpace
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
@@ -179,7 +180,10 @@ struct Sheet: View {
                                 .font(.scaled(15, .semibold))
                                 .foregroundStyle(.primary)
                                 .frame(maxWidth: .infinity).frame(height: 30)
-                                .modifier(PillTab(on: model.homeTab == tab))
+                                // the chosen one's capsule slides across to the other, like a segmented control
+                                .background {
+                                    if model.homeTab == tab { PillIndicator().matchedGeometryEffect(id: "chosenTab", in: tabsSpace) }
+                                }
                                 .padding(.horizontal, 2)
                                 .frame(maxHeight: .infinity)
                                 .contentShape(Rectangle())
@@ -192,7 +196,7 @@ struct Sheet: View {
                 .frame(height: 34)
                 .background(Color.subtleFill.opacity(1 - folded), in: Capsule())
                 .frame(maxWidth: .infinity, minHeight: 44)
-                .animation(.snappy(duration: 0.25), value: model.homeTab)
+                .animation(.spring(response: 0.32, dampingFraction: 0.82), value: model.homeTab)
                 // sliding a finger across picks the tab under it
                 .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { tabsWidth = $0 }
                 .simultaneousGesture(DragGesture(minimumDistance: 6).onChanged { g in
@@ -536,5 +540,13 @@ private struct PillTab: ViewModifier {
         if !on { content }
         else if #available(iOS 26, *) { content.glassEffect(.clear.interactive(), in: Capsule()) }
         else { content.background(.ultraThinMaterial, in: Capsule()) }
+    }
+}
+
+/// The chosen home tab's capsule: clear Liquid Glass (thin frost before iOS 26).
+private struct PillIndicator: View {
+    var body: some View {
+        if #available(iOS 26, *) { Capsule().fill(.clear).glassEffect(.clear.interactive(), in: Capsule()) }
+        else { Capsule().fill(.ultraThinMaterial) }
     }
 }
