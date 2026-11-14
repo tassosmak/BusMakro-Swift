@@ -75,7 +75,8 @@ struct ContentView: View {
         sheetShown = false
         switch model.screen {
         case .home: break
-        case .line: withAnimation { model.closeLine() }
+        // a line closes to home, not back to its stop (that counted as opening a stop: the sheet came back up)
+        case .line: withAnimation { model.closeLine(); model.screen = .home }
         default: withAnimation { model.screen = .home }
         }
     }
