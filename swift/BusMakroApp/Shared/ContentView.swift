@@ -198,6 +198,7 @@ struct ContentView: View {
 
     /// systemSheet: the map, one TabView (its bar the Find My pill) and iOS's sheet growing out of the bar.
     @ViewBuilder private func nativeHome(_ geo: GeometryProxy) -> some View {
+        let _ = DispatchQueue.main.async { if bottomInset != geo.safeAreaInsets.bottom, geo.safeAreaInsets.bottom > 0 { bottomInset = geo.safeAreaInsets.bottom } }
         // the sheet's tallest: under the bars and map buttons, so it never reaches iOS's large detent (opaque)
         let full = max(420, geo.size.height + geo.safeAreaInsets.bottom - 4 - topHeight - buttonsHeight - 8 * 3)
         ZStack(alignment: .bottom) {
@@ -233,8 +234,9 @@ struct ContentView: View {
     /// How high the map buttons sit: on the sheet's top at its size, or on the tab bar when folded.
     private func buttonsLift(full: CGFloat) -> CGFloat {
         guard sheetShown && !model.searchActive else { return 96 }
-        return (detent == .height(full) ? full : 360) + 8
+        return (detent == .height(full) ? full : 360) + bottomInset + 10
     }
+    @State private var bottomInset: CGFloat = 34
 
     private var sideMenu: some View {
         SideMenu(open: $menuOpen, onMetroMap: { model.showMetroMap = true }, onSettings: { model.showSettings = true }, onTrip: { model.showTrip = true }, onPlace: { model.takeMe(to: $0) }, trips: Flags.on(.savedTrips) ? model.savedTrips : [], onSavedTrip: { t in model.searchActive = false; model.pendingTrip = t; model.showTrip = true }, onDebug: { showDebug = true })
@@ -863,12 +865,20 @@ struct NativeSheet: View {
 
 /// Shows its content in a window of its own over everything, iOS's sheets included (the side menu
 /// must open above the sheet, which an overlay can't). The window is there only while shown.
+@Observable final class OverlayBox { var shown = false }
+
+private struct OverlayRoot<C: View>: View {
+    let box: OverlayBox
+    let content: (Bool) -> C
+    var body: some View { content(box.shown) }
+}
+
 struct WindowOverlay<C: View>: UIViewRepresentable {
     let shown: Bool
     let style: String
     @ViewBuilder var content: () -> C
 
-    final class Coordinator { var window: UIWindow?; var host: UIHostingController<C>?; var shown = false }
+    final class Coordinator { var window: UIWindow?; let box = OverlayBox(); var shown = false }
     func makeCoordinator() -> Coordinator { Coordinator() }
     /// Makes the window as soon as this is on screen, so the first ☰ tap already finds it there.
     final class Anchor: UIView {
@@ -881,16 +891,17 @@ struct WindowOverlay<C: View>: UIViewRepresentable {
         let c = context.coordinator
         let changed = c.shown != shown
         c.shown = shown
-        let make = { [content] in
+        let content = content
+        let make = {
             if c.window == nil, let scene = view.window?.windowScene {
-                let host = UIHostingController(rootView: content())
+                let host = UIHostingController(rootView: OverlayRoot(box: c.box) { _ in content() })
                 host.view.backgroundColor = .clear
                 let w = UIWindow(windowScene: scene)
                 w.windowLevel = .normal + 1
                 w.backgroundColor = .clear
                 w.rootViewController = host
                 w.isHidden = true
-                c.window = w; c.host = host
+                c.window = w
             }
         }
         (view as? Anchor)?.onWindow = make
@@ -900,12 +911,10 @@ struct WindowOverlay<C: View>: UIViewRepresentable {
             make()
             c.window?.overrideUserInterfaceStyle = style == "light" ? .light : style == "dark" ? .dark : .unspecified
             if shown {
-                // the window first, then the menu slides in on the next frame: set together, the slide's
-                // first frames ran before the window was on screen and it jumped in, laggy
                 c.window?.isHidden = false
-                DispatchQueue.main.async { if c.shown { c.host?.rootView = content() } }
+                DispatchQueue.main.async { if c.shown { c.box.shown = true } }  // then it slides in
             } else {
-                c.host?.rootView = content()  // slides away
+                c.box.shown = false  // slides away
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { if !c.shown { c.window?.isHidden = true } }
             }
         }
