@@ -204,7 +204,10 @@ struct ContentView: View {
             map
             if #available(iOS 26, *) {
                 NativeTabBar(model: model, hidden: sheetShown && !model.searchActive, source: tabsNS) {
-                    detent = .height(360); sheetShown = true
+                    Task {
+                        for _ in 0..<20 where panel.sheetTop != nil { try? await Task.sleep(for: .milliseconds(50)) }
+                        detent = .height(360); sheetShown = true
+                    }
                 }
             }
             VStack(spacing: 8) {
@@ -215,6 +218,7 @@ struct ContentView: View {
                         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { buttonsHeight = $0 }
                         // they sit on the sheet's top edge wherever it is, or on the tab bar when folded
                         .padding(.bottom, p.sheetTop.map { max(96, screenBottom - $0 + 8) } ?? 96)
+                        .animation(.smooth(duration: 0.35), value: p.sheetTop == nil)
                 }
             }
             .padding(.horizontal, Style.panelInset)
@@ -816,7 +820,7 @@ struct NativeTabBar: View {
         .ignoresSafeArea(.container, edges: .bottom)
         .opacity(hidden ? 0 : 1)
         .allowsHitTesting(!hidden)
-        .animation(.smooth(duration: 0.3), value: hidden)
+        .animation(hidden ? .smooth(duration: 0.25) : .easeOut(duration: 0.12), value: hidden)
     }
 }
 
