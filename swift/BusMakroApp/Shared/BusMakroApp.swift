@@ -25,7 +25,7 @@ struct BusMakroApp: App {
             .onChange(of: phase) { _, p in
                 if p == .background { AlertNotices.schedule() }
                 // back in the app: new notices since (it only checked at launch and a few times a day)
-                if p == .active { Task { await AlertNotices.background() } }
+                // (the screen's model does it: ContentView, so the list in the app updates too)
             }
             .backgroundTask(.appRefresh(AlertNotices.task)) {  // a few times a day: new notices about your lines
                 await AlertNotices.background()

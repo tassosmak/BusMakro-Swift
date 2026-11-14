@@ -174,6 +174,16 @@ final class Model: NSObject, CLLocationManagerDelegate {
         await AlertNotices.check(alerts, watched: watchedLines)  // new notices about your lines
     }
 
+    /// OASA's notices again: the list in the app, and a notification for the new ones (the list was
+    /// filled only at launch, so a notice notified later wasn't in it).
+    func refreshAlerts() async {
+        guard City.current.isAthens else { return }
+        let fresh = await Alerts.fetch(known: Set(lines.map(\.id)))
+        if !fresh.isEmpty || alerts.isEmpty { alerts = fresh }
+        watchedLines = AlertNotices.watchedLines()
+        await AlertNotices.check(alerts, watched: watchedLines)
+    }
+
     /// Strikes and whole-network notices (strikes first), and the alerts that name any of `lines`.
     var networkAlerts: [ServiceAlert] { shownAlerts.filter { $0.lines.isEmpty }.sorted { $0.strike && !$1.strike } }
     /// The lines you use (favourite lines and those at favourite stops): their notices are the ones

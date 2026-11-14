@@ -593,11 +593,14 @@ private struct StationCamera: ViewModifier {
 struct Presenters: ViewModifier {
     @Bindable var model: Model
     @Binding var showDebug: Bool
+    @Environment(\.scenePhase) private var scenePhase
     func body(content: Content) -> some View {
         content
+            // back in the app: the latest notices, in the list and as notifications
+            .onChange(of: scenePhase) { _, p in if p == .active { Task { await model.refreshAlerts() } } }
             .fullScreenCoverOrSheet(isPresented: $model.showMetroMap) { MetroMapView() }
             .sheet(isPresented: $model.showLineBrowser) { LineBrowser(model: model) }
-            .sheet(isPresented: $model.showNotices) { NoticesSheet(model: model) }
+            .sheet(isPresented: $model.showNotices) { NoticesSheet(model: model).task { await model.refreshAlerts() } }  // the latest when opened
             .sheet(isPresented: $model.showSettings) { SettingsView(model: model) }
             .sheet(isPresented: $model.showTrip) { TripView(model: model) }
             .sheet(isPresented: $showDebug) { DebugView(model: model) }
