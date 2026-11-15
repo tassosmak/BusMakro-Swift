@@ -1,53 +1,73 @@
 # What's New in 1.2
 
-Paste into App Store Connect → BusMakro → 1.2 → What's New in This Version (max 4000 characters).
+Paste into App Store Connect → BusMakro → 1.2 → What's New in This Version (max 4000 characters), or into TestFlight → What to Test.
 
 ## English
 
-Your daily commute, start to finish:
-• Trip map: see your trip step by step, with walking directions, which side of the street your stop is on, and a satellite view
-• Follow this trip: a Live Activity that guides you through every ride and change, and buzzes before you need to get off
-• Fares: what your trip costs, with the airport fares too
-• Trip planner: choose bus, metro or tram, sort by fastest, fewest changes or least walking, and save trips you take often
-• Recent trips and searches, one tap away
-• Service notices: OASA's notices and strikes, marked on the lines they affect, with a notification for the lines you use
-• Station entrances and lifts on the map, and step-free access details for stops and stations
-• Lines browser: find any line by type: trolleys, express, airport, night
-• Control Center buttons, new Home Screen widgets and Siri shortcuts
-• Exact metro and tram times
-• Tram lines drawn along their real tracks
-• A new Liquid Glass design: a panel that folds into a small pill
+1.2 (4). Requires iOS 17; Liquid Glass on iOS 26, Control Center controls on iOS 18.
 
-Fixes:
-• Follow this trip catches up after the metro, where there's no GPS
-• Fares no longer count from your front door
-• Service notices that name no line numbers (like the Polytechnic anniversary changes) now show and notify
-• Timetables readable with large and bold text; clearer times and captions
-• Better VoiceOver: the panel and stops come before the map's pins
-• A faster, smoother map
-• Many smaller fixes
+Trips
+- Trip map: per-leg polylines (bus shapes from the static feed, walking via MapKit directions), stop side of street, satellite (hybrid) style, Look Around at boarding stops.
+- Follow this trip: Live Activity driven by location; steps advance on proximity to the leg's stops (45 m walk, 70 m bus, 160 m rail). Re-syncs to a later leg after a GPS gap (metro tunnels) without replaying missed alerts.
+- Planner: mode filters (bus/metro/tram), sort (fastest, fewest changes, least walking), up to two changes, saved and recent trips, share link.
+- Fares: 90-minute ticket counted from the first boarding; airport metro and X93/X95/X96/X97 fares.
+
+Data
+- Service notices from OASA's RSS (EL + EN): line numbers parsed from titles; notices with no line numbers kept as network-wide. Refreshed on launch, on return to foreground, on opening the list, and via BGAppRefresh (from 90 min). Local notifications for strikes, network-wide notices and your lines.
+- Temporary routes: OASA's live routes diffed against the usual ones (stops not served, temporary stops).
+- Station entrances, lifts and stop accessibility from OpenStreetMap (bundled).
+- Tram lines drawn along OSM track geometry; metro stays station-to-station.
+- Metro and tram: exact departures from STASY's GTFS.
+- Offline: routes, stops, timetables, notices and nearby stops served from cache.
+
+UI
+- Liquid Glass (iOS 26) on panel, rows, buttons and badges; falls back to opaque with Reduce Transparency or Increase Contrast.
+- Panel folds into a centred pill with the native segmented control.
+- Map pins and buses drawn flat (per-pin glass layers removed for map performance).
+- Control Center controls, redesigned widgets, App Intents (Siri / Shortcuts), lines browser.
+
+Fixes
+- Line opened offline no longer marked "not running"; route loads when the connection returns.
+- Background location kept while a trip is followed after a bus alert ends.
+- Line links (X95 → Χ95) resolved after the line list loads at cold launch.
+- Satellite style switch on the trip map; watch loop reuses route data instead of decoding it every 20 s.
+
+Accessibility
+- Timetable reflows at large and bold text (4 / 3 / 2 columns); past times and captions at ≥ 4.5:1.
+- Green/orange time text darkened in light mode (4.1–4.6:1 on glass).
+- VoiceOver: panel and controls ordered before map annotations; closed side menu hidden, open menu modal with escape.
 
 ## Ελληνικά
 
-Η καθημερινή σου διαδρομή, από την αρχή ως το τέλος:
-• Χάρτης διαδρομής: δες τη διαδρομή σου βήμα βήμα, με οδηγίες περπατήματος, σε ποια πλευρά του δρόμου είναι η στάση σου, και δορυφορική προβολή
-• Ακολούθησε τη διαδρομή: ένα Live Activity που σε καθοδηγεί σε κάθε διαδρομή και αλλαγή, και σε ειδοποιεί πριν κατέβεις
-• Κόμιστρα: πόσο κοστίζει η διαδρομή σου, και για το αεροδρόμιο
-• Σχεδιασμός διαδρομής: διάλεξε λεωφορείο, μετρό ή τραμ, ταξινόμησε κατά ταχύτερη, λιγότερες αλλαγές ή λιγότερο περπάτημα, και αποθήκευσε όσες κάνεις συχνά
-• Πρόσφατες διαδρομές και αναζητήσεις, με ένα πάτημα
-• Ανακοινώσεις: οι ανακοινώσεις και οι απεργίες του ΟΑΣΑ, πάνω στις γραμμές που αφορούν, με ειδοποίηση για τις γραμμές σου
-• Είσοδοι και ανελκυστήρες σταθμών στον χάρτη, και πληροφορίες προσβασιμότητας για στάσεις και σταθμούς
-• Όλες οι γραμμές ανά είδος: τρόλεϊ, express, αεροδρόμιο, νυχτερινές
-• Κουμπιά στο Κέντρο ελέγχου, νέα widgets και συντομεύσεις Siri
-• Ακριβείς ώρες μετρό και τραμ
-• Οι γραμμές τραμ σχεδιάζονται πάνω στις πραγματικές τους γραμμές
-• Νέος σχεδιασμός Liquid Glass: ένα πάνελ που μαζεύει σε μικρό χάπι
+1.2 (4). Απαιτεί iOS 17· Liquid Glass σε iOS 26, χειριστήρια Κέντρου ελέγχου σε iOS 18.
 
-Διορθώσεις:
-• Το «Ακολούθησε τη διαδρομή» συνεχίζει σωστά μετά το μετρό, όπου δεν υπάρχει GPS
-• Τα κόμιστρα δεν μετράνε πια από την πόρτα σου
-• Οι ανακοινώσεις χωρίς αριθμούς γραμμών (όπως οι αλλαγές για την επέτειο του Πολυτεχνείου) εμφανίζονται και ειδοποιούν
-• Ευανάγνωστα δρομολόγια με μεγάλα και έντονα γράμματα· πιο καθαρές ώρες και σημειώσεις
-• Καλύτερο VoiceOver: πρώτα το πάνελ και οι στάσεις, μετά οι πινέζες του χάρτη
-• Πιο γρήγορος, πιο ομαλός χάρτης
-• Πολλές μικρότερες διορθώσεις
+Διαδρομές
+- Χάρτης διαδρομής: γραμμές ανά σκέλος (σχήματα λεωφορείων από τα στατικά δεδομένα, περπάτημα μέσω MapKit), πλευρά δρόμου της στάσης, δορυφορική (υβριδική) προβολή, Look Around στις στάσεις επιβίβασης.
+- Ακολούθησε τη διαδρομή: Live Activity βάσει τοποθεσίας· τα βήματα προχωρούν με την απόσταση από τις στάσεις του σκέλους (45 μ. περπάτημα, 70 μ. λεωφορείο, 160 μ. σταθμός). Συγχρονίζεται σε επόμενο σκέλος μετά από κενό GPS (σήραγγες μετρό) χωρίς να επαναλαμβάνει χαμένες ειδοποιήσεις.
+- Σχεδιασμός: φίλτρα μέσων (λεωφορείο/μετρό/τραμ), ταξινόμηση (ταχύτερη, λιγότερες αλλαγές, λιγότερο περπάτημα), έως δύο αλλαγές, αποθηκευμένες και πρόσφατες διαδρομές, σύνδεσμος κοινοποίησης.
+- Κόμιστρα: εισιτήριο 90 λεπτών από την πρώτη επιβίβαση· κόμιστρα αεροδρομίου (μετρό και X93/X95/X96/X97).
+
+Δεδομένα
+- Ανακοινώσεις από το RSS του ΟΑΣΑ (ΕΛ + EN): αριθμοί γραμμών από τους τίτλους· ανακοινώσεις χωρίς αριθμούς κρατιούνται ως γενικές. Ανανέωση στην εκκίνηση, στην επιστροφή στην εφαρμογή, στο άνοιγμα της λίστας και μέσω BGAppRefresh (από 90 λεπτά). Τοπικές ειδοποιήσεις για απεργίες, γενικές ανακοινώσεις και τις γραμμές σου.
+- Προσωρινές διαδρομές: οι ζωντανές διαδρομές του ΟΑΣΑ συγκρίνονται με τις συνήθεις (στάσεις εκτός, προσωρινές στάσεις).
+- Είσοδοι σταθμών, ανελκυστήρες και προσβασιμότητα στάσεων από το OpenStreetMap (ενσωματωμένα).
+- Οι γραμμές τραμ σχεδιάζονται πάνω στη γεωμετρία των γραμμών του OSM· το μετρό μένει σταθμός προς σταθμό.
+- Μετρό και τραμ: ακριβείς αναχωρήσεις από το GTFS της ΣΤΑΣΥ.
+- Χωρίς σήμα: διαδρομές, στάσεις, δρομολόγια, ανακοινώσεις και κοντινές στάσεις από την προσωρινή μνήμη.
+
+Διεπαφή
+- Liquid Glass (iOS 26) σε πάνελ, γραμμές, κουμπιά και σήματα· γίνεται αδιαφανές με Μείωση διαφάνειας ή Αύξηση αντίθεσης.
+- Το πάνελ μαζεύει σε κεντραρισμένο χάπι με το εγγενές segmented control.
+- Πινέζες και λεωφορεία στον χάρτη χωρίς glass (αφαιρέθηκαν τα glass επίπεδα ανά πινέζα για απόδοση).
+- Χειριστήρια Κέντρου ελέγχου, νέα widgets, App Intents (Siri / Συντομεύσεις), λίστα γραμμών.
+
+Διορθώσεις
+- Γραμμή που άνοιξε χωρίς σήμα δεν θεωρείται πια «εκτός λειτουργίας»· η διαδρομή φορτώνει όταν επανέλθει η σύνδεση.
+- Η τοποθεσία στο παρασκήνιο μένει όσο ακολουθείται διαδρομή, και μετά το τέλος μιας ειδοποίησης λεωφορείου.
+- Σύνδεσμοι γραμμών (X95 → Χ95) επιλύονται αφού φορτώσει η λίστα γραμμών στην ψυχρή εκκίνηση.
+- Εναλλαγή δορυφορικής προβολής στον χάρτη διαδρομής· ο βρόχος ειδοποιήσεων επαναχρησιμοποιεί τα δεδομένα διαδρομής αντί να τα αποκωδικοποιεί κάθε 20 δ.
+
+Προσβασιμότητα
+- Τα δρομολόγια αναδιατάσσονται με μεγάλα και έντονα γράμματα (4 / 3 / 2 στήλες)· παρελθούσες ώρες και σημειώσεις σε αντίθεση ≥ 4.5:1.
+- Πιο σκούρο πράσινο/πορτοκαλί κείμενο ωρών στη φωτεινή εμφάνιση (4.1–4.6:1 πάνω στο glass).
+- VoiceOver: πάνελ και χειριστήρια πριν από τις πινέζες του χάρτη· το κλειστό πλαϊνό μενού κρυμμένο, το ανοιχτό αποκλειστικό με χειρονομία διαφυγής.
