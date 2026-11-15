@@ -76,7 +76,7 @@ enum TripSort: String, CaseIterable, Identifiable {
 // MARK: recent trips
 
 enum RecentTrips {
-    private static let key = "recentTrips"
+    private static var key: String { City.current.key("recentTrips") }
     static func load() -> [SavedTrip] {
         UserDefaults.standard.data(forKey: key).flatMap { try? JSONDecoder().decode([SavedTrip].self, from: $0) } ?? []
     }
@@ -110,7 +110,7 @@ struct RecentSearch: Codable, Hashable, Identifiable {
 }
 
 enum RecentSearches {
-    private static let key = "recentSearches"
+    private static var key: String { City.current.key("recentSearches") }
     static func load() -> [RecentSearch] {
         UserDefaults.standard.data(forKey: key).flatMap { try? JSONDecoder().decode([RecentSearch].self, from: $0) } ?? []
     }

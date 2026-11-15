@@ -22,13 +22,16 @@ enum Suburban {
         var coordinates: [CLLocationCoordinate2D] { shape.map { CLLocationCoordinate2D(latitude: $0[0], longitude: $0[1]) } }
     }
 
-    static let lines: [Line] = {
+    static let lines: [Line] = load("Suburban")
+
+    /// The lines in a bundled file made by tools/suburban_shapes.py (or thess_metro.py).
+    static func load(_ name: String) -> [Line] {
         struct File: Decodable { let lines: [Line] }
-        guard let url = Bundle.main.url(forResource: "Suburban", withExtension: "json"),
+        guard let url = Bundle.main.url(forResource: name, withExtension: "json"),
               let data = try? Data(contentsOf: url),
               let file = try? JSONDecoder().decode(File.self, from: data) else { return [] }
         return file.lines
-    }()
+    }
 
     /// Each station once (several lines share most of them).
     static let stations: [Station] = {

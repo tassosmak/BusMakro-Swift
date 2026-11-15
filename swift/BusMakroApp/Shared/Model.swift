@@ -21,7 +21,7 @@ final class Model: NSObject, CLLocationManagerDelegate {
     var favourites: [Stop] = Model.loadStops("favorites")
     var recents: [Stop] = Model.loadStops("recents")
     /// Favourite lines (ids such as "040"), in the order you added them.
-    var favouriteLines: [String] = UserDefaults.standard.stringArray(forKey: "favoriteLines") ?? []
+    var favouriteLines: [String] = UserDefaults.standard.stringArray(forKey: City.current.key("favoriteLines")) ?? []
     var nicknames: [String: String] = Nicknames.all
     var userLocation: CLLocationCoordinate2D?
     var error: String?
@@ -203,7 +203,7 @@ final class Model: NSObject, CLLocationManagerDelegate {
     var hiddenAlerts: Set<String> = Set(UserDefaults.standard.stringArray(forKey: "hiddenAlerts") ?? []) {
         didSet { UserDefaults.standard.set(Array(hiddenAlerts), forKey: "hiddenAlerts") }
     }
-    private var shownAlerts: [ServiceAlert] { !Flags.on(.serviceAlerts) ? [] : alerts.filter { !hiddenAlerts.contains($0.id) } }
+    private var shownAlerts: [ServiceAlert] { !Flags.on(.serviceAlerts) || !City.current.isAthens ? [] : alerts.filter { !hiddenAlerts.contains($0.id) } }
     func hide(_ alert: ServiceAlert) { hiddenAlerts.insert(alert.id) }
     /// Hidden notices that are still current (the others have gone from OASA's feed anyway).
     var hiddenCount: Int { alerts.filter { hiddenAlerts.contains($0.id) }.count }
@@ -236,11 +236,15 @@ final class Model: NSObject, CLLocationManagerDelegate {
             for _ in 0..<120 where stopIndex == nil { try? await Task.sleep(for: .milliseconds(500)) }
             // a newer request (your fix came while the stops were loading) went out meanwhile: it wins
             guard let index = stopIndex, let o = stopsOrigin, o.latitude == c.latitude, o.longitude == c.longitude else { return }
-            let ref = userLocation ?? c
-            let near = index.stops.filter { !$0.value.lines.isEmpty }
-                .map { (id: $0.key, e: $0.value, d: Geo.distance(c.latitude, c.longitude, $0.value.lat, $0.value.lon)) }
+            // you, when you're in the city; else the map's centre (trying the city from far away)
+            let ref = userLocation.flatMap { City.current.contains($0.latitude, $0.longitude) ? $0 : nil } ?? c
+            // a quick box first (about ±900 m): the distance only for the stops in it, once each
+            let near = index.stops.lazy
+                .filter { abs($0.value.lat - c.latitude) < 0.008 && abs($0.value.lon - c.longitude) < 0.011 && !$0.value.lines.isEmpty }
+                .map { (id: $0.key, e: $0.value, d: Geo.distance(c.latitude, c.longitude, $0.value.lat, $0.value.lon),
+                        r: Geo.distance(ref.latitude, ref.longitude, $0.value.lat, $0.value.lon)) }
                 .filter { $0.d < 800 }
-                .sorted { Geo.distance(ref.latitude, ref.longitude, $0.e.lat, $0.e.lon) < Geo.distance(ref.latitude, ref.longitude, $1.e.lat, $1.e.lon) }
+                .sorted { $0.r < $1.r }
                 .prefix(12)
             let found = near.map { Stop(id: $0.id, name: $0.e.name, nameEnglish: "", street: "", latitude: $0.e.lat, longitude: $0.e.lon) }
             if found.map(\.id) != stops.map(\.id) { stops = found }
@@ -290,7 +294,8 @@ final class Model: NSObject, CLLocationManagerDelegate {
 
     /// Metres from you (or nil without a fix).
     func distance(to s: Stop) -> Double? {
-        userLocation.map { Geo.distance($0.latitude, $0.longitude, s.latitude, s.longitude) }
+        // from another city (Thessaloniki tried from Athens) "303 km" helps no one: no distance
+        userLocation.flatMap { City.current.contains($0.latitude, $0.longitude) ? Geo.distance($0.latitude, $0.longitude, s.latitude, s.longitude) : nil }
     }
 
     /// Show a stop at once (the tap must feel instant), then load its lines.
@@ -684,7 +689,7 @@ final class Model: NSObject, CLLocationManagerDelegate {
 
     func toggleFavouriteLine(_ id: String) {
         if isFavouriteLine(id) { favouriteLines.removeAll { $0 == id } } else { favouriteLines.append(id) }
-        UserDefaults.standard.set(favouriteLines, forKey: "favoriteLines")
+        UserDefaults.standard.set(favouriteLines, forKey: City.current.key("favoriteLines"))
     }
 
     /// Reorder favourites: put `key` ("stop:ID" or "line:ID") where `target` is, or move it by `by` places.
@@ -701,7 +706,7 @@ final class Model: NSObject, CLLocationManagerDelegate {
             move(&favourites, \.id, id, t); Model.saveStops(favourites, "favorites")
         } else {
             guard target == nil || target!.hasPrefix("line:") else { return }
-            move(&favouriteLines, { $0 }, id, t); UserDefaults.standard.set(favouriteLines, forKey: "favoriteLines")
+            move(&favouriteLines, { $0 }, id, t); UserDefaults.standard.set(favouriteLines, forKey: City.current.key("favoriteLines"))
         }
     }
 
@@ -771,7 +776,7 @@ final class Model: NSObject, CLLocationManagerDelegate {
     }
 
     static func loadStops(_ key: String) -> [Stop] {
-        (UserDefaults.standard.array(forKey: key) as? [[String: Any]] ?? []).compactMap { d in
+        (UserDefaults.standard.array(forKey: City.current.key(key)) as? [[String: Any]] ?? []).compactMap { d in
             guard let id = d["id"] as? String, let lat = d["lat"] as? Double, let lon = d["lon"] as? Double else { return nil }
             return Stop(id: id, name: d["name"] as? String ?? "", nameEnglish: d["name_en"] as? String ?? "",
                         street: d["street"] as? String ?? "", latitude: lat, longitude: lon)
@@ -780,7 +785,7 @@ final class Model: NSObject, CLLocationManagerDelegate {
 
     static func saveStops(_ stops: [Stop], _ key: String) {
         UserDefaults.standard.set(stops.map { ["id": $0.id, "name": $0.name, "name_en": $0.nameEnglish,
-                                               "street": $0.street, "lat": $0.latitude, "lon": $0.longitude] }, forKey: key)
+                                               "street": $0.street, "lat": $0.latitude, "lon": $0.longitude] }, forKey: City.current.key(key))
     }
 }
 

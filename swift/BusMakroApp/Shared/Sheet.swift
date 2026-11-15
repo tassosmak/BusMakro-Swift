@@ -214,7 +214,7 @@ struct Sheet: View {
                     .accessibilityLabel(Text(menuTitle))
                     .accessibilityAddTraits(.isHeader)
             }
-            if model.screen == .home && folded < 0.98 {
+            if model.screen == .home && folded < 0.98 && City.current.isAthens {
                 // OASA's whole-network notices: one tap away, not filling the panel (not in the folded pill)
                 let strike = model.badgeAlerts.contains(where: \.strike)
                 Button { if !dragged { model.showNotices = true } } label: {

@@ -153,6 +153,8 @@ struct ContentView: View {
             // first fix only: centre on you and list the stops around you (later fixes don't move the map)
             guard let c = model.userLocation, model.screen == .home, !model.centredOnUser else { return }
             model.centredOnUser = true
+            // far from the city shown (Thessaloniki tried from Athens): stay on the city, its stops listed
+            guard City.current.contains(c.latitude, c.longitude) else { return }
             withAnimation { camera = .region(MKCoordinateRegion(center: c, span: MKCoordinateSpan(latitudeDelta: 0.008, longitudeDelta: 0.008))) }
             Task { await model.loadStops(near: c, force: true) }
         }
@@ -241,7 +243,7 @@ struct ContentView: View {
             Toggle(isOn: $showStops) { Label("Bus Stops", systemImage: "bus") }
             Toggle(isOn: $showBuses) { Label("Live Buses", systemImage: "dot.radiowaves.left.and.right") }
             Toggle(isOn: $showMetro) { Label("Metro", systemImage: "tram.fill.tunnel") }
-            Toggle(isOn: $showTram) { Label("Tram", systemImage: "tram.fill") }
+            if City.current.isAthens { Toggle(isOn: $showTram) { Label("Tram", systemImage: "tram.fill") } }  // Thessaloniki has no tram
             if Flags.on(.suburban) && City.current.isAthens {
                 Toggle(isOn: $showSuburban) { Label("Suburban Railway", systemImage: "train.side.front.car") }
             }
@@ -313,6 +315,9 @@ struct ContentView: View {
                     }
                 }
             }
+            if !City.current.isAthens, showMetro, case .home = model.screen {
+                ThessMetroLayer(stations: (visibleRegion?.span.latitudeDelta ?? 0) <= 0.12)
+            }
             if suburbanShown, case .home = model.screen {
                 let span = visibleRegion?.span.latitudeDelta ?? 1
                 SuburbanMapLayer(trains: trains, stations: span <= 0.25, names: span <= 0.04)
@@ -382,7 +387,8 @@ struct ContentView: View {
             regionStops = model.stops(in: ctx.region)
             // zoomed far out, the nearby list stays around you rather than following the map
             let far = ctx.region.span.latitudeDelta > Model.stopsMaxSpan
-            let centre = far ? (model.userLocation ?? ctx.region.center) : ctx.region.center
+            let mine = model.userLocation.flatMap { City.current.contains($0.latitude, $0.longitude) ? $0 : nil }
+            let centre = far ? (mine ?? ctx.region.center) : ctx.region.center
             // before the map has moved to your first fix, its starting region (central Athens) isn't where you are
             let settling = model.userLocation != nil && !model.centredOnUser
             if model.screen == .home && !settling { fittedLine = nil; Task { await model.loadStops(near: centre) } }

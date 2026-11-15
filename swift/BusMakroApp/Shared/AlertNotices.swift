@@ -15,7 +15,7 @@ enum AlertNotices {
 
     /// The lines you use: favourite lines, and the lines at your favourite stops.
     @MainActor static func watchedLines() -> Set<String> {
-        var out = Set(UserDefaults.standard.stringArray(forKey: "favoriteLines") ?? [])
+        var out = Set(UserDefaults.standard.stringArray(forKey: City.current.key("favoriteLines")) ?? [])
         if let index = StopIndex.cached() {
             for s in Model.loadStops("favorites") { out.formUnion(index.stops[s.id]?.lines ?? []) }
         }

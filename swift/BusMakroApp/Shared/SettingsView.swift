@@ -60,7 +60,7 @@ struct SettingsView: View {
                     Toggle("Bus Stops", isOn: $showStops)
                     Toggle("Live Buses", isOn: $showBuses)
                     Toggle("Metro", isOn: $showMetro)
-                    Toggle("Tram", isOn: $showTram)
+                    if City.current.isAthens { Toggle("Tram", isOn: $showTram) }
                     if Flags.on(.suburban) && City.current.isAthens { Toggle("Suburban Railway", isOn: $showSuburban) }
                 }
                 Section {

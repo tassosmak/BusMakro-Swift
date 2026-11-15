@@ -525,3 +525,8 @@
 "Next: %@" = "Επόμενος: %@";
 "on time" = "στην ώρα του";
 "+%lld min" = "+%lld λεπτά";
+
+/* Thessaloniki metro */
+"Closed · first train %@" = "Κλειστό · πρώτος συρμός %@";
+"Every ~%@ min · until %@" = "Κάθε ~%@ λεπτά · έως %@";
+"Metro station %@" = "Σταθμός μετρό %@";

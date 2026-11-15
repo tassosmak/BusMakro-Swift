@@ -28,7 +28,7 @@ struct SavedTrip: Codable, Hashable, Identifiable {
 }
 
 enum SavedTrips {
-    private static let key = "savedTrips"
+    private static var key: String { City.current.key("savedTrips") }
 
     static func load() -> [SavedTrip] {
         (UserDefaults.standard.data(forKey: key)).flatMap { try? JSONDecoder().decode([SavedTrip].self, from: $0) } ?? []

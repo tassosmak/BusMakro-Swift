@@ -31,6 +31,11 @@ def overpass(query):
 
 def main():
     out_path = sys.argv[1] if len(sys.argv) > 1 else "Suburban.json"
+    build(LINES, out_path)
+
+
+def build(LINES, out_path):
+    """Each line (ref → (OSM relation id, Greek name, English name)) with its track and stations, to out_path."""
     ids = ",".join(str(v[0]) for v in LINES.values())
     data = overpass(f"[out:json][timeout:200];rel(id:{ids});out geom;rel(id:{ids});node(r);out;")
     nodes = {e["id"]: e for e in data["elements"] if e["type"] == "node"}

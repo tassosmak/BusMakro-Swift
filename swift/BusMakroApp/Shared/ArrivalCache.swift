@@ -6,7 +6,7 @@ import Foundation
 enum ArrivalCache {
     struct Line: Codable { let line, name, nameEnglish: String; let minutes: [Int] }
     struct Entry: Codable { let at: Date; let lines: [Line] }
-    private static let key = "arrivalCache"
+    private static var key: String { City.current.key("arrivalCache") }
     private static var all: [String: Entry] = {
         guard let d = UserDefaults.standard.data(forKey: key) else { return [:] }
         return (try? JSONDecoder().decode([String: Entry].self, from: d)) ?? [:]

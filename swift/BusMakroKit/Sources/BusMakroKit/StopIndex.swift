@@ -35,7 +35,18 @@ public struct StopIndex: Sendable {
         return StopIndex(stops: stops, routes: (try? JSONDecoder().decode([Route].self, from: Data(contentsOf: routesURL))) ?? [])
     }
 
-    /// From the cache when it is fresh, else downloaded (one file per line, 8 at a time).
+    /// The index shipped in the app for a city other than Athens (`thessaloniki_stop_index.json` and
+    /// `thessaloniki_line_routes.json`), so its stops show at once on the first launch.
+    static func bundled() -> StopIndex? {
+        guard !City.current.isAthens,
+              let s = Bundle.main.url(forResource: "\(City.current.rawValue)_stop_index", withExtension: "json"),
+              let stops = try? JSONDecoder().decode([String: Entry].self, from: Data(contentsOf: s)) else { return nil }
+        let r = Bundle.main.url(forResource: "\(City.current.rawValue)_line_routes", withExtension: "json")
+        return StopIndex(stops: stops, routes: r.flatMap { try? JSONDecoder().decode([Route].self, from: Data(contentsOf: $0)) } ?? [])
+    }
+
+    /// From the cache when it is fresh, else downloaded (one file per line, 8 at a time). Another city
+    /// doesn't wait for that: its last index (or the one in the app) now, a new one downloaded behind.
     public static func load(lines: [String], transit: TransitClient = TransitClient()) async throws -> StopIndex {
         if let attrs = try? FileManager.default.attributesOfItem(atPath: cacheURL.path),
            let date = attrs[.modificationDate] as? Date, Date().timeIntervalSince(date) < maxAge,
@@ -44,6 +55,15 @@ public struct StopIndex: Sendable {
            let routes = try? JSONDecoder().decode([Route].self, from: Data(contentsOf: routesURL)) {
             return StopIndex(stops: stops, routes: routes)
         }
+        if !City.current.isAthens, let old = cached() ?? bundled(), !old.stops.isEmpty {
+            Task.detached(priority: .utility) { _ = try? await download(lines: lines, transit: transit) }
+            return old
+        }
+        return try await download(lines: lines, transit: transit)
+    }
+
+    /// Every line's file, 8 at a time, into a new index (saved for a day when nearly all came).
+    static func download(lines: [String], transit: TransitClient) async throws -> StopIndex {
         var stops: [String: Entry] = [:], routes: [Route] = [], failed = 0
         try await withThrowingTaskGroup(of: (String, LineDetail?).self) { group in
             var it = lines.makeIterator()

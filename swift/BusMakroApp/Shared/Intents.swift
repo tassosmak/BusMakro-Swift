@@ -89,7 +89,7 @@ struct LineQuery: EntityStringQuery {
     }
     /// Your favourite lines first.
     func suggestedEntities() async throws -> [LineEntity] {
-        (UserDefaults.standard.stringArray(forKey: "favoriteLines") ?? []).map(LineEntity.init)
+        (UserDefaults.standard.stringArray(forKey: City.current.key("favoriteLines")) ?? []).map(LineEntity.init)
     }
 }
 

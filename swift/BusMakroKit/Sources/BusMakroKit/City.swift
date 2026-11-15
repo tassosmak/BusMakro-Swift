@@ -11,6 +11,11 @@ public enum City: String, Sendable {
 
     public var isAthens: Bool { self == .athens }
 
+    /// A stored setting's name for this city: Athens keeps the names it always had (widgets, Siri and
+    /// existing users read them); another city gets its own, so favourites, recents and saved trips
+    /// never mix between cities.
+    public func key(_ name: String) -> String { isAthens ? name : "\(rawValue).\(name)" }
+
     var liveBase: URL {
         switch self {
         case .athens: URL(string: "https://transit.haroldpoi.dev")!
@@ -32,6 +37,10 @@ public enum City: String, Sendable {
         case .thessaloniki: (40.6326, 22.9409)
         }
     }
+
+    /// Whether a place is in or around the city (about 45 km from its centre): testing another city
+    /// from far away, the map and the nearby list stay on the city rather than following you.
+    public func contains(_ lat: Double, _ lon: Double) -> Bool { Geo.distance(lat, lon, center.lat, center.lon) < 45_000 }
 
     /// Cached files: Athens keeps the folder it always had; another city gets its own, so the two
     /// never mix (a stop index, line routes, the line list).
