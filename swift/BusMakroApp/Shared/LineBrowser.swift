@@ -142,7 +142,7 @@ struct NoticesSheet: View {
                         Text("No notices right now.").font(.scaled(13)).foregroundStyle(.secondary).padding(.top, 30)
                             .frame(maxWidth: .infinity)
                     } else {
-                        Text("Swipe a notice left to hide it.").font(.scaled(11)).foregroundStyle(.tertiary).padding(.top, 4)
+                        Text("Swipe a notice left to hide it.").font(.scaled(11)).foregroundStyle(.subtle).padding(.top, 4)
                             .frame(maxWidth: .infinity)
                     }
                 }

@@ -103,7 +103,7 @@ struct StationExitsRow: View {
                         .buttonStyle(.plain)
                         .transition(.opacity.combined(with: .move(edge: .top)))
                     }
-                    Text("Entrances © OpenStreetMap contributors").font(.scaled(10)).foregroundStyle(.tertiary)
+                    Text("Entrances © OpenStreetMap contributors").font(.scaled(10)).foregroundStyle(.subtle)
                 }
             }
             .padding(10)
@@ -293,7 +293,7 @@ struct PlaceInfoSheet: View {
                 case .yes: Label(count > 0 ? "\(count)" : String(localized: "Yes"), systemImage: "checkmark.circle.fill").foregroundStyle(Color.liveText)
                 case .limited: Label("Limited", systemImage: "exclamationmark.circle.fill").foregroundStyle(Color.laterText)
                 case .no: Label("No", systemImage: "xmark.circle.fill").foregroundStyle(.red)
-                case nil: Text("Unknown").foregroundStyle(.tertiary)
+                case nil: Text("Unknown").foregroundStyle(.subtle)
                 }
             }
             .labelStyle(TrailingIconLabel())

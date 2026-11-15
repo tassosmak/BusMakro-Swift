@@ -303,7 +303,7 @@ struct Sheet: View {
         Image(systemName: symbol)
             .font(.scaled(17, .medium))
             .foregroundStyle(tint)
-            .frame(width: 34, height: 44).contentShape(Rectangle())
+            .frame(minWidth: 34, minHeight: 44).contentShape(Rectangle())
     }
 
     /// The open stop's or station's name (nil on the home and line screens).

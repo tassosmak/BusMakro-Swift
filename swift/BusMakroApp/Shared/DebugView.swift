@@ -151,7 +151,7 @@ private struct FlagsView: View {
                     }
                 }
                 Text(flag.note).font(.caption).foregroundStyle(.secondary)
-                Text("Shipped: \(flag.shipped ? "on" : "off")").font(.caption2).foregroundStyle(.tertiary)
+                Text("Shipped: \(flag.shipped ? "on" : "off")").font(.caption2).foregroundStyle(.subtle)
             }
         }
     }

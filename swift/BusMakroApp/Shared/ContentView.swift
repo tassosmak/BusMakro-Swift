@@ -438,7 +438,7 @@ struct BusMarker: View {
             }
             .foregroundStyle(.white)
             .frame(width: 27, height: 27)
-            .modifier(BusGlass())
+            .background(Color(red: 0.10, green: 0.53, blue: 0.33), in: Circle())  // flat: glass on every moving bus cost every frame
             .overlay(Circle().stroke(pinned ? Color.orange : .white, lineWidth: 2))
             .background(Circle().fill(Color.orange.opacity(pinned ? 0.4 : 0)).frame(width: 37, height: 37))
             .shadow(color: .black.opacity(0.3), radius: 3, y: 1)
@@ -474,7 +474,7 @@ struct StopNameTag: View {
             .font(.system(size: 9, weight: .semibold))
             .lineLimit(1)
             .padding(.horizontal, 6).padding(.vertical, 2.5)
-            .glass(Capsule(), interactive: false)
+            .background(.thinMaterial, in: Capsule())  // a light frost, not a glass layer per name
             .fixedSize()
             .accessibilityHidden(true)  // the pin already says "Stop …"
     }
@@ -491,7 +491,7 @@ struct StopPin: View {
             Image(systemName: "bus.fill")
                 .font(.system(size: size * 0.48, weight: .semibold)).foregroundStyle(.white)
                 .frame(width: size, height: size)
-                .modifier(TintedGlass(color: tint, radius: size * 0.3))
+                .background(tint, in: RoundedRectangle(cornerRadius: size * 0.3, style: .continuous))  // flat: dozens of glass pins made the map sluggish
                 .overlay(RoundedRectangle(cornerRadius: size * 0.3, style: .continuous).stroke(.white.opacity(Flags.on(.liquidGlass) ? 0.8 : 1), lineWidth: Flags.on(.liquidGlass) ? 1 : 1.5))
             Rectangle().fill(tint).frame(width: 2, height: selected ? 8 : 5)
         }

@@ -495,6 +495,7 @@ struct RouteBusRow: View {
 /// green pill, scrolled to now (the Mac app's Timetable tab).
 struct TimetableList: View {
     @Bindable var model: Model
+    @Environment(\.dynamicTypeSize) private var typeSize
     private static let fmt: DateFormatter = {
         let f = DateFormatter(); f.dateFormat = "HH:mm"; f.timeZone = OASAClient.athens; return f
     }()
@@ -612,7 +613,9 @@ struct TimetableList: View {
                 Text("About: OASA lists only the start's times; these add the usual ride time to here.")
                     .font(.scaled(10)).foregroundStyle(.subtle)
             }
-            let rows = stride(from: 0, to: times.count, by: 4).map { Array(times[$0..<min($0 + 4, times.count)]) }
+            // fewer per row as text grows (four didn't fit at large sizes: times were clipped)
+            let per = typeSize.isAccessibilitySize ? 2 : typeSize >= .xxLarge ? 3 : 4
+            let rows = stride(from: 0, to: times.count, by: per).map { Array(times[$0..<min($0 + per, times.count)]) }
             // every row's identity is unique across the whole list (two sections each had a row 0, 1, …
             // and a row tagged "next": the scrolling list dropped one of each pair, a row went blank)
             ForEach(rows.indices.map { "\(key)#\($0)" }, id: \.self) { rid in
@@ -622,16 +625,17 @@ struct TimetableList: View {
                         let isNext = t == next
                         Text(Self.fmt.string(from: t))
                             .font(Style.rounded(15, isNext ? .bold : .regular))
-                            .foregroundStyle(isNext ? Color.liveText : t < now ? Color.secondary.opacity(0.35) : Color.primary)
-                            .frame(maxWidth: .infinity).frame(height: 24)
+                            .foregroundStyle(isNext ? Color.liveText : t < now ? Color.subtle.opacity(0.75) : Color.primary)  // gone, but still readable (0.35 was too faint)
+                            .lineLimit(1).minimumScaleFactor(0.8)
+                            .frame(maxWidth: .infinity).frame(minHeight: 24).padding(.vertical, 2)
                             .background(isNext ? Color.green.opacity(0.22) : .clear, in: Capsule())
                             .padding(.horizontal, 4)
                             .accessibilityLabel(Speak.time(t))
                             .accessibilityValue(isNext ? String(localized: "next departure") : t < now ? String(localized: "departed") : "")
                     }
-                    ForEach(0..<(4 - row.count), id: \.self) { _ in Color.clear.frame(maxWidth: .infinity) }
+                    ForEach(0..<(per - row.count), id: \.self) { _ in Color.clear.frame(maxWidth: .infinity) }
                 }
-                .frame(height: 30)
+                .frame(minHeight: 30)
                 .id(key == "0g" && row.contains { $0 == next } ? "next" : "\(key)-\(row[0].timeIntervalSince1970)")
             }
         }
