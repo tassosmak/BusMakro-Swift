@@ -65,6 +65,7 @@ public struct TripPlanner: Sendable {
     let places: [String: Place]
     let at: [String: [(pattern: Int, index: Int)]]
     let grid: [Int: [String]]            // ~300 m cells → stops, for nearby lookups
+    let stations: Set<String>            // the metro and tram stations (any city's ids)
 
     public init(index: StopIndex, rail: Rail?) {
         var places: [String: Place] = [:]
@@ -94,6 +95,7 @@ public struct TripPlanner: Sendable {
         var grid: [Int: [String]] = [:]
         for (id, p) in places { grid[Self.cell(p.lat, p.lon), default: []].append(id) }
         self.patterns = patterns; self.places = places; self.at = at; self.grid = grid
+        stations = Set(rail?.stations.keys.map { $0 } ?? [])
     }
 
     static func cell(_ lat: Double, _ lon: Double) -> Int { Int((lat * 370).rounded(.down)) * 100_000 + Int((lon * 290).rounded(.down)) }
@@ -126,9 +128,9 @@ public struct TripPlanner: Sendable {
             return all.filter { modes.contains(patterns[$0.pattern].mode) }
         }
         // stations a little further than stops: worth the walk for a train
-        let origins = near(a.lat, a.lon, within: Self.maxWalk * 1.4).filter { $0.id.hasPrefix("R") || $0.metres <= Self.maxWalk }
+        let origins = near(a.lat, a.lon, within: Self.maxWalk * 1.4).filter { stations.contains($0.id) || $0.metres <= Self.maxWalk }
         let dests = Dictionary(near(b.lat, b.lon, within: Self.maxWalk * 1.4)
-            .filter { $0.id.hasPrefix("R") || $0.metres <= Self.maxWalk }.map { ($0.id, $0.metres) }, uniquingKeysWith: min)
+            .filter { stations.contains($0.id) || $0.metres <= Self.maxWalk }.map { ($0.id, $0.metres) }, uniquingKeysWith: min)
         // every pattern's stops that are near B
         var destHits: [Int: [(index: Int, metres: Double)]] = [:]
         for (id, m) in dests { for (p, i) in on(id) { destHits[p, default: []].append((i, m)) } }

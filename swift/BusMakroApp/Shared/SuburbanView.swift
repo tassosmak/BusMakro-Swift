@@ -22,7 +22,7 @@ enum Suburban {
         var coordinates: [CLLocationCoordinate2D] { shape.map { CLLocationCoordinate2D(latitude: $0[0], longitude: $0[1]) } }
     }
 
-    static let lines: [Line] = load("Suburban")
+    static let lines: [Line] = City.current.isAthens ? load("Suburban") : []  // Athens's Proastiakos A1-A4
 
     /// The lines in a bundled file made by tools/suburban_shapes.py (or thess_metro.py).
     static func load(_ name: String) -> [Line] {

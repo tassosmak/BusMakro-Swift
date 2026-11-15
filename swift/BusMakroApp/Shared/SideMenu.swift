@@ -55,7 +55,7 @@ struct SideMenu: View {
                     } label: { rowFace("signpost.right.fill", "Take Me To…", trailing: "chevron.up.chevron.down") }
                     .buttonStyle(.plain)
                     row("arrow.triangle.turn.up.right.diamond.fill", "Plan a Trip") { close(); onTrip() }
-                    row("tram.fill", "Metro Map") { close(); onMetroMap() }
+                    if City.current.isAthens { row("tram.fill", "Metro Map") { close(); onMetroMap() } }  // STASY's map is Athens's
                     row("gearshape.fill", "Settings") { close(); onSettings() }
                     row("envelope.fill", "Contact", external: true) {
                         close(); openURL(URL(string: "mailto:amakrostergios@icloud.com?subject=BusMakro")!)

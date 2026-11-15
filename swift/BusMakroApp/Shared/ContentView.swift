@@ -235,7 +235,7 @@ struct ContentView: View {
         }
     }
 
-    private var suburbanShown: Bool { Flags.on(.suburban) && City.current.isAthens && showSuburban }
+    private var suburbanShown: Bool { Flags.on(.suburban) && showSuburban }
 
     /// What the map shows: bus stops, live buses, metro, tram (each can be hidden).
     private var layersButton: some View {
@@ -244,7 +244,7 @@ struct ContentView: View {
             Toggle(isOn: $showBuses) { Label("Live Buses", systemImage: "dot.radiowaves.left.and.right") }
             Toggle(isOn: $showMetro) { Label("Metro", systemImage: "tram.fill.tunnel") }
             if City.current.isAthens { Toggle(isOn: $showTram) { Label("Tram", systemImage: "tram.fill") } }  // Thessaloniki has no tram
-            if Flags.on(.suburban) && City.current.isAthens {
+            if Flags.on(.suburban) {
                 Toggle(isOn: $showSuburban) { Label("Suburban Railway", systemImage: "train.side.front.car") }
             }
         } label: {

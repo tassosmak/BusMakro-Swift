@@ -61,7 +61,7 @@ struct SettingsView: View {
                     Toggle("Live Buses", isOn: $showBuses)
                     Toggle("Metro", isOn: $showMetro)
                     if City.current.isAthens { Toggle("Tram", isOn: $showTram) }
-                    if Flags.on(.suburban) && City.current.isAthens { Toggle("Suburban Railway", isOn: $showSuburban) }
+                    if Flags.on(.suburban) { Toggle("Suburban Railway", isOn: $showSuburban) }
                 }
                 Section {
                     Button("Show Welcome") { dismiss(); model.showWelcome = true }

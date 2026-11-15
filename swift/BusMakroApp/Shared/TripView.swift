@@ -43,6 +43,16 @@ extension Model {
                                 trip.legs[i].wait = m - elapsed
                                 trip.legs[i].waitIsLive = true
                             }
+                        } else if leg.mode != .walk, let rail = Rail.shared, rail.frequencyOnly {
+                            // no timetable (Thessaloniki): about half the gap between trains, or till the first train
+                            let after = Date().addingTimeInterval(Double(elapsed) * 60)
+                            if ThessMetro.isOpen(at: after) {
+                                trip.legs[i].wait = Int(((rail.headway(at: leg.from.id) ?? 6) / 2).rounded(.up))
+                            } else {
+                                let s = ThessMetro.service(at: after)
+                                let first = after < s.first ? s.first : ThessMetro.service(at: s.last.addingTimeInterval(60)).first
+                                trip.legs[i].wait = Int(first.timeIntervalSince(after) / 60) + 1
+                            }
                         } else if leg.mode != .walk, let rail = Rail.shared {
                             let after = Date().addingTimeInterval(Double(elapsed) * 60)  // elapsed counts from now
                             if let d = rail.next(at: leg.from.id, from: after, count: 1)
@@ -257,7 +267,8 @@ struct TripView: View {
     /// Bus / Metro / Tram: tap to leave one out, long-press for only that one. One is always on.
     private var filters: some View {
         HStack(spacing: 8) {
-            ForEach(Flags.on(.tripFilters) ? [(TripPlanner.Mode.bus, "Bus", "bus.fill"), (.metro, "Metro", "tram.fill.tunnel"), (.tram, "Tram", "tram.fill")] : [], id: \.0) { m, title, symbol in
+            ForEach(Flags.on(.tripFilters) ? [(TripPlanner.Mode.bus, "Bus", "bus.fill"), (.metro, "Metro", "tram.fill.tunnel"), (.tram, "Tram", "tram.fill")]
+                        .filter { City.current.isAthens || $0.0 != .tram } : [], id: \.0) { m, title, symbol in
                 let on = modes.contains(m)
                 Button {
                     var next = modes
@@ -444,7 +455,7 @@ struct TripCard: View {
                     HStack(alignment: .center) {
                         chips
                         Spacer(minLength: 4)
-                        if Flags.on(.tripFares), let f = TripFare.of(trip) {
+                        if Flags.on(.tripFares), City.current.isAthens, let f = TripFare.of(trip) {
                             Text(TripFare.text(f.euros)).font(.scaled(12, .semibold, design: .rounded)).foregroundStyle(.secondary)
                                 .accessibilityLabel(Text("Fare \(TripFare.text(f.euros)), \(f.what)"))
                         }
@@ -474,7 +485,7 @@ struct TripCard: View {
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(alerts) { AlertCard(alert: $0).padding(.bottom, 6) }
                     ForEach(Array(trip.legs.enumerated()), id: \.offset) { _, leg in legRow(leg) }
-                    if Flags.on(.tripFares), let f = TripFare.of(trip) {
+                    if Flags.on(.tripFares), City.current.isAthens, let f = TripFare.of(trip) {
                         Label {
                             Text("\(TripFare.text(f.euros)) · \(f.what)")
                         } icon: { Image(systemName: "ticket") }

@@ -517,6 +517,12 @@ final class Model: NSObject, CLLocationManagerDelegate {
     func loadTimetable(weekday: Int? = nil) async {
         guard case .line(let id, _) = screen, weekday != nil || timetable?.line != id else { return }
         timetableWeekday = weekday ?? Self.weekdayToday
+        if Flags.on(.missedRuns), lineRuns?.line != id {
+            Task { [weak self] in
+                guard let r = try? await TransitClient().runs(line: id) else { return }
+                if case .line(id, _) = self?.screen { self?.lineRuns = (id, r) }
+            }
+        }
         if !City.current.isAthens {
             // its server's timetable for the date of the chosen weekday (this week, from today)
             var cal = Calendar(identifier: .gregorian); cal.timeZone = OASAClient.athens
@@ -527,12 +533,6 @@ final class Model: NSObject, CLLocationManagerDelegate {
             let out = (try? await ThessClient().timetable(line: id, on: date)) ?? []
             if case .line(id, _) = screen { timetable = (id, out) }
             return
-        }
-        if Flags.on(.missedRuns), lineRuns?.line != id {
-            Task { [weak self] in
-                guard let r = try? await TransitClient().runs(line: id) else { return }
-                if case .line(id, _) = self?.screen { self?.lineRuns = (id, r) }
-            }
         }
         let day: String? = weekday == nil ? nil : OASAClient.day(for: weekday!, in: timetableDays)?.code
         if lineCodes == nil { lineCodes = try? await oasa.lineCodes() }
