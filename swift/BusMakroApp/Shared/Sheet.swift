@@ -45,6 +45,7 @@ struct Sheet: View {
         // what doesn't fit stays inside the panel (dragged small, the tabs and list were drawn below it)
         .clipShape(Style.panelShape)
         .panelGlass(Style.panelShape)
+        .offset(y: -14 * folded)  // the pill floats a little higher off the bottom edge
         .alert("Nickname", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
             TextField("Home, Work, Gym…", text: $nickname)
             Button("Save") { if let k = renaming { model.setNickname(nickname, for: k) }; renaming = nil }
