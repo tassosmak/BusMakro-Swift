@@ -38,3 +38,9 @@
 "Step %lld of %lld" = "Βήμα %1$lld από %2$lld";
 "%lld minutes walk to the stop" = "%lld λεπτά με τα πόδια ως τη στάση";
 "%lld min" = "%lld λεπτά";
+"Leave now" = "Φύγε τώρα";
+"Next stop: %@" = "Επόμενη στάση: %@";
+"then %lld min" = "μετά σε %lld λεπτά";
+"Stop Alert" = "Τέλος ειδοποίησης";
+"Stop Wake-up" = "Τέλος αφύπνισης";
+"Open" = "Άνοιγμα";

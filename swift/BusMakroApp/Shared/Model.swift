@@ -112,8 +112,12 @@ final class Model: NSObject, CLLocationManagerDelegate {
     private let oasa = OASAClient(), transit = TransitClient()
     private let location = CLLocationManager()
 
+    /// The app's model, for the Live Activity's buttons (their intents run in the app).
+    static weak var live: Model?
+
     override init() {
         super.init()
+        Model.live = self
         location.delegate = self
         pathMonitor.pathUpdateHandler = { [weak self] path in
             Task { @MainActor in

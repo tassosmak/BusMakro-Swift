@@ -15,6 +15,12 @@ struct BusActivityAttributes: ActivityAttributes {
         /// Minutes on foot from you to the stop (an alert or a follow, not a ride): nil under 2 min or
         /// over an hour, where it says nothing useful.
         var walkMinutes: Int? = nil
+        /// Time to go: the walk is as long as the bus has left (a buzz went out once).
+        var leaveNow = false
+        /// The next bus of the line after this one, in minutes, if one is on its way: a backup.
+        var thenMinutes: Int? = nil
+        /// Where the bus is: the next stop on its way ("Panepistimio").
+        var nextStop: String? = nil
     }
 
     let line: String

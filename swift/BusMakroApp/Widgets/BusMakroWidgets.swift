@@ -20,7 +20,10 @@ struct BusMakroWidgets: WidgetBundle {
 /// how many stops the bus still has to go.
 struct BusLiveActivity: Widget {
     private static let green = Color(red: 0.10, green: 0.53, blue: 0.33)
+    /// The last stops: the island turns orange so it catches your eye.
+    static func close(_ s: BusActivityAttributes.ContentState) -> Bool { s.arrived || s.stopsAway <= 2 }
 
+    // (on an Apple Watch, iOS 18 shows it in the Smart Stack by itself, from the compact views below)
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: BusActivityAttributes.self) { ctx in
             LockScreenView(ctx: ctx)
@@ -44,18 +47,21 @@ struct BusLiveActivity: Widget {
                             Spacer(minLength: 4)
                             WalkLabel(state: ctx.state)
                         }
+                        ActivityButtons(ctx: ctx)
                     }
                 }
             } compactLeading: {
                 HStack(spacing: 3) {
-                    Image(systemName: "bus.fill").foregroundStyle(Self.green)
+                    Image(systemName: ctx.state.leaveNow ? "figure.walk.motion" : "bus.fill")
+                        .foregroundStyle(Self.close(ctx.state) || ctx.state.leaveNow ? Color.orange : Self.green)
                     Text(ctx.attributes.line).font(.system(size: 14, weight: .bold, design: .rounded))
                 }
             } compactTrailing: {
                 Countdown(state: ctx.state, stale: ctx.isStale).font(.system(size: 14, weight: .semibold, design: .rounded))
+                    .foregroundStyle(Self.close(ctx.state) ? Color.orange : .primary)
                     .frame(maxWidth: 64)
             } minimal: {
-                Image(systemName: "bus.fill").foregroundStyle(Self.green)
+                Image(systemName: "bus.fill").foregroundStyle(Self.close(ctx.state) ? Color.orange : Self.green)
             }
             .widgetURL(URL(string: ctx.attributes.riding ? "busmakro://line/\(ctx.attributes.line)" : "busmakro://stop/\(ctx.attributes.stopID)"))
         }
@@ -64,21 +70,31 @@ struct BusLiveActivity: Widget {
 
 private struct LockScreenView: View {
     let ctx: ActivityViewContext<BusActivityAttributes>
-    var body: some View {
+    var body: some View { full }
+
+    private var full: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 10) {
                 LineBadge(line: ctx.attributes.line)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(ctx.attributes.riding ? String(localized: "Get off at \(ctx.attributes.stopName)") : ctx.attributes.stopName).font(.headline).lineLimit(1)
                     HStack(spacing: 6) {
-                        Text("Bus \(ctx.attributes.bus)").font(.caption).foregroundStyle(.secondary)
+                        Text(ctx.state.nextStop.map { String(localized: "Next stop: \($0)") } ?? String(localized: "Bus \(ctx.attributes.bus)"))
+                            .font(.caption).foregroundStyle(.secondary).lineLimit(1)
                         WalkLabel(state: ctx.state)
                     }
                 }
                 Spacer()
                 Countdown(state: ctx.state, stale: ctx.isStale).font(.system(size: 26, weight: .bold, design: .rounded))
             }
-            StopsBar(state: ctx.state, alertAt: ctx.attributes.alertAt)
+            HStack {
+                StopsBar(state: ctx.state, alertAt: ctx.attributes.alertAt)
+                Spacer(minLength: 4)
+                if let t = ctx.state.thenMinutes {
+                    Text("then \(t) min").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                }
+            }
+            ActivityButtons(ctx: ctx)
         }
         .padding(16)
         .accessibilityElement(children: .combine)
@@ -108,12 +124,34 @@ private struct Countdown: View {
 private struct WalkLabel: View {
     let state: BusActivityAttributes.ContentState
     var body: some View {
-        if let w = state.walkMinutes, !state.arrived {
+        if state.leaveNow && !state.arrived {
+            Label { Text("Leave now") } icon: { Image(systemName: "figure.walk.motion") }
+                .font(.caption.weight(.bold)).labelStyle(.titleAndIcon).foregroundStyle(.orange)
+        } else if let w = state.walkMinutes, !state.arrived {
             let tight = state.arrival.timeIntervalSinceNow / 60 <= Double(w)
             Label { Text("\(w) min") } icon: { Image(systemName: "figure.walk") }
                 .font(.caption.weight(.semibold)).labelStyle(.titleAndIcon)
                 .foregroundStyle(tight ? Color.orange : .secondary)
                 .accessibilityLabel(Text("\(w) minutes walk to the stop"))
+        }
+    }
+}
+
+/// Stop (the alert, without opening the app) and Open (the stop, or the line you're riding).
+private struct ActivityButtons: View {
+    let ctx: ActivityViewContext<BusActivityAttributes>
+    var body: some View {
+        if !ctx.state.arrived {
+            HStack(spacing: 8) {
+                Button(intent: StopBusAlertIntent(bus: ctx.attributes.bus)) {
+                    Label(ctx.attributes.riding ? "Stop Wake-up" : "Stop Alert", systemImage: "bell.slash.fill").frame(maxWidth: .infinity)
+                }
+                Link(destination: URL(string: ctx.attributes.riding ? "busmakro://line/\(ctx.attributes.line)" : "busmakro://stop/\(ctx.attributes.stopID)")!) {
+                    Label("Open", systemImage: "arrow.up.forward.app.fill").frame(maxWidth: .infinity)
+                        .padding(.vertical, 6).background(.quaternary, in: Capsule())
+                }
+            }
+            .font(.caption.weight(.semibold)).buttonStyle(.bordered).buttonBorderShape(.capsule).tint(.secondary)
         }
     }
 }

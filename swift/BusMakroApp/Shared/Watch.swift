@@ -31,6 +31,8 @@ struct BusWatch: Hashable {
     /// Stops to go at the last reading: nil until the bus is on a route through the stop.
     var lastAway: Int?
     let started = Date()
+    /// "Leave now" went out (once a watch).
+    var leaveSent = false
 }
 
 extension Model {
@@ -63,6 +65,12 @@ extension Model {
     /// The bus you're riding with a "wake me" set, if any.
     var riding: (bus: String, watch: BusWatch)? {
         watches.first { $0.value.kind == .ride }.map { ($0.key, $0.value) }
+    }
+
+    /// The Live Activity's Stop: no alert and no following for this bus any more.
+    func stopWatching(_ bus: String) {
+        if pinned == bus { pinned = nil }
+        if watches[bus] != nil { watch(bus, stops: nil) } else { LiveBus.end(bus) }
     }
 
     func watch(_ bus: String, stops n: Int?) {
@@ -120,7 +128,25 @@ extension Model {
                 continue
             }
             watches[bus]?.lastAway = a.stopsAway
-            LiveBus.update(bus, watch: w, stopsAway: a.stopsAway, seconds: a.seconds, walk: walkMinutes(to: detail.stops[w.stop]))
+            let walk = w.kind == .ride ? nil : walkMinutes(to: detail.stops[w.stop])
+            // time to go: the walk takes as long as the bus has left (once, while it's still catchable)
+            let leave = walk.map { Double($0) >= a.seconds / 60 - 1 } ?? false
+            if leave && !w.leaveSent && a.seconds / 60 >= Double(walk ?? 0) - 2 {
+                watches[bus]?.leaveSent = true
+                let c = UNMutableNotificationContent()
+                c.title = String(localized: "Leave now for the \(line)")
+                c.body = String(localized: "It reaches \(w.stopName) in \(max(1, Int(a.seconds / 60))) min; the walk is \(walk ?? 0) min.")
+                c.sound = .default
+                UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "leave-\(bus)", content: c, trigger: nil))
+            }
+            // the next bus after this one, as a backup if you miss it
+            let others = LineMath.approaching(w.stop, detail: detail, live: vehicles.filter { $0.id != bus }, official: w.stop == lineStop ? official : [:])
+            let then = others.map(\.seconds).filter { $0 > a.seconds + 30 }.min().map { Int(($0 / 60).rounded()) }
+            // where it is: its next stop (the feed's, else the route's stop nearest it)
+            let near = v.nextStopID.flatMap { detail.stops[$0] }
+                ?? detail.stops.values.min { Geo.distance(v.latitude, v.longitude, $0.lat, $0.lon) < Geo.distance(v.latitude, v.longitude, $1.lat, $1.lon) }
+            LiveBus.update(bus, watch: w, stopsAway: a.stopsAway, seconds: a.seconds, walk: walk, leave: leave,
+                           then: then, next: a.stopsAway > 0 ? near.map { Names.place($0.name, "") } : nil)
             if w.kind == .ride {
                 // one stop before: "your stop is next"; then at the stop itself: "this is your stop"
                 if a.stopsAway == 1 && !w.notified {
@@ -232,10 +258,14 @@ enum LiveBus {
     }
 
     /// Start the activity on the first reading, then update it.
-    static func update(_ bus: String, watch w: BusWatch, stopsAway: Int, seconds: Double, walk: Int? = nil) {
+    static func update(_ bus: String, watch w: BusWatch, stopsAway: Int, seconds: Double, walk: Int? = nil,
+                       leave: Bool = false, then: Int? = nil, next: String? = nil) {
         #if os(iOS)
         var state = BusActivityAttributes.ContentState(stopsAway: stopsAway, arrival: Date().addingTimeInterval(max(0, seconds)))
         state.walkMinutes = w.kind == .ride ? nil : walk
+        state.leaveNow = w.kind != .ride && leave
+        state.thenMinutes = w.kind == .ride ? nil : then
+        state.nextStop = next
         let content = ActivityContent(state: state, staleDate: Date().addingTimeInterval(60))  // the minutes go out of date after a minute
         if let a = activities[bus] {
             Task { await a.update(content) }
