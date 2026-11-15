@@ -7,6 +7,11 @@ import Foundation
 public enum Movement {
     public static let maxDeadReckoning: TimeInterval = 240  // the feed's fixes are often 60-120 s old; 90 s froze them
     public static let holdMetres = 150.0
+    /// Feed gliding (a Debug flag): buses drive on athens-transit-rt's own fixes, road and pace, and a
+    /// new fix eases the marker over to it instead of holding or jumping. Set once at launch.
+    nonisolated(unsafe) public static var feedGliding = false
+    /// Seconds for a correction to fade (about two thirds of the gap closed in this time).
+    static let easeSeconds = 5.0
 
     /// A route as (latitude, longitude) points with cumulative metres.
     public struct Route: Sendable {
@@ -34,7 +39,7 @@ public enum Movement {
         let pts = joined.map { ($0[0], $0[1]) }
         var cum = [0.0]
         for i in 1..<pts.count { cum.append(cum[i - 1] + Geo.distance(pts[i - 1].0, pts[i - 1].1, pts[i].0, pts[i].1)) }
-        let moving = (v.speed ?? 0) > 0
+        let moving = (v.speed ?? 0) > 0 && !(feedGliding && v.atTerminus == true)
         return Route(pts: pts, cum: cum, speeds: v.pathSpeeds ?? [], speed: moving ? v.speed : nil)
     }
 
@@ -89,6 +94,28 @@ public enum Movement {
         // still long after it drove off), slowly enough that the reckoned bus catches up and passes it
         // before the next fix, rather than the marker staying ahead and jumping back
         return point(r, at: hold > 0 ? max(ahead, hold + ahead * 0.25) : ahead)
+    }
+
+    /// Feed gliding: where the bus is now, driven on from its fix, plus what is left of the gap between
+    /// the marker and the new fix (`offset` metres along the road at `since`), fading out. A fix behind
+    /// the marker slows it down for a few seconds and one ahead speeds it up, so it never jumps.
+    public static func eased(_ v: Vehicle, route: Route?, offset: Double, since: Date, now: Date = Date()) -> (Double, Double) {
+        guard let r = route else { return (v.latitude, v.longitude) }
+        let age = v.positionAt.map { now.timeIntervalSince($0) } ?? 0
+        let ahead = travelled(r, r.speed != nil ? driving(min(max(0, age), maxDeadReckoning)) : 0)
+        let left = offset * exp(-max(0, now.timeIntervalSince(since)) / easeSeconds)
+        return point(r, at: max(0, ahead + left))
+    }
+
+    /// Feed gliding: metres from the new fix's reckoned spot to the marker, along the new road (0 when
+    /// the marker isn't on it or is too far off to ease: then it moves straight there).
+    public static func offset(drawn: (Double, Double), for v: Vehicle, on r: Route?, now: Date = Date()) -> Double {
+        guard let r else { return 0 }
+        let a = along(r, drawn)
+        let age = v.positionAt.map { now.timeIntervalSince($0) } ?? 0
+        let ahead = travelled(r, r.speed != nil ? driving(min(max(0, age), maxDeadReckoning)) : 0)
+        let gap = a.d - ahead
+        return a.off < 40 && abs(gap) < 400 ? gap : 0
     }
 
     /// How far along the new route to hold a marker drawn at `drawn` (0 = don't hold).

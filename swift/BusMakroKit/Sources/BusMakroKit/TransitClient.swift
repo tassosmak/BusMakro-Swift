@@ -95,7 +95,8 @@ public struct TransitClient: Sendable {
     /// athens-transit-rt's positions run 1-2 minutes behind OASA's (measured: 70-130 s against
     /// 2-37 s), so every bus takes OASA's fix when it is newer, keeping the feed's road and pace.
     private func fresher(_ live: LineLive, oasa: [Vehicle]?) -> LineLive {
-        guard let oasa, !oasa.isEmpty else { return live }
+        // feed gliding: the feed's own fixes, so each bus keeps driving its road without OASA's resets
+        guard !Movement.feedGliding, let oasa, !oasa.isEmpty else { return live }
         let byID = Dictionary(oasa.map { ($0.id, $0) }, uniquingKeysWith: { a, b in (a.positionAt ?? .distantPast) > (b.positionAt ?? .distantPast) ? a : b })
         return LineLive(line: live.line, vehicles: live.vehicles.map { v in
             guard let o = byID[v.id], let t = o.positionAt, t > (v.positionAt ?? .distantPast) else { return v }

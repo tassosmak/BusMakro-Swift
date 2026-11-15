@@ -50,9 +50,11 @@ public struct Vehicle: Identifiable, Hashable, Sendable, Decodable {
     public private(set) var pathBeyond: [[Double]]?
     /// Typical speed (m/s) per 200 m ahead; a nil step means unknown.
     public private(set) var pathSpeeds: [Double?]?
+    /// Waiting at the start of its route (the feed's `at_terminus`): stays put on the map.
+    public private(set) var atTerminus: Bool?
 
     enum CodingKeys: String, CodingKey {
-        case id, lat, lon, bearing, variant, speed, path, pathSpeeds = "path_speeds", pathBeyond = "path_beyond"
+        case id, lat, lon, bearing, variant, speed, path, pathSpeeds = "path_speeds", pathBeyond = "path_beyond", atTerminus = "at_terminus"
         case positionAt = "position_at", nextStopID = "next_stop_id", delaySeconds = "delay_s", tripLabel = "trip_label"
     }
 
@@ -117,6 +119,7 @@ public struct Vehicle: Identifiable, Hashable, Sendable, Decodable {
         path = try c.decodeIfPresent([[Double]].self, forKey: .path)
         pathBeyond = try c.decodeIfPresent([[Double]].self, forKey: .pathBeyond)
         pathSpeeds = try c.decodeIfPresent([Double?].self, forKey: .pathSpeeds)
+        atTerminus = try c.decodeIfPresent(Bool.self, forKey: .atTerminus)
     }
 }
 

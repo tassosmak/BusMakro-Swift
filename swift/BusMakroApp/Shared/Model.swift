@@ -44,6 +44,8 @@ final class Model: NSObject, CLLocationManagerDelegate {
     var drawn: [String: CLLocationCoordinate2D] = [:]
     private var routes: [String: Movement.Route] = [:]
     private var holds: [String: Double] = [:]
+    /// Feed gliding: when the last fixes came in (the corrections in `holds` fade from then).
+    private var renewedAt = Date()
     private var moveTask: Task<Void, Never>?
     var official: [String: Int] = [:]
     var lineStop: String?          // the stop the line was opened at (selected)
@@ -570,14 +572,14 @@ final class Model: NSObject, CLLocationManagerDelegate {
         for v in vehicles {
             let route = Movement.route(for: v)
             r[v.id] = route
-            if let d = drawn[v.id] { h[v.id] = Movement.hold(drawn: (d.latitude, d.longitude), on: route) }
+            if let d = drawn[v.id] { h[v.id] = correction(drawn: d, v, route) }
         }
         for b in stopBuses {
             let route = Movement.route(for: b.vehicle)
             r[b.vehicle.id] = route
-            if let d = drawn[b.vehicle.id] { h[b.vehicle.id] = Movement.hold(drawn: (d.latitude, d.longitude), on: route) }
+            if let d = drawn[b.vehicle.id] { h[b.vehicle.id] = correction(drawn: d, b.vehicle, route) }
         }
-        routes = r; holds = h
+        routes = r; holds = h; renewedAt = Date()
         drawn = drawn.filter { id, _ in vehicles.contains { $0.id == id } || stopBuses.contains { $0.vehicle.id == id } }
         if moveTask == nil {
             moveTask = Task { [weak self] in
@@ -587,6 +589,12 @@ final class Model: NSObject, CLLocationManagerDelegate {
                 }
             }
         }
+    }
+
+    /// A marker meeting a new fix: held where it is (the usual way), or eased over (feed gliding).
+    private func correction(drawn d: CLLocationCoordinate2D, _ v: Vehicle, _ route: Movement.Route?) -> Double {
+        Movement.feedGliding ? Movement.offset(drawn: (d.latitude, d.longitude), for: v, on: route)
+            : Movement.hold(drawn: (d.latitude, d.longitude), on: route)
     }
 
     /// Counts the once-a-second moves (the map follows a pinned bus on each).
@@ -599,7 +607,9 @@ final class Model: NSObject, CLLocationManagerDelegate {
         let now = Date()
         var next: [String: CLLocationCoordinate2D] = [:]
         for v in vehicles + stopBuses.map(\.vehicle) {
-            var p = Movement.position(v, route: routes[v.id], hold: holds[v.id] ?? 0, now: now)
+            var p = Movement.feedGliding
+                ? Movement.eased(v, route: routes[v.id], offset: holds[v.id] ?? 0, since: renewedAt, now: now)
+                : Movement.position(v, route: routes[v.id], hold: holds[v.id] ?? 0, now: now)
             // following the bus you're on: you are the best fix there is (driven on from an old fix,
             // it ran ahead of you through stops and lights)
             if v.id == pinned, let u = userLocation, let r = routes[v.id] {

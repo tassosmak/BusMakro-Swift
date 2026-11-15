@@ -36,6 +36,7 @@ enum Flag: String, CaseIterable, Identifiable {
     case shareTrip
     case stationExits
     case followTrip
+    case feedGliding
     case placeInfo
     case railFrequencies
     case thessaloniki
@@ -72,6 +73,7 @@ enum Flag: String, CaseIterable, Identifiable {
         case .placeInfo: "Stop and station info"
         case .railFrequencies: "Metro: how often, not times"
         case .thessaloniki: "Thessaloniki (experiment)"
+        case .feedGliding: "Buses glide on the live feed"
         }
     }
 
@@ -97,6 +99,7 @@ enum Flag: String, CaseIterable, Identifiable {
         case .shareTrip: "A share button on the trip map: the steps in words, and a link that opens the planner to the same place."
         case .stationExits: "A station's screen shows the entrances, exits and lifts around it on the map (Apple's transit points)."
         case .thessaloniki: "Thessaloniki's buses instead of Athens's: lines, stops, live buses, arrivals and timetables from the staseis-rt server for Thessaloniki (OASTH). No metro, notices or fares. Takes effect at the next launch."
+        case .feedGliding: "Buses drive on athens-transit-rt's own positions, road and pace (as before OASA's fixes were mixed in), without jumps: a new position eases the marker over in a few seconds, and a bus waiting at its terminus stays put. OASA still adds buses the feed doesn't have. Takes effect at the next launch."
         case .railFrequencies: "When STASY's timetable has run out, stations show how often trains run (every ~N min) instead of exact times from the last timetable."
         case .placeInfo: "ⓘ beside a stop's or station's name: its number, lines, and accessibility (wheelchair access, shelter, bench, lifts, step-free entrances) from OpenStreetMap."
         case .followTrip: "Follow a planned trip step by step on the Lock Screen and Dynamic Island, with a buzz before each stop to get off at."
@@ -115,14 +118,14 @@ enum Flag: String, CaseIterable, Identifiable {
         case .serviceAlerts, .noticeNotifications, .swipeToHide, .routeChanges: .notices
         case .circularLines, .weekdayTabs, .lastBus, .railFrequencies: .lines
         case .stationExits, .placeInfo, .mapStopNames, .shareStop, .recents: .stops
-        case .liquidGlass, .nativeTabBar, .tapHandleToExpand, .tips, .ratingPrompt, .reportProblem, .thessaloniki: .app
+        case .liquidGlass, .nativeTabBar, .tapHandleToExpand, .tips, .ratingPrompt, .reportProblem, .thessaloniki, .feedGliding: .app
         }
     }
 
     /// What release builds use.
     var shipped: Bool {
         switch self {
-        case .circularLines, .nativeTabBar, .weekdayTabs, .railFrequencies, .thessaloniki: false
+        case .circularLines, .nativeTabBar, .weekdayTabs, .railFrequencies, .thessaloniki, .feedGliding: false
         default: true
         }
     }
