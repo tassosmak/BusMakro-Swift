@@ -534,3 +534,8 @@
 "First train %@" = "Πρώτος συρμός %@";
 "THEMA publishes no timetable: how often trains run and the hours are from its announced service. Trains have no live data." = "Η ΘΕΜΑ δεν δημοσιεύει δρομολόγια: η συχνότητα και το ωράριο είναι από τις ανακοινώσεις της. Δεν υπάρχουν ζωντανά δεδομένα για τους συρμούς.";
 "Data: OASTH via staseis-rt; metro and accessibility © OpenStreetMap contributors. Unofficial app, not affiliated with OASTH or THEMA." = "Δεδομένα: ΟΑΣΘ μέσω staseis-rt· μετρό και προσβασιμότητα © συντελεστές OpenStreetMap. Ανεπίσημη εφαρμογή, χωρίς σχέση με τον ΟΑΣΘ ή τη ΘΕΜΑ.";
+"Opens the notice on oseth.com.gr" = "Ανοίγει την ανακοίνωση στο oseth.com.gr";
+"Opens the notice on oseth.com.gr. Swipe left to hide it." = "Ανοίγει την ανακοίνωση στο oseth.com.gr. Σύρε αριστερά για απόκρυψη.";
+"Shows OSETH's notices" = "Εμφανίζει τις ανακοινώσεις του ΟΣΕΘ";
+"Arrivals, routes, timetables and live buses from OASTH via the open-source staseis-rt project; notices and fares from OSETH; metro stations, tracks and accessibility © OpenStreetMap contributors. BusMakro is an independent app, not affiliated with OASTH, OSETH or THEMA." = "Αφίξεις, διαδρομές, δρομολόγια και λεωφορεία σε πραγματικό χρόνο από τον ΟΑΣΘ μέσω του ανοιχτού έργου staseis-rt· ανακοινώσεις και κόμιστρα από τον ΟΣΕΘ· σταθμοί, γραμμές και προσβασιμότητα του μετρό © συντελεστές OpenStreetMap. Το BusMakro είναι ανεξάρτητη εφαρμογή, χωρίς σχέση με τον ΟΑΣΘ, τον ΟΣΕΘ ή τη ΘΕΜΑ.";
+"70-min ticket" = "εισιτήριο 70 λεπτών";

@@ -214,7 +214,7 @@ struct Sheet: View {
                     .accessibilityLabel(Text(menuTitle))
                     .accessibilityAddTraits(.isHeader)
             }
-            if model.screen == .home && folded < 0.98 && City.current.isAthens {
+            if model.screen == .home && folded < 0.98 {
                 // OASA's whole-network notices: one tap away, not filling the panel (not in the folded pill)
                 let strike = model.badgeAlerts.contains(where: \.strike)
                 Button { if !dragged { model.showNotices = true } } label: {
@@ -236,7 +236,7 @@ struct Sheet: View {
                 .buttonStyle(.plain)
                 .opacity(1 - folded)
                 .accessibilityLabel(strike ? Text("Strike notice") : model.badgeAlerts.isEmpty ? Text("Service notices") : model.badgeAlerts.count == 1 ? Text("Service notice") : Text("\(model.badgeAlerts.count) service notices"))
-                .accessibilityHint(Text("Shows OASA's notices"))
+                .accessibilityHint(Text(City.current.isAthens ? "Shows OASA's notices" : "Shows OSETH's notices"))
                 .transition(.scale(scale: 0.6, anchor: .trailing).combined(with: .opacity))
             }
             if case .line(let id, _) = model.screen {

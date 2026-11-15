@@ -56,7 +56,8 @@ enum AlertNotices {
     /// In the background: fetch the notices and notify (lines known from the saved stop index).
     static func background() async {
         let watched = await watchedLines()
-        guard enabled, City.current.isAthens else { return }  // OASA's notices are Athens's
+        guard enabled else { return }
+        Alerts.greek = Names.greek
         let known = Set((StopIndex.cached()?.stops.values.flatMap(\.lines)) ?? [])
         let alerts = await Alerts.fetch(known: known)
         await check(alerts, watched: watched)

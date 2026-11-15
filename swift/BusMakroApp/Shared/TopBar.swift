@@ -131,7 +131,7 @@ struct AlertsDrop: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal, 14).padding(.vertical, 6)
                     }
-                    .accessibilityHint(Text("Opens the notice on oasa.gr. Swipe left to hide it."))
+                    .accessibilityHint(Text(City.current.isAthens ? "Opens the notice on oasa.gr. Swipe left to hide it." : "Opens the notice on oseth.com.gr. Swipe left to hide it."))
                     .contextMenu { Button(role: .destructive) { onHide(a) } label: { Label("Hide This Notice", systemImage: "eye.slash") } }
                     .accessibilityAction(named: Text("Hide this notice")) { onHide(a) }
                 }

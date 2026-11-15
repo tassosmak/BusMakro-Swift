@@ -69,7 +69,16 @@ public enum Alerts {
     }
 
     /// Recent alerts naming known lines, plus strikes / whole-network notices, newest first.
+    /// The app's language is Greek (set by the app): Thessaloniki's notices come from that page first.
+    nonisolated(unsafe) public static var greek = true
+
     public static func fetch(known: Set<String>, now: Date = Date()) async -> [ServiceAlert] {
+        // Thessaloniki: OSETH's announcements (OASA's feed is Athens's)
+        if !City.current.isAthens {
+            guard let n = await OSETHNotices.fetch(known: known, greek: greek, now: now) else { return saved() }
+            if let data = try? JSONEncoder().encode(n) { try? data.write(to: savedFile, options: .atomic) }
+            return n
+        }
         var out: [ServiceAlert] = [], seen = Set<String>(), reached = false
         var cal = Calendar(identifier: .gregorian); cal.timeZone = OASAClient.athens
         let today = cal.startOfDay(for: now)
@@ -101,7 +110,7 @@ public enum Alerts {
         return sorted
     }
 
-    static let savedFile = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("alerts.json")
+    static var savedFile: URL { City.current.caches.appendingPathComponent("alerts.json") }  // Athens: where it always was
     public static func saved() -> [ServiceAlert] {
         (try? Data(contentsOf: savedFile)).flatMap { try? JSONDecoder().decode([ServiceAlert].self, from: $0) } ?? []
     }

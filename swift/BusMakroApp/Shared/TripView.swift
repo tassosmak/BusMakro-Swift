@@ -455,7 +455,7 @@ struct TripCard: View {
                     HStack(alignment: .center) {
                         chips
                         Spacer(minLength: 4)
-                        if Flags.on(.tripFares), City.current.isAthens, let f = TripFare.of(trip) {
+                        if Flags.on(.tripFares), let f = TripFare.of(trip) {
                             Text(TripFare.text(f.euros)).font(.scaled(12, .semibold, design: .rounded)).foregroundStyle(.secondary)
                                 .accessibilityLabel(Text("Fare \(TripFare.text(f.euros)), \(f.what)"))
                         }
@@ -485,7 +485,7 @@ struct TripCard: View {
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(alerts) { AlertCard(alert: $0).padding(.bottom, 6) }
                     ForEach(Array(trip.legs.enumerated()), id: \.offset) { _, leg in legRow(leg) }
-                    if Flags.on(.tripFares), City.current.isAthens, let f = TripFare.of(trip) {
+                    if Flags.on(.tripFares), let f = TripFare.of(trip) {
                         Label {
                             Text("\(TripFare.text(f.euros)) · \(f.what)")
                         } icon: { Image(systemName: "ticket") }

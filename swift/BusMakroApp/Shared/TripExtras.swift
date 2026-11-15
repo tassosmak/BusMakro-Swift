@@ -18,6 +18,7 @@ enum TripFare {
     static func of(_ trip: TripPlanner.Trip) -> (euros: Double, what: String)? {
         let rides = trip.rides
         guard !rides.isEmpty else { return nil }
+        if !City.current.isAthens { return thessaloniki(trip) }
         if rides.contains(where: { $0.mode == .metro && ($0.from.id == airportStation || $0.to.id == airportStation) }) {
             return (airportMetro, String(localized: "airport ticket"))
         }
@@ -36,6 +37,29 @@ enum TripFare {
             elapsed += Double(leg.minutes)
         }
         return (ticket * Double(tickets), tickets == 1 ? String(localized: "90-min ticket") : String(localized: "\(tickets) tickets"))
+    }
+
+    // Thessaloniki (OSETH, oseth.com.gr FAQ): €0.60 a ticket, 70 minutes of changes within the same
+    // kind (bus to bus, metro to metro); bus and metro need a ticket each; X1, X2 (airport) and 50 €2.
+    static let thessTicket = 0.60
+    static let thessMinutes = 70.0
+    static let thessSpecial = 2.0
+    static let thessSpecialLines: Set<String> = ["01X", "02X", "01Χ", "02Χ", "50"]  // X1, X2 (airport) and the Cultural Line as OASTH numbers them
+
+    static func thessaloniki(_ trip: TripPlanner.Trip) -> (euros: Double, what: String) {
+        var tickets = 0, special = 0, started: [TripPlanner.Mode: Double] = [:], elapsed = 0.0
+        for leg in trip.legs {
+            elapsed += Double(leg.wait)
+            if leg.mode != .walk {
+                if thessSpecialLines.contains(leg.line) { special += 1 }
+                else if let s = started[leg.mode], elapsed - s <= thessMinutes {}  // a change on the same ticket
+                else { tickets += 1; started[leg.mode] = elapsed }
+            }
+            elapsed += Double(leg.minutes)
+        }
+        let n = tickets + special
+        let what = n == 1 ? (special == 1 ? String(localized: "airport bus ticket") : String(localized: "70-min ticket")) : String(localized: "\(n) tickets")
+        return (thessTicket * Double(tickets) + thessSpecial * Double(special), what)
     }
 
     static func text(_ euros: Double) -> String {

@@ -172,7 +172,8 @@ final class Model: NSObject, CLLocationManagerDelegate {
         if alerts.isEmpty { alerts = Alerts.saved() }  // last time's, at once (and all there is offline)
         lines = (try? await transit.lines()) ?? []
         async let index = StopIndex.load(lines: lines.map(\.id))  // for search; cached for a day
-        if City.current.isAthens { alerts = await Alerts.fetch(known: Set(lines.map(\.id))) } else { alerts = [] }
+        Alerts.greek = Names.greek
+        alerts = await Alerts.fetch(known: Set(lines.map(\.id)))
         stopIndex = try? await index
         watchedLines = AlertNotices.watchedLines()
         await AlertNotices.check(alerts, watched: watchedLines)  // new notices about your lines
@@ -181,7 +182,6 @@ final class Model: NSObject, CLLocationManagerDelegate {
     /// OASA's notices again: the list in the app, and a notification for the new ones (the list was
     /// filled only at launch, so a notice notified later wasn't in it).
     func refreshAlerts() async {
-        guard City.current.isAthens else { return }
         let fresh = await Alerts.fetch(known: Set(lines.map(\.id)))
         if !fresh.isEmpty || alerts.isEmpty { alerts = fresh }
         watchedLines = AlertNotices.watchedLines()
@@ -203,7 +203,7 @@ final class Model: NSObject, CLLocationManagerDelegate {
     var hiddenAlerts: Set<String> = Set(UserDefaults.standard.stringArray(forKey: "hiddenAlerts") ?? []) {
         didSet { UserDefaults.standard.set(Array(hiddenAlerts), forKey: "hiddenAlerts") }
     }
-    private var shownAlerts: [ServiceAlert] { !Flags.on(.serviceAlerts) || !City.current.isAthens ? [] : alerts.filter { !hiddenAlerts.contains($0.id) } }
+    private var shownAlerts: [ServiceAlert] { !Flags.on(.serviceAlerts) ? [] : alerts.filter { !hiddenAlerts.contains($0.id) } }
     func hide(_ alert: ServiceAlert) { hiddenAlerts.insert(alert.id) }
     /// Hidden notices that are still current (the others have gone from OASA's feed anyway).
     var hiddenCount: Int { alerts.filter { hiddenAlerts.contains($0.id) }.count }

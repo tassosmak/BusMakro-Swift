@@ -240,7 +240,7 @@ struct AlertCard: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Speak.join([alert.strike ? String(localized: "Strike") : String(localized: "Service notice"), alert.title,
                                         alert.lines.isEmpty ? String(localized: "whole network") : String(localized: "lines \(alert.lines.sorted().prefix(6).joined(separator: ", "))")]))
-        .accessibilityHint(Text("Opens the notice on oasa.gr"))
+        .accessibilityHint(Text(City.current.isAthens ? "Opens the notice on oasa.gr" : "Opens the notice on oseth.com.gr"))
         .accessibilityAddTraits(.isLink)
     }
 
