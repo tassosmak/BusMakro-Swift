@@ -1,3 +1,4 @@
+import BusMakroKit
 import SwiftUI
 
 /// The left side menu (the ☰ in the search bar): app info with the logo on top, then Metro Map and
@@ -65,7 +66,9 @@ struct SideMenu: View {
                 }
                 .padding(.top, 14)
                 Spacer()
-                Text("Data: OASA and STASY; live positions via athens-transit-rt. Unofficial app, not affiliated with OASA or STASY.")
+                Text(City.current.isAthens
+                     ? "Data: OASA and STASY; live positions via athens-transit-rt. Unofficial app, not affiliated with OASA or STASY."
+                     : "Data: OASTH via staseis-rt; metro and accessibility © OpenStreetMap contributors. Unofficial app, not affiliated with OASTH or THEMA.")
                     .font(.scaled(11)).foregroundStyle(.tertiary).padding(.bottom, 30)
             }
             .padding(.horizontal, 22)

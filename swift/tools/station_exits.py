@@ -6,6 +6,7 @@
 
     python3 tools/station_exits.py                                # fetches from Overpass
     python3 tools/station_exits.py ent.json lifts.json stops.json # or uses saved Overpass answers
+    python3 tools/station_exits.py --thessaloniki                 # Thessaloniki: Thess*.json, by ThessRail.json
 
 Each entrance goes to the nearest station in Rail.json within 350 m. Data © OpenStreetMap
 contributors (ODbL): the station screen says so.
@@ -42,13 +43,24 @@ def dist(a, b, c, d):
     return math.hypot(x, (c - a) * k) * 6_371_000
 
 
+# --thessaloniki: the same for Thessaloniki (its metro from ThessRail.json, OASTH's stop numbers),
+# written as ThessStationExits.json, ThessStationLifts.json and ThessStopAccess.json
+THESS = "--thessaloniki" in sys.argv
+if THESS:
+    sys.argv.remove("--thessaloniki")
+    QUERY = QUERY.replace("37.85,23.55,38.15,24.0", "40.50,22.80,40.75,23.10")
+    LIFTS = LIFTS.replace("37.6,23.3,38.3,24.2", "40.50,22.80,40.75,23.10")
+    STOPS = STOPS.replace("37.6,23.3,38.3,24.2", "40.45,22.70,40.80,23.20")
+PREFIX = "Thess" if THESS else ""
+
+
 def load(i, query):
     return json.load(open(sys.argv[i])) if len(sys.argv) > i else fetch(query)
 
 
 def main():
     data = load(1, QUERY)
-    stations = json.load(open(os.path.join(SHARED, "Rail.json")))["stations"]
+    stations = json.load(open(os.path.join(SHARED, PREFIX + "Rail.json" if THESS else "Rail.json")))["stations"]
     out = {}
     for e in data["elements"]:
         t = e.get("tags", {})
@@ -63,7 +75,7 @@ def main():
         })
     for v in out.values():
         v.sort(key=lambda x: (not x["step_free"], x["name"]))
-    path = os.path.join(SHARED, "StationExits.json")
+    path = os.path.join(SHARED, PREFIX + "StationExits.json")
     json.dump(out, open(path, "w"), ensure_ascii=False, separators=(",", ":"), sort_keys=True)
     print(f"{sum(map(len, out.values()))} entrances at {len(out)} of {len(stations)} stations → {path}")
 
@@ -80,7 +92,7 @@ def main():
             "lat": round(e["lat"], 6), "lon": round(e["lon"], 6),
             "level": t.get("level", ""),
         })
-    path = os.path.join(SHARED, "StationLifts.json")
+    path = os.path.join(SHARED, PREFIX + "StationLifts.json")
     json.dump(lifts, open(path, "w"), ensure_ascii=False, separators=(",", ":"), sort_keys=True)
     print(f"{sum(map(len, lifts.values()))} lifts at {len(lifts)} stations → {path}")
 
@@ -101,7 +113,7 @@ def main():
         if ref.isdigit():
             by_ref[ref.lstrip("0") or "0"] = info  # OASA's codes have no leading zero (030003 is 30003)
         by_pos.append([round(e["lat"], 5), round(e["lon"], 5), info])
-    path = os.path.join(SHARED, "StopAccess.json")
+    path = os.path.join(SHARED, PREFIX + "StopAccess.json")
     json.dump({"ref": by_ref, "pos": by_pos}, open(path, "w"), separators=(",", ":"), sort_keys=True)
     print(f"{len(by_ref)} stops by number, {len(by_pos)} by place → {path}")
 

@@ -533,3 +533,4 @@
 "Last trains around %@" = "Τελευταίοι συρμοί γύρω στις %@";
 "First train %@" = "Πρώτος συρμός %@";
 "THEMA publishes no timetable: how often trains run and the hours are from its announced service. Trains have no live data." = "Η ΘΕΜΑ δεν δημοσιεύει δρομολόγια: η συχνότητα και το ωράριο είναι από τις ανακοινώσεις της. Δεν υπάρχουν ζωντανά δεδομένα για τους συρμούς.";
+"Data: OASTH via staseis-rt; metro and accessibility © OpenStreetMap contributors. Unofficial app, not affiliated with OASTH or THEMA." = "Δεδομένα: ΟΑΣΘ μέσω staseis-rt· μετρό και προσβασιμότητα © συντελεστές OpenStreetMap. Ανεπίσημη εφαρμογή, χωρίς σχέση με τον ΟΑΣΘ ή τη ΘΕΜΑ.";
