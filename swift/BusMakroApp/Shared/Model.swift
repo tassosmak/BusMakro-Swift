@@ -277,7 +277,7 @@ final class Model: NSObject, CLLocationManagerDelegate {
     }
 
     /// Zoomed out further than this (about 3 km top to bottom), the map shows no stop pins.
-    static let stopsMaxSpan = 0.03
+    static let stopsMaxSpan = 0.07  // about 7 km tall: stops show a zoom step or two further out than the 0.03 before
 
     /// The stops inside a map region, nearest its centre first, at most 80 (from the stop index,
     /// so the whole screen is covered, not just the 12 OASA returns around the centre).
@@ -289,7 +289,7 @@ final class Model: NSObject, CLLocationManagerDelegate {
             found.append((Stop(id: id, name: e.name, nameEnglish: "", street: "", latitude: e.lat, longitude: e.lon),
                           Geo.distance(c.latitude, c.longitude, e.lat, e.lon)))
         }
-        return found.sorted { $0.1 < $1.1 }.prefix(80).map(\.0)
+        return found.sorted { $0.1 < $1.1 }.prefix(120).map(\.0)  // the wider view: room for more pins (flat pins are cheap)
     }
 
     /// Metres from you (or nil without a fix).
