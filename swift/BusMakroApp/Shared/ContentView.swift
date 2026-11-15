@@ -315,9 +315,6 @@ struct ContentView: View {
                     }
                 }
             }
-            if !City.current.isAthens, showMetro, case .home = model.screen {
-                ThessMetroLayer(stations: (visibleRegion?.span.latitudeDelta ?? 0) <= 0.12)
-            }
             if suburbanShown, case .home = model.screen {
                 let span = visibleRegion?.span.latitudeDelta ?? 1
                 SuburbanMapLayer(trains: trains, stations: span <= 0.25, names: span <= 0.04)

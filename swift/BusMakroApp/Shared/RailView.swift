@@ -9,7 +9,11 @@ extension Rail {
     /// The newest timetable the phone has: the one shipped with the app (Rail.json, from
     /// tools/build_rail.py), or a later one downloaded by `refresh()`.
     static let shared: Rail? = {
-        guard City.current.isAthens else { return nil }  // Athens's metro and tram only
+        // Thessaloniki: its metro's lines and stations (tools/thess_metro.py), no timetable
+        guard City.current.isAthens else {
+            return Bundle.main.url(forResource: "ThessRail", withExtension: "json")
+                .flatMap { try? Data(contentsOf: $0) }.flatMap { try? Rail.load($0) }
+        }
         let shipped = Bundle.main.url(forResource: "Rail", withExtension: "json")
             .flatMap { try? Data(contentsOf: $0) }.flatMap { try? Rail.load($0) }
         let saved = (try? Data(contentsOf: savedURL)).flatMap { try? Rail.load($0) }
@@ -133,7 +137,9 @@ struct StationContent: View {
                         Text(Geo.format(metres: m)).font(.scaled(11)).foregroundStyle(.subtle)
                     }
                 }
-                if rail.isOutOfDate(now) && Flags.on(.railFrequencies) {
+                if rail.frequencyOnly {
+                    service(rail, st)
+                } else if rail.isOutOfDate(now) && Flags.on(.railFrequencies) {
                     frequencies(rail, st)
                 } else {
                 ScrollView {
@@ -155,6 +161,53 @@ struct StationContent: View {
                 }
             }
             .onReceive(timer) { now = $0 }
+        }
+    }
+
+    private static let hm: DateFormatter = { let f = DateFormatter(); f.dateFormat = "HH:mm"; f.timeZone = OASAClient.athens; return f }()
+
+    /// A metro with no timetable (Thessaloniki's): whether trains run now and about how often, then
+    /// each line and direction from here, in the same cards as Athens's next trains.
+    private func service(_ rail: Rail, _ st: Rail.Station) -> some View {
+        let s = ThessMetro.service(at: now), open = ThessMetro.isOpen(at: now)
+        let next = now < s.first ? s.first : ThessMetro.service(at: s.last.addingTimeInterval(60)).first
+        let every = rail.headway(at: id).map { $0 == 4.5 ? "4½" : String(Int($0)) }
+        return ScrollView {
+            VStack(spacing: 6) {
+                HStack(spacing: 10) {
+                    Image(systemName: open ? "clock.fill" : "moon.zzz.fill").font(.scaled(17))
+                        .foregroundStyle(open ? Color.liveText : Color.laterText).frame(width: 28)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(open ? (every.map { String(localized: "A train about every \($0) min") } ?? String(localized: "Trains running"))
+                                  : String(localized: "Closed"))
+                            .font(.scaled(15, .bold, design: .rounded))
+                        Text(open ? String(localized: "Last trains around \(Self.hm.string(from: s.last))")
+                                  : String(localized: "First train \(Self.hm.string(from: next))"))
+                            .font(.scaled(11)).foregroundStyle(.subtle)
+                    }
+                    Spacer()
+                }
+                .padding(10)
+                .card()
+                .accessibilityElement(children: .combine)
+                ForEach(st.lines, id: \.self) { lid in
+                    ForEach(rail.line(lid)?.dirs.filter { $0.stations.last != id } ?? [], id: \.d) { dir in
+                        let to = Names.place(dir.to, rail.stations.values.first { $0.name == dir.to }?.nameEnglish)
+                        HStack(spacing: 10) {
+                            RailBadge(line: lid)
+                            Text("→ \(to)").font(.scaled(13, .semibold)).lineLimit(3)
+                            Spacer()
+                        }
+                        .padding(10)
+                        .card()
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(Speak.join([rail.line(lid)?.shown ?? lid, String(localized: "towards \(to)")]))
+                    }
+                }
+                Text("THEMA publishes no timetable: how often trains run and the hours are from its announced service. Trains have no live data.")
+                    .font(.scaled(10)).foregroundStyle(.tertiary).multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity).padding(.top, 6)
+            }
         }
     }
 
@@ -238,6 +291,8 @@ struct TrainCard: View {
 /// The metro stays straight between stations (it runs underground).
 enum RailShapes {
     static let all: [String: [CLLocationCoordinate2D]] = {
+        // Thessaloniki: its metro's tracks, from the same file as its stations
+        if !City.current.isAthens { return Dictionary(Suburban.load("ThessMetro").map { ($0.id, $0.coordinates) }, uniquingKeysWith: { a, _ in a }) }
         guard let url = Bundle.main.url(forResource: "RailShapes", withExtension: "json"),
               let data = try? Data(contentsOf: url),
               let raw = try? JSONDecoder().decode([String: [[Double]]].self, from: data) else { return [:] }

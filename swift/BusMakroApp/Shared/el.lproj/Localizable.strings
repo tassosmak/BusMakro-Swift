@@ -527,6 +527,9 @@
 "+%lld min" = "+%lld λεπτά";
 
 /* Thessaloniki metro */
-"Closed · first train %@" = "Κλειστό · πρώτος συρμός %@";
-"Every ~%@ min · until %@" = "Κάθε ~%@ λεπτά · έως %@";
-"Metro station %@" = "Σταθμός μετρό %@";
+"A train about every %@ min" = "Συρμός περίπου κάθε %@ λεπτά";
+"Trains running" = "Οι συρμοί κινούνται";
+"Closed" = "Κλειστό";
+"Last trains around %@" = "Τελευταίοι συρμοί γύρω στις %@";
+"First train %@" = "Πρώτος συρμός %@";
+"THEMA publishes no timetable: how often trains run and the hours are from its announced service. Trains have no live data." = "Η ΘΕΜΑ δεν δημοσιεύει δρομολόγια: η συχνότητα και το ωράριο είναι από τις ανακοινώσεις της. Δεν υπάρχουν ζωντανά δεδομένα για τους συρμούς.";

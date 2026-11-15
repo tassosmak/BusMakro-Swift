@@ -40,7 +40,16 @@ public struct Rail: Sendable, Decodable {
     public let stations: [String: Station]
     /// The feed's first and last service dates ("20260701", "20260831"): a newer one ends later.
     public let valid: [String]?
-    let departures: [String: [String: [Int]]]  // "station|line|dir" → day kind → gaps in minutes
+    let departures: [String: [String: [Int]]]?  // "station|line|dir" → day kind → gaps in minutes
+    /// A metro with no published timetable (Thessaloniki's): about how many minutes between trains at
+    /// each station, whichever line, from the operator's announced service. Stations show this and
+    /// whether trains run now, never made-up times.
+    let headways: [String: Double]?
+
+    /// Stations say how often trains run, not exact times (see `headways`).
+    public var frequencyOnly: Bool { headways != nil }
+    /// About how many minutes between trains at a station (nil where none was announced).
+    public func headway(at station: String) -> Double? { headways?[station] }
 
     public static func load(_ data: Data) throws -> Rail { try JSONDecoder().decode(Rail.self, from: data) }
 
@@ -61,7 +70,7 @@ public struct Rail: Sendable, Decodable {
         cal.timeZone = TimeZone(identifier: "Europe/Athens")!
         let wd = cal.component(.weekday, from: date)  // 1 = Sunday
         let kind = wd == 1 ? "su" : wd == 7 ? "sa" : "wd"
-        guard let gaps = departures["\(station)|\(line)|\(direction)"]?[kind] ?? departures["\(station)|\(line)|\(direction)"]?["wd"] else { return [] }
+        guard let gaps = departures?["\(station)|\(line)|\(direction)"]?[kind] ?? departures?["\(station)|\(line)|\(direction)"]?["wd"] else { return [] }
         var t = 0
         return gaps.map { t += $0; return t }
     }
