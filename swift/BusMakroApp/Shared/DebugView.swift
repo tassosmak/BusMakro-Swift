@@ -10,6 +10,7 @@ struct DebugView: View {
     @Bindable var model: Model
     @Environment(\.dismiss) private var dismiss
     @State private var sent = false
+    @AppStorage("debugStopsSpan") private var stopsSpan = Model.defaultStopsSpan
 
     private static let syntagma = CLLocationCoordinate2D(latitude: 37.9755, longitude: 23.7348)
 
@@ -30,6 +31,13 @@ struct DebugView: View {
                     info("Bus alerts set", "\(model.watches.count)")
                     info("Favourites / recents", "\(model.favourites.count) / \(model.recents.count)")
                 }
+                Section {
+                    VStack(alignment: .leading) {
+                        Text("Bus stops show up to a map \(String(format: "%.3f", stopsSpan))° tall (~\(Int((stopsSpan * 111).rounded())) km)")
+                        Slider(value: $stopsSpan, in: 0.01...0.15, step: 0.005)
+                    }
+                    Button("Back to default (\(String(format: "%.2f", Model.defaultStopsSpan)))") { stopsSpan = Model.defaultStopsSpan }
+                } header: { Text("Map") } footer: { Text("Smaller: zoom in more before stops appear. Larger: they show from further out (more pins). Applies on the next map move.") }
                 Section("Simulate") {
                     Button("Pretend I'm at Syntagma") {
                         model.userLocation = Self.syntagma

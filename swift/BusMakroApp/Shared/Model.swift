@@ -277,7 +277,16 @@ final class Model: NSObject, CLLocationManagerDelegate {
     }
 
     /// Zoomed out further than this (about 3 km top to bottom), the map shows no stop pins.
-    static let stopsMaxSpan = 0.07  // about 7 km tall: stops show a zoom step or two further out than the 0.03 before
+    /// How far out (map height in degrees, ~0.07 ≈ 7 km) bus stops still show. Debug builds can change
+    /// it with the slider in Debug → Map; release builds always use the default.
+    static let defaultStopsSpan = 0.07
+    static var stopsMaxSpan: Double {
+        #if DEBUG
+        let v = UserDefaults.standard.double(forKey: "debugStopsSpan")
+        if v > 0 { return v }
+        #endif
+        return defaultStopsSpan
+    }
 
     /// The stops inside a map region, nearest its centre first, at most 80 (from the stop index,
     /// so the whole screen is covered, not just the 12 OASA returns around the centre).
