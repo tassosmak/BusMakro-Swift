@@ -37,6 +37,9 @@ struct ContentView: View {
     @AppStorage("showBuses") private var showBuses = true
     @AppStorage("showMetro") private var showMetro = true
     @AppStorage("showTram") private var showTram = true
+    @AppStorage("showSuburban") private var showSuburban = true
+    /// Hellenic Train's trains with a position now (the Proastiakos layer).
+    @State private var trains: [SuburbanTrain] = []
     @State private var camera: MapCameraPosition = .region(MKCoordinateRegion(
         center: CLLocationCoordinate2D(latitude: City.current.center.lat, longitude: City.current.center.lon),  // Syntagma (or the city's centre)
         span: MKCoordinateSpan(latitudeDelta: 0.012, longitudeDelta: 0.012)))
@@ -230,6 +233,8 @@ struct ContentView: View {
         }
     }
 
+    private var suburbanShown: Bool { Flags.on(.suburban) && City.current.isAthens && showSuburban }
+
     /// What the map shows: bus stops, live buses, metro, tram (each can be hidden).
     private var layersButton: some View {
         Menu {
@@ -237,6 +242,9 @@ struct ContentView: View {
             Toggle(isOn: $showBuses) { Label("Live Buses", systemImage: "dot.radiowaves.left.and.right") }
             Toggle(isOn: $showMetro) { Label("Metro", systemImage: "tram.fill.tunnel") }
             Toggle(isOn: $showTram) { Label("Tram", systemImage: "tram.fill") }
+            if Flags.on(.suburban) && City.current.isAthens {
+                Toggle(isOn: $showSuburban) { Label("Suburban Railway", systemImage: "train.side.front.car") }
+            }
         } label: {
             Image(systemName: "square.3.layers.3d")
                 .font(.scaled(15, .medium))
@@ -305,6 +313,10 @@ struct ContentView: View {
                     }
                 }
             }
+            if suburbanShown, case .home = model.screen {
+                let span = visibleRegion?.span.latitudeDelta ?? 1
+                SuburbanMapLayer(trains: trains, stations: span <= 0.25, names: span <= 0.04)
+            }
             if let rail = Rail.shared, showMetro || showTram || isStation {
                 switch model.screen {
                 case .home, .station:
@@ -350,6 +362,14 @@ struct ContentView: View {
                         .accessibilityLabel(Text("Stop \(stop.title)"))
                         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
                 }
+            }
+        }
+        .task(id: suburbanShown) {
+            // the trains every 20 s while the layer is on (the tracker updates about that often)
+            guard suburbanShown else { trains = []; return }
+            while !Task.isCancelled {
+                if let t = try? await TransitClient().suburbanTrains() { withAnimation(.linear(duration: 1)) { trains = t } }
+                try? await Task.sleep(for: .seconds(20))
             }
         }
         .mapStyle(.standard(elevation: map3D ? .realistic : .flat, pointsOfInterest: .excludingAll))

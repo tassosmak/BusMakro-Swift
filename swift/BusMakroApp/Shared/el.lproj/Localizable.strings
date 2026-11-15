@@ -516,3 +516,12 @@
 /* Cancelled runs in the timetable */
 "Struck out: no bus ran it today (from the live feed)." = "Διαγραμμένες: κανένα λεωφορείο δεν τις εκτέλεσε σήμερα (από τα ζωντανά δεδομένα).";
 "cancelled, no bus ran it" = "ακυρώθηκε, κανένα λεωφορείο δεν το εκτέλεσε";
+
+/* Suburban railway */
+"Suburban Railway" = "Προαστιακός";
+"Suburban railway station %@" = "Σταθμός Προαστιακού %@";
+"Train to %@" = "Τρένο προς %@";
+"next station %@" = "επόμενος σταθμός %@";
+"Next: %@" = "Επόμενος: %@";
+"on time" = "στην ώρα του";
+"+%lld min" = "+%lld λεπτά";

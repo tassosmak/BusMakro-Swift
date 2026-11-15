@@ -1,3 +1,4 @@
+import BusMakroKit
 import SwiftUI
 import UserNotifications
 
@@ -12,6 +13,7 @@ struct SettingsView: View {
     @AppStorage("showBuses") private var showBuses = true
     @AppStorage("showMetro") private var showMetro = true
     @AppStorage("showTram") private var showTram = true
+    @AppStorage("showSuburban") private var showSuburban = true
     @AppStorage(AlertNotices.enabledKey) private var alertNotices = true
     @Environment(\.dismiss) private var dismiss
     @State private var picking: SavedPlace?
@@ -59,6 +61,7 @@ struct SettingsView: View {
                     Toggle("Live Buses", isOn: $showBuses)
                     Toggle("Metro", isOn: $showMetro)
                     Toggle("Tram", isOn: $showTram)
+                    if Flags.on(.suburban) && City.current.isAthens { Toggle("Suburban Railway", isOn: $showSuburban) }
                 }
                 Section {
                     Button("Show Welcome") { dismiss(); model.showWelcome = true }

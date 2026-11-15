@@ -38,6 +38,7 @@ enum Flag: String, CaseIterable, Identifiable {
     case followTrip
     case feedGliding
     case missedRuns
+    case suburban
     case placeInfo
     case railFrequencies
     case thessaloniki
@@ -76,6 +77,7 @@ enum Flag: String, CaseIterable, Identifiable {
         case .thessaloniki: "Thessaloniki (experiment)"
         case .feedGliding: "Buses glide on the live feed"
         case .missedRuns: "Cancelled runs in the timetable"
+        case .suburban: "Suburban railway (Proastiakos)"
         }
     }
 
@@ -103,6 +105,7 @@ enum Flag: String, CaseIterable, Identifiable {
         case .thessaloniki: "Thessaloniki's buses instead of Athens's: lines, stops, live buses, arrivals and timetables from the staseis-rt server for Thessaloniki (OASTH). No metro, notices or fares. Takes effect at the next launch."
         case .feedGliding: "Buses drive on athens-transit-rt's own positions, road and pace (as before OASA's fixes were mixed in), without jumps: a new position eases the marker over in a few seconds, and a bus waiting at its terminus stays put. OASA still adds buses the feed doesn't have. Takes effect at the next launch."
         case .missedRuns: "Today's timetable strikes out the departures no bus ran (athens-transit-rt saw none on them), once 15 minutes have passed, and only between runs it did see, so a gap in the feed isn't taken for cancellations."
+        case .suburban: "The Proastiakos on the map: lines A1-A4 along their tracks and their stations (OpenStreetMap), and Hellenic Train's trains live (athens-transit-rt), with where each is going, its next station and its delay. A Suburban Railway switch in the map's layers."
         case .railFrequencies: "When STASY's timetable has run out, stations show how often trains run (every ~N min) instead of exact times from the last timetable."
         case .placeInfo: "ⓘ beside a stop's or station's name: its number, lines, and accessibility (wheelchair access, shelter, bench, lifts, step-free entrances) from OpenStreetMap."
         case .followTrip: "Follow a planned trip step by step on the Lock Screen and Dynamic Island, with a buzz before each stop to get off at."
@@ -121,14 +124,14 @@ enum Flag: String, CaseIterable, Identifiable {
         case .serviceAlerts, .noticeNotifications, .swipeToHide, .routeChanges: .notices
         case .circularLines, .weekdayTabs, .lastBus, .railFrequencies, .missedRuns: .lines
         case .stationExits, .placeInfo, .mapStopNames, .shareStop, .recents: .stops
-        case .liquidGlass, .nativeTabBar, .tapHandleToExpand, .tips, .ratingPrompt, .reportProblem, .thessaloniki, .feedGliding: .app
+        case .liquidGlass, .nativeTabBar, .tapHandleToExpand, .tips, .ratingPrompt, .reportProblem, .thessaloniki, .feedGliding, .suburban: .app
         }
     }
 
     /// What release builds use.
     var shipped: Bool {
         switch self {
-        case .circularLines, .nativeTabBar, .weekdayTabs, .railFrequencies, .thessaloniki, .feedGliding: false
+        case .circularLines, .nativeTabBar, .weekdayTabs, .railFrequencies, .thessaloniki, .feedGliding, .missedRuns, .suburban: false
         default: true
         }
     }
