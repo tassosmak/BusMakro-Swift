@@ -19,7 +19,6 @@ struct Sheet: View {
     @State private var fullTitle = false
     @State private var showInfo = false
     @State private var tabsWidth: CGFloat = 300
-    @Namespace private var tabsSpace
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
@@ -164,46 +163,37 @@ struct Sheet: View {
             } else if model.screen == .home {
                 // home: the Nearby / Favourites tabs right under the handle, the notices beside them
                 // (lines are found from the search bar; "Browse a line…" is gone)
-                // one set of tabs, open or folded (two controls handing over changed the text mid-fold):
-                // the chosen tab a glass capsule, on a faint track that fades away in the pill
-                HStack(spacing: 0) {
-                    ForEach([Model.HomeTab.nearby, .favourites], id: \.self) { tab in
-                        Button {
-                            model.homeTab = tab
-                            guard folded > 0.5 else { return }  // folded: it opens the whole panel there
-                            let target = min(360, range.upperBound)
-                            snapped = target
-                            withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) { height = target }
-                        } label: {
-                            Text(tab == .nearby ? "Nearby Stops" : "Favourites")
-                                .font(.scaled(15, .semibold))
-                                .foregroundStyle(.primary)
-                                .frame(maxWidth: .infinity).frame(height: 30)
-                                // the chosen one's capsule slides across to the other, like a segmented control
-                                .background {
-                                    if model.homeTab == tab { GlassTabThumb().matchedGeometryEffect(id: "chosenTab", in: tabsSpace) }
-                                }
-                                .padding(.horizontal, 2)
-                                .frame(maxHeight: .infinity)
-                                .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(tab == .nearby ? Text("Nearby Stops") : Text("Favourites"))
-                        .accessibilityAddTraits(model.homeTab == tab ? .isSelected : [])
-                    }
+                // iOS's own segmented control, open and folded (the same control throughout, so its text
+                // never changes mid-fold); folded, a tap on either half picks it and opens the whole panel
+                Picker("Stops", selection: $model.homeTab) {
+                    Text("Nearby Stops").tag(Model.HomeTab.nearby)
+                    Text("Favourites").tag(Model.HomeTab.favourites)
                 }
-                .frame(height: 34)
-                .background(Color.subtleFill.opacity(1 - folded), in: Capsule())
+                .pickerStyle(.segmented).labelsHidden()
                 .frame(maxWidth: .infinity, minHeight: 44)
-                .animation(.spring(response: 0.32, dampingFraction: 0.82), value: model.homeTab)
-                // sliding a finger across picks the tab under it
+                // sliding a finger across still switches (the panel's drag on the header takes the touch)
                 .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { tabsWidth = $0 }
                 .simultaneousGesture(DragGesture(minimumDistance: 6).onChanged { g in
-                    guard abs(g.translation.width) > abs(g.translation.height) else { return }
+                    guard folded < 0.5, abs(g.translation.width) > abs(g.translation.height) else { return }
                     let tab: Model.HomeTab = g.location.x < tabsWidth / 2 ? .nearby : .favourites
                     if model.homeTab != tab { model.homeTab = tab }
                 })
-                .sensoryFeedback(.selection, trigger: model.homeTab)
+                .overlay {
+                    if folded > 0.5 {
+                        HStack(spacing: 0) {
+                            ForEach([Model.HomeTab.nearby, .favourites], id: \.self) { tab in
+                                Button {
+                                    model.homeTab = tab
+                                    let target = min(360, range.upperBound)
+                                    snapped = target
+                                    withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) { height = target }
+                                } label: { Color.clear.contentShape(Rectangle()) }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel(tab == .nearby ? Text("Nearby Stops") : Text("Favourites"))
+                            }
+                        }
+                    }
+                }
                 .padding(.horizontal, 4 * folded)  // a little room at the sides in the pill
                 .scaleEffect(1 + 0.08 * folded)  // a touch bigger in the pill
                 .offset(y: -20 * folded)  // up into the handle's place: even margins all round in the pill
@@ -491,7 +481,13 @@ struct PanelContent: View {
 
     /// Favourites: stops, lines, or both.
     private var favouritesFilter: some View {
-        GlassTabs(selection: $favFilter, items: [("all", "All"), ("stops", "Stops"), ("lines", "Lines")], height: 28)
+        Picker("Show", selection: $favFilter) {
+            Text("All").tag("all")
+            Text("Stops").tag("stops")
+            Text("Lines").tag("lines")
+        }
+        .pickerStyle(.segmented).labelsHidden()
+        .controlSize(.small)
     }
 
     private func list(_ stops: [Stop], lines: [String] = [], empty: String) -> some View {
@@ -526,20 +522,4 @@ struct PanelContent: View {
     }
 }
 
-/// A tab in the folded pill: the chosen one a capsule of clear Liquid Glass (thin frost before iOS 26).
-private struct PillTab: ViewModifier {
-    let on: Bool
-    func body(content: Content) -> some View {
-        if !on { content }
-        else if #available(iOS 26, *) { content.glassEffect(.clear.interactive(), in: Capsule()) }
-        else { content.background(.ultraThinMaterial, in: Capsule()) }
-    }
-}
 
-/// The chosen home tab's capsule: clear Liquid Glass (thin frost before iOS 26).
-private struct PillIndicator: View {
-    var body: some View {
-        if #available(iOS 26, *) { Capsule().fill(.clear).glassEffect(.clear.interactive(), in: Capsule()) }
-        else { Capsule().fill(.ultraThinMaterial) }
-    }
-}
