@@ -137,19 +137,13 @@ private struct WalkLabel: View {
     }
 }
 
-/// Stop (the alert, without opening the app) and Open (the stop, or the line you're riding).
+/// "Next bus": you'll miss this one, so the alert moves to the next bus (shown only when there is one).
 private struct ActivityButtons: View {
     let ctx: ActivityViewContext<BusActivityAttributes>
     var body: some View {
-        if !ctx.state.arrived {
-            HStack(spacing: 8) {
-                Button(intent: StopBusAlertIntent(bus: ctx.attributes.bus)) {
-                    Label(ctx.attributes.riding ? "Stop Wake-up" : "Stop Alert", systemImage: "bell.slash.fill").frame(maxWidth: .infinity)
-                }
-                Link(destination: URL(string: ctx.attributes.riding ? "busmakro://line/\(ctx.attributes.line)" : "busmakro://stop/\(ctx.attributes.stopID)")!) {
-                    Label("Open", systemImage: "arrow.up.forward.app.fill").frame(maxWidth: .infinity)
-                        .padding(.vertical, 6).background(.quaternary, in: Capsule())
-                }
+        if !ctx.state.arrived, !ctx.attributes.riding, let t = ctx.state.thenMinutes {
+            Button(intent: NextBusAlertIntent(bus: ctx.attributes.bus)) {
+                Label("Alert me for the next one (\(t) min)", systemImage: "arrow.forward.circle.fill").frame(maxWidth: .infinity)
             }
             .font(.caption.weight(.semibold)).buttonStyle(.bordered).buttonBorderShape(.capsule).tint(.secondary)
         }

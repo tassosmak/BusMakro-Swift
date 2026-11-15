@@ -33,6 +33,8 @@ struct BusWatch: Hashable {
     let started = Date()
     /// "Leave now" went out (once a watch).
     var leaveSent = false
+    /// The next bus of the line to the same stop, at the last reading (the activity's "Next bus").
+    var nextBus: String?
 }
 
 extension Model {
@@ -67,10 +69,16 @@ extension Model {
         watches.first { $0.value.kind == .ride }.map { ($0.key, $0.value) }
     }
 
-    /// The Live Activity's Stop: no alert and no following for this bus any more.
-    func stopWatching(_ bus: String) {
-        if pinned == bus { pinned = nil }
-        if watches[bus] != nil { watch(bus, stops: nil) } else { LiveBus.end(bus) }
+    /// The Live Activity's "Next bus": the same alert (stop, how many stops before, kind) on the
+    /// next bus of the line; this one's alert and activity end.
+    func moveWatchToNextBus(_ bus: String) {
+        guard let w = watches[bus], let next = w.nextBus, watches[next] == nil else { return }
+        watches[bus] = nil
+        LiveBus.end(bus)
+        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ["watch-\(bus)", "leave-\(bus)"])
+        watches[next] = BusWatch(line: w.line, stop: w.stop, stopName: w.stopName, stops: w.stops, kind: w.kind)
+        if pinned == bus { pinned = next }
+        startWatchLoop()
     }
 
     func watch(_ bus: String, stops n: Int?) {
@@ -141,7 +149,9 @@ extension Model {
             }
             // the next bus after this one, as a backup if you miss it
             let others = LineMath.approaching(w.stop, detail: detail, live: vehicles.filter { $0.id != bus }, official: w.stop == lineStop ? official : [:])
-            let then = others.map(\.seconds).filter { $0 > a.seconds + 30 }.min().map { Int(($0 / 60).rounded()) }
+            let backup = others.filter { $0.seconds > a.seconds + 30 }.min { $0.seconds < $1.seconds }
+            let then = backup.map { Int(($0.seconds / 60).rounded()) }
+            watches[bus]?.nextBus = backup?.vehicle.id
             // where it is: its next stop (the feed's, else the route's stop nearest it)
             let near = v.nextStopID.flatMap { detail.stops[$0] }
                 ?? detail.stops.values.min { Geo.distance(v.latitude, v.longitude, $0.lat, $0.lon) < Geo.distance(v.latitude, v.longitude, $1.lat, $1.lon) }

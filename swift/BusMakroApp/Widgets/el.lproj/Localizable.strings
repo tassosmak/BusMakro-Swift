@@ -28,7 +28,6 @@
 "Opens BusMakro's trip planner." = "Ανοίγει τη σχεδίαση διαδρομής του BusMakro.";
 "Open BusMakro" = "Άνοιγμα BusMakro";
 "Place in BusMakro" = "Σημείο στο BusMakro";
-"Open" = "Άνοιγμα";
 "Favourites" = "Αγαπημένα";
 "Nearby Stops" = "Κοντινές στάσεις";
 "Take Me to Work" = "Πήγαινέ με στη δουλειά";
@@ -41,6 +40,4 @@
 "Leave now" = "Φύγε τώρα";
 "Next stop: %@" = "Επόμενη στάση: %@";
 "then %lld min" = "μετά σε %lld λεπτά";
-"Stop Alert" = "Τέλος ειδοποίησης";
-"Stop Wake-up" = "Τέλος αφύπνισης";
-"Open" = "Άνοιγμα";
+"Alert me for the next one (%lld min)" = "Ειδοποίησέ με για το επόμενο (%lld λεπτά)";
