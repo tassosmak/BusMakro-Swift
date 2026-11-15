@@ -233,7 +233,19 @@ struct TrainCard: View {
     }
 }
 
-/// The metro and tram lines on the map (straight between stations: the feed has no track shapes).
+/// The tram lines' real tracks (RailShapes.json, from OpenStreetMap through tools/rail_shapes.py): STASY's
+/// feed has no shapes, and straight lines between tram stops cut across buildings and parks.
+/// The metro stays straight between stations (it runs underground).
+enum RailShapes {
+    static let all: [String: [CLLocationCoordinate2D]] = {
+        guard let url = Bundle.main.url(forResource: "RailShapes", withExtension: "json"),
+              let data = try? Data(contentsOf: url),
+              let raw = try? JSONDecoder().decode([String: [[Double]]].self, from: data) else { return [:] }
+        return raw.mapValues { $0.compactMap { $0.count == 2 ? CLLocationCoordinate2D(latitude: $0[0], longitude: $0[1]) : nil } }
+    }()
+}
+
+/// The metro and tram lines on the map: trams along their tracks, the metro straight between stations.
 struct RailMapLayer: MapContent {
     let rail: Rail
     let selected: String?
@@ -246,7 +258,7 @@ struct RailMapLayer: MapContent {
     var body: some MapContent {
         ForEach(rail.lines.filter { kinds.contains($0.kind) }) { line in
             if let dir = line.dirs.first {
-                let coords = dir.stations.compactMap { rail.stations[$0]?.coordinate }
+                let coords = RailShapes.all[line.id] ?? dir.stations.compactMap { rail.stations[$0]?.coordinate }
                 MapPolyline(coordinates: coords).stroke(line.tint.opacity(0.75), style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round))
             }
         }
