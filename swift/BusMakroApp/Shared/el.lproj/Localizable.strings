@@ -539,3 +539,8 @@
 "Shows OSETH's notices" = "Εμφανίζει τις ανακοινώσεις του ΟΣΕΘ";
 "Arrivals, routes, timetables and live buses from OASTH via the open-source staseis-rt project; notices and fares from OSETH; metro stations, tracks and accessibility © OpenStreetMap contributors. BusMakro is an independent app, not affiliated with OASTH, OSETH or THEMA." = "Αφίξεις, διαδρομές, δρομολόγια και λεωφορεία σε πραγματικό χρόνο από τον ΟΑΣΘ μέσω του ανοιχτού έργου staseis-rt· ανακοινώσεις και κόμιστρα από τον ΟΣΕΘ· σταθμοί, γραμμές και προσβασιμότητα του μετρό © συντελεστές OpenStreetMap. Το BusMakro είναι ανεξάρτητη εφαρμογή, χωρίς σχέση με τον ΟΑΣΘ, τον ΟΣΕΘ ή τη ΘΕΜΑ.";
 "70-min ticket" = "εισιτήριο 70 λεπτών";
+
+/* Long press on the map */
+"Plan a Trip Here" = "Διαδρομή ως εδώ";
+"Dropped Pin" = "Καρφίτσα";
+"%lld minutes walk to the stop" = "%lld λεπτά με τα πόδια ως τη στάση";

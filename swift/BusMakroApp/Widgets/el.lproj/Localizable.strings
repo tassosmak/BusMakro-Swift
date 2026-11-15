@@ -36,3 +36,5 @@
 "Opens BusMakro at your favourites, nearby stops, a trip home or to work, or search." = "Ανοίγει το BusMakro στα αγαπημένα, στις κοντινές στάσεις, σε διαδρομή για σπίτι ή δουλειά, ή στην αναζήτηση.";
 "arrive" = "άφιξη";
 "Step %lld of %lld" = "Βήμα %1$lld από %2$lld";
+"%lld minutes walk to the stop" = "%lld λεπτά με τα πόδια ως τη στάση";
+"%lld min" = "%lld λεπτά";

@@ -56,6 +56,8 @@ struct LineCard: View {
     let line: StopLine
     /// OASA has a notice about this line (a detour, closed stops): a ⚠︎ by its name.
     var alerted = false
+    /// One of your favourite lines (listed first at the stop): a star by its name.
+    var favourite = false
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
@@ -66,7 +68,8 @@ struct LineCard: View {
                     if !line.arrivalsMinutes.isEmpty { PulseDot(fast: due).offset(x: 4, y: -4) }  // official live time
                 }
             VStack(alignment: .leading, spacing: 3) {
-                ((alerted ? Text(Image(systemName: "exclamationmark.triangle.fill")).foregroundStyle(.orange) + Text(" ") : Text(""))
+                ((favourite ? Text(Image(systemName: "star.fill")).foregroundStyle(.yellow) + Text(" ") : Text(""))
+                    + (alerted ? Text(Image(systemName: "exclamationmark.triangle.fill")).foregroundStyle(.orange) + Text(" ") : Text(""))
                     + Text(Names.place(line.name, line.nameEnglish)))
                     .font(.scaled(13, .semibold)).lineLimit(typeSize.isAccessibilitySize ? 6 : 3)  // long route names wrap instead of being cut off
                 Text(next).font(.scaled(11)).foregroundStyle(.subtle).lineLimit(typeSize.isAccessibilitySize ? 5 : 2)  // "Scheduled · leaves the terminus 05:00 · in about 254 min" was cut
@@ -84,8 +87,8 @@ struct LineCard: View {
         .background(due ? Color.green.opacity(0.16) : .clear, in: RoundedRectangle(cornerRadius: Style.cardRadius))
         // "Line 040, Peiraias - Syntagma, in 3 minutes, live, then 9 minutes, 22 minutes"
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Speak.join([String(localized: "Line \(line.line)"), Names.place(line.name, line.nameEnglish),
-                                        alerted ? String(localized: "service notice") : nil]))
+        .accessibilityLabel(Speak.join([String(localized: "Line \(line.line)"), favourite ? String(localized: "Favourite") : nil,
+                                        Names.place(line.name, line.nameEnglish), alerted ? String(localized: "service notice") : nil]))
         .accessibilityValue(spoken)
     }
 

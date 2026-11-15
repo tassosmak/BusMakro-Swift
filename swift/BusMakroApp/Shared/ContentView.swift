@@ -40,6 +40,10 @@ struct ContentView: View {
     @AppStorage("showSuburban") private var showSuburban = true
     /// Hellenic Train's trains with a position now (the Proastiakos layer).
     @State private var trains: [SuburbanTrain] = []
+    /// A long press on the map: the pin, its name, and the "Plan a Trip Here" question.
+    @State private var droppedPin: CLLocationCoordinate2D?
+    @State private var droppedName = ""
+    @State private var showDropped = false
     @State private var camera: MapCameraPosition = .region(MKCoordinateRegion(
         center: CLLocationCoordinate2D(latitude: City.current.center.lat, longitude: City.current.center.lon),  // Syntagma (or the city's centre)
         span: MKCoordinateSpan(latitudeDelta: 0.012, longitudeDelta: 0.012)))
@@ -264,9 +268,70 @@ struct ContentView: View {
 
     /// 0 with the panel at the strip, 1 from the normal height up.
 
+    /// The map, with a long press dropping a pin to plan a trip to (anywhere, not only a stop).
     private var map: some View {
+        MapReader { proxy in
+            mapCore.modifier(MapLongPress { p in
+                guard model.screen == .home, let c = proxy.convert(p, from: .local) else { return }
+                drop(at: c)
+            })
+        }
+        .sensoryFeedback(.impact(weight: .medium), trigger: droppedPin.map { "\($0.latitude),\($0.longitude)" })
+        .confirmationDialog(droppedName, isPresented: $showDropped, titleVisibility: .visible) {
+            Button("Plan a Trip Here") {
+                if let p = droppedPin {
+                    model.searchActive = false
+                    model.pendingTrip = SavedTrip(from: nil, to: SavedTrip.Place(TripPlanner.Place(name: droppedName, lat: p.latitude, lon: p.longitude)))
+                    model.showTrip = true
+                }
+                droppedPin = nil
+            }
+            Button("Cancel", role: .cancel) { droppedPin = nil }
+        }
+    }
+
+    /// A long press on the map, beside MapKit's own gestures (a SwiftUI gesture never reached it:
+    /// MapKit takes the touch). UIKit's recogniser, iOS 18 on; iOS 17 has no long press.
+    struct MapLongPress: ViewModifier {
+        let action: (CGPoint) -> Void
+        func body(content: Content) -> some View {
+            #if os(iOS)
+            if #available(iOS 18.0, *) { content.gesture(Recognizer(action: action)) } else { content }
+            #else
+            content
+            #endif
+        }
+        #if os(iOS)
+        @available(iOS 18.0, *)
+        struct Recognizer: UIGestureRecognizerRepresentable {
+            let action: (CGPoint) -> Void
+            func makeUIGestureRecognizer(context: Context) -> UILongPressGestureRecognizer {
+                let g = UILongPressGestureRecognizer(); g.minimumPressDuration = 0.45; return g
+            }
+            func handleUIGestureRecognizerAction(_ g: UILongPressGestureRecognizer, context: Context) {
+                if g.state == .began { action(context.converter.localLocation) }
+            }
+        }
+        #endif
+    }
+
+    /// A pin where you pressed, named after the street there (Apple's reverse geocoding) once it's known.
+    private func drop(at c: CLLocationCoordinate2D) {
+        droppedPin = c
+        droppedName = String(localized: "Dropped Pin")
+        showDropped = true
+        Task {
+            let place = try? await CLGeocoder().reverseGeocodeLocation(CLLocation(latitude: c.latitude, longitude: c.longitude)).first
+            if let n = place?.name ?? place?.thoroughfare, droppedPin?.latitude == c.latitude { droppedName = n }
+        }
+    }
+
+    private var mapCore: some View {
         Map(position: $camera) {
             UserAnnotation()
+            if let p = droppedPin {
+                Marker(droppedName, systemImage: "mappin", coordinate: p).tint(.red)
+            }
             if case .line = model.screen, let d = model.lineDetail, let vid = model.variantID, let v = d.variants[vid] {
                 // the route on the roads, with a white casing (map.html's route-casing + route-line)
                 let coords = v.shape.map { CLLocationCoordinate2D(latitude: $0[0], longitude: $0[1]) }

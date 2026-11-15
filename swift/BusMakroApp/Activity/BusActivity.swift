@@ -12,6 +12,9 @@ struct BusActivityAttributes: ActivityAttributes {
         var arrival: Date
         /// Set once the bus is there (or the alert ended), for the last look before it closes.
         var arrived = false
+        /// Minutes on foot from you to the stop (an alert or a follow, not a ride): nil under 2 min or
+        /// over an hour, where it says nothing useful.
+        var walkMinutes: Int? = nil
     }
 
     let line: String

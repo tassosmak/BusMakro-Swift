@@ -39,7 +39,11 @@ struct BusLiveActivity: Widget {
                 DynamicIslandExpandedRegion(.bottom) {
                     VStack(alignment: .leading, spacing: 6) {
                         Text(ctx.attributes.riding ? String(localized: "Get off at \(ctx.attributes.stopName)") : ctx.attributes.stopName).font(.headline).lineLimit(1)
-                        StopsBar(state: ctx.state, alertAt: ctx.attributes.alertAt)
+                        HStack {
+                            StopsBar(state: ctx.state, alertAt: ctx.attributes.alertAt)
+                            Spacer(minLength: 4)
+                            WalkLabel(state: ctx.state)
+                        }
                     }
                 }
             } compactLeading: {
@@ -66,7 +70,10 @@ private struct LockScreenView: View {
                 LineBadge(line: ctx.attributes.line)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(ctx.attributes.riding ? String(localized: "Get off at \(ctx.attributes.stopName)") : ctx.attributes.stopName).font(.headline).lineLimit(1)
-                    Text("Bus \(ctx.attributes.bus)").font(.caption).foregroundStyle(.secondary)
+                    HStack(spacing: 6) {
+                        Text("Bus \(ctx.attributes.bus)").font(.caption).foregroundStyle(.secondary)
+                        WalkLabel(state: ctx.state)
+                    }
                 }
                 Spacer()
                 Countdown(state: ctx.state, stale: ctx.isStale).font(.system(size: 26, weight: .bold, design: .rounded))
@@ -93,6 +100,20 @@ private struct Countdown: View {
             let m = max(1, Int((state.arrival.timeIntervalSinceNow / 60).rounded(.up)))
             Text("\(m)'").monospacedDigit()
                 .accessibilityLabel(m == 1 ? Text("in 1 minute") : Text("in \(m) minutes"))  // not "4 apostrophe"
+        }
+    }
+}
+
+/// "🚶 6 min" to the stop you're waiting at; orange when the bus gets there first ("leave now").
+private struct WalkLabel: View {
+    let state: BusActivityAttributes.ContentState
+    var body: some View {
+        if let w = state.walkMinutes, !state.arrived {
+            let tight = state.arrival.timeIntervalSinceNow / 60 <= Double(w)
+            Label { Text("\(w) min") } icon: { Image(systemName: "figure.walk") }
+                .font(.caption.weight(.semibold)).labelStyle(.titleAndIcon)
+                .foregroundStyle(tight ? Color.orange : .secondary)
+                .accessibilityLabel(Text("\(w) minutes walk to the stop"))
         }
     }
 }

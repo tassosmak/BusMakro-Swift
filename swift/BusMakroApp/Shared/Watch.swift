@@ -85,6 +85,14 @@ extension Model {
         AccessibilityNotification.Announcement(String(localized: "You'll be notified when this bus is \(Speak.stops(n))")).post()
     }
 
+    /// Minutes on foot from you to a stop (streets aren't straight: ×1.3, at 80 m a minute); nil
+    /// without a fix, under 2 minutes (you're there) or over an hour (you're not walking it).
+    func walkMinutes(to s: LineDetail.StopInfo?) -> Int? {
+        guard let s, let u = userLocation else { return nil }
+        let m = Int((Geo.distance(u.latitude, u.longitude, s.lat, s.lon) * 1.3 / 80).rounded())
+        return (2...60).contains(m) ? m : nil
+    }
+
     /// Compare watched buses in a fresh response; notify (once) when one is close enough.
     func checkWatches(line: String, vehicles: [Vehicle], detail: LineDetail? = nil) {
         guard let detail = detail ?? lineDetail else { return }
@@ -112,7 +120,7 @@ extension Model {
                 continue
             }
             watches[bus]?.lastAway = a.stopsAway
-            LiveBus.update(bus, watch: w, stopsAway: a.stopsAway, seconds: a.seconds)
+            LiveBus.update(bus, watch: w, stopsAway: a.stopsAway, seconds: a.seconds, walk: walkMinutes(to: detail.stops[w.stop]))
             if w.kind == .ride {
                 // one stop before: "your stop is next"; then at the stop itself: "this is your stop"
                 if a.stopsAway == 1 && !w.notified {
@@ -224,9 +232,10 @@ enum LiveBus {
     }
 
     /// Start the activity on the first reading, then update it.
-    static func update(_ bus: String, watch w: BusWatch, stopsAway: Int, seconds: Double) {
+    static func update(_ bus: String, watch w: BusWatch, stopsAway: Int, seconds: Double, walk: Int? = nil) {
         #if os(iOS)
-        let state = BusActivityAttributes.ContentState(stopsAway: stopsAway, arrival: Date().addingTimeInterval(max(0, seconds)))
+        var state = BusActivityAttributes.ContentState(stopsAway: stopsAway, arrival: Date().addingTimeInterval(max(0, seconds)))
+        state.walkMinutes = w.kind == .ride ? nil : walk
         let content = ActivityContent(state: state, staleDate: Date().addingTimeInterval(60))  // the minutes go out of date after a minute
         if let a = activities[bus] {
             Task { await a.update(content) }

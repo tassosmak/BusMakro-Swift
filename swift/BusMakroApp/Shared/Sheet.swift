@@ -439,12 +439,15 @@ struct PanelContent: View {
                     .accessibilityLabel(Speak.join([stop.title, String(localized: "Stop \(stop.id)")])).heading()
             }
             if let at = model.stopLinesSaved { SavedTimesNote(at: at) }
-            if let lines = model.stopLines, !lines.isEmpty {
+            if let all = model.stopLines, !all.isEmpty {
+                // your favourite lines first (in the order they come), then the rest as before
+                let favs = Set(model.favouriteLines)
+                let lines = all.filter { favs.contains($0.line) } + all.filter { !favs.contains($0.line) }
                 ScrollView {
                     LazyVStack(spacing: 6) {
                         ForEach(model.alerts(for: lines.map(\.line))) { AlertCard(alert: $0, onHide: { model.hide($0) }) }
                         ForEach(Array(lines.enumerated()), id: \.element.id) { i, line in
-                            Button { withAnimation { model.openLine(line.line, at: stop) } } label: { LineCard(line: line, alerted: !model.alerts(for: [line.line]).isEmpty) }
+                            Button { withAnimation { model.openLine(line.line, at: stop) } } label: { LineCard(line: line, alerted: !model.alerts(for: [line.line]).isEmpty, favourite: favs.contains(line.line)) }
                                 .buttonStyle(.plain)
                                 .appearing(i)
                         }
