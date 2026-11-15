@@ -612,8 +612,13 @@ struct TimetableList: View {
         if !times.isEmpty {
             // another day's timetable: all times plain, no "next"
             let now = today ? Date() : .distantPast
-            let next = today ? times.first { $0 >= now } : nil
+            let missed = estimated ? [] : model.missed(times)
+            let next = today ? times.first { $0 >= now && !missed.contains($0) } : nil
             header(String(localized: "From \(Names.place(place, ""))"))
+            if !missed.isEmpty {
+                Text("Struck out: no bus ran it today (from the live feed).")
+                    .font(.scaled(10)).foregroundStyle(.subtle)
+            }
             if estimated {
                 Text("About: OASA lists only the start's times; these add the usual ride time to here.")
                     .font(.scaled(10)).foregroundStyle(.subtle)
@@ -627,16 +632,17 @@ struct TimetableList: View {
                 let row = rows[Int(rid.split(separator: "#").last!)!]
                 HStack(spacing: 0) {
                     ForEach(row, id: \.self) { t in
-                        let isNext = t == next
+                        let isNext = t == next, didntRun = missed.contains(t)
                         Text(Self.fmt.string(from: t))
                             .font(Style.rounded(15, isNext ? .bold : .regular))
+                            .strikethrough(didntRun, color: .red)
                             .foregroundStyle(isNext ? Color.liveText : t < now ? Color.subtle.opacity(0.75) : Color.primary)  // gone, but still readable (0.35 was too faint)
                             .lineLimit(1).minimumScaleFactor(0.8)
                             .frame(maxWidth: .infinity).frame(minHeight: 24).padding(.vertical, 2)
                             .background(isNext ? Color.green.opacity(0.22) : .clear, in: Capsule())
                             .padding(.horizontal, 4)
                             .accessibilityLabel(Speak.time(t))
-                            .accessibilityValue(isNext ? String(localized: "next departure") : t < now ? String(localized: "departed") : "")
+                            .accessibilityValue(isNext ? String(localized: "next departure") : didntRun ? String(localized: "cancelled, no bus ran it") : t < now ? String(localized: "departed") : "")
                     }
                     ForEach(0..<(per - row.count), id: \.self) { _ in Color.clear.frame(maxWidth: .infinity) }
                 }

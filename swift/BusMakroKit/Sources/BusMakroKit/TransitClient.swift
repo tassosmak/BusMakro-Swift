@@ -12,7 +12,7 @@ public struct TransitClient: Sendable {
     /// How long to wait for athens-transit-rt before turning to OASA.
     static let patience: TimeInterval = 8
 
-    private func get<T: Decodable>(_ url: URL, as: T.Type) async throws -> T {
+    func get<T: Decodable>(_ url: URL, as: T.Type) async throws -> T {
         // never from the phone's cache: the server says keep answers 67 s, which froze live buses
         // for a minute however often we asked
         let (data, resp) = try await session.data(for: URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: Self.patience))

@@ -512,3 +512,7 @@
 "%@ from %@, %@, get off at %@" = "%1$@ από %2$@, %3$@, κατέβα στο %4$@";
 "%@ · %lld min · get off at %@" = "%1$@ · %2$lld λεπ. · αποβίβαση στη στάση %3$@";
 "At %@ · %@" = "Στο %1$@ · %2$@";
+
+/* Cancelled runs in the timetable */
+"Struck out: no bus ran it today (from the live feed)." = "Διαγραμμένες: κανένα λεωφορείο δεν τις εκτέλεσε σήμερα (από τα ζωντανά δεδομένα).";
+"cancelled, no bus ran it" = "ακυρώθηκε, κανένα λεωφορείο δεν το εκτέλεσε";

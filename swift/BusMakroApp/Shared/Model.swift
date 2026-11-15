@@ -51,6 +51,8 @@ final class Model: NSObject, CLLocationManagerDelegate {
     var lineStop: String?          // the stop the line was opened at (selected)
     private var lineTask: Task<Void, Never>?
     var timetable: (line: String, variants: [Timetable])?
+    /// Today's runs of the line on screen as the live feed saw them (which departures never ran).
+    var lineRuns: (line: String, runs: LineRuns)?
     /// The open line has no route anywhere (not running: Χ80 outside the summer), not "loading".
     var lineMissing = false
     var stopIndex: StopIndex? {
@@ -512,6 +514,12 @@ final class Model: NSObject, CLLocationManagerDelegate {
             if case .line(id, _) = screen { timetable = (id, out) }
             return
         }
+        if Flags.on(.missedRuns), lineRuns?.line != id {
+            Task { [weak self] in
+                guard let r = try? await TransitClient().runs(line: id) else { return }
+                if case .line(id, _) = self?.screen { self?.lineRuns = (id, r) }
+            }
+        }
         let day: String? = weekday == nil ? nil : OASAClient.day(for: weekday!, in: timetableDays)?.code
         if lineCodes == nil { lineCodes = try? await oasa.lineCodes() }
         if masterCodes == nil { masterCodes = try? await oasa.masterCodes() }
@@ -548,6 +556,12 @@ final class Model: NSObject, CLLocationManagerDelegate {
             out = await oasa.timetable(line: id, codes: lineCodes ?? [:])
         }
         if case .line(id, _) = screen, timetableDay == (day ?? timetableDay) { timetable = (id, out) }
+    }
+
+    /// Today's departures among `times` that no bus ran (empty on another day, or without the feed).
+    func missed(_ times: [Date]) -> Set<Date> {
+        guard Flags.on(.missedRuns), timetableIsToday, case .line(let id, _) = screen, let r = lineRuns, r.line == id else { return [] }
+        return r.runs.missed(times)
     }
 
     /// Whether the chosen day is today (only then is there a "next" departure).
