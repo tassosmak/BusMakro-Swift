@@ -55,7 +55,7 @@ struct ContentView: View {
     var body: some View {
         GeometryReader { geo in
             ZStack(alignment: .bottom) {
-                map
+                map.accessibilitySortPriority(-1)  // VoiceOver: the search, panel and buttons first, the map's pins last
                 NativeTabs(model: model, panel: panel)  // under the map buttons, which stay tappable
                 VStack(spacing: 8) {
                     topArea.overlay(alignment: .top) { zoomHintView }  // outside the bars' fade
@@ -68,7 +68,9 @@ struct ContentView: View {
                 .padding(.top, 4)                  // right under the status bar
                 .padding(.bottom, Style.panelInset) // the panel hugs the screen's bottom corners
                 .ignoresSafeArea(.container, edges: .bottom)  // measured from the screen edge, not the home indicator
+                .accessibilitySortPriority(1)
             }
+            .accessibilityElement(children: .contain)
         }
         .overlay { SideMenu(open: $menuOpen, onMetroMap: { model.showMetroMap = true }, onSettings: { model.showSettings = true }, onTrip: { model.showTrip = true }, onPlace: { model.takeMe(to: $0) }, trips: Flags.on(.savedTrips) ? model.savedTrips : [], onSavedTrip: { t in model.searchActive = false; model.pendingTrip = t; model.showTrip = true }, onDebug: { showDebug = true }) }
         .ignoresSafeArea(.keyboard)

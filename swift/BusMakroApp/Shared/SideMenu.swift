@@ -28,7 +28,7 @@ struct SideMenu: View {
             VStack(alignment: .leading, spacing: 0) {
                 // app info
                 HStack(spacing: 14) {
-                    Image("Logo").resizable().frame(width: 56, height: 56)
+                    Image("Logo").resizable().frame(width: 56, height: 56).accessibilityHidden(true)
                         .clipShape(RoundedRectangle(cornerRadius: Style.controlRadius, style: .continuous))
                     VStack(alignment: .leading, spacing: 2) {
                         Text("BusMakro").font(.scaled(22, .bold, design: .rounded))
@@ -86,6 +86,9 @@ struct SideMenu: View {
                 })
         }
         .animation(.spring(response: 0.36, dampingFraction: 1), value: open)
+        .accessibilityHidden(!open)
+        .accessibilityAddTraits(open ? .isModal : [])  // open: VoiceOver stays in the menu
+        .accessibilityAction(.escape) { close() }  // two-finger scrub closes it
     }
 
     private func close() { open = false }
