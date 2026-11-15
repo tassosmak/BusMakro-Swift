@@ -15,13 +15,17 @@ Your daily commute, start to finish:
 • Lines browser: find any line by type: trolleys, express, airport, night
 • Control Center buttons, new Home Screen widgets and Siri shortcuts
 • Exact metro and tram times
-• A new design: a panel that folds into a small pill, and the same clean tabs everywhere
+• Tram lines drawn along their real tracks
+• A new Liquid Glass design: a panel that folds into a small pill
 
 Fixes:
 • Follow this trip catches up after the metro, where there's no GPS
 • Fares no longer count from your front door
-• Clearer live and timetable times in light mode
-• Many smaller fixes and smoother animations
+• Service notices that name no line numbers (like the Polytechnic anniversary changes) now show and notify
+• Timetables readable with large and bold text; clearer times and captions
+• Better VoiceOver: the panel and stops come before the map's pins
+• A faster, smoother map
+• Many smaller fixes
 
 ## Ελληνικά
 
@@ -36,10 +40,14 @@ Fixes:
 • Όλες οι γραμμές ανά είδος: τρόλεϊ, express, αεροδρόμιο, νυχτερινές
 • Κουμπιά στο Κέντρο ελέγχου, νέα widgets και συντομεύσεις Siri
 • Ακριβείς ώρες μετρό και τραμ
-• Νέος σχεδιασμός: ένα πάνελ που μαζεύει σε μικρό χάπι, και ίδιες καρτέλες παντού
+• Οι γραμμές τραμ σχεδιάζονται πάνω στις πραγματικές τους γραμμές
+• Νέος σχεδιασμός Liquid Glass: ένα πάνελ που μαζεύει σε μικρό χάπι
 
 Διορθώσεις:
 • Το «Ακολούθησε τη διαδρομή» συνεχίζει σωστά μετά το μετρό, όπου δεν υπάρχει GPS
 • Τα κόμιστρα δεν μετράνε πια από την πόρτα σου
-• Πιο ευανάγνωστες ώρες στη φωτεινή εμφάνιση
-• Πολλές μικρότερες διορθώσεις και πιο ομαλά εφέ
+• Οι ανακοινώσεις χωρίς αριθμούς γραμμών (όπως οι αλλαγές για την επέτειο του Πολυτεχνείου) εμφανίζονται και ειδοποιούν
+• Ευανάγνωστα δρομολόγια με μεγάλα και έντονα γράμματα· πιο καθαρές ώρες και σημειώσεις
+• Καλύτερο VoiceOver: πρώτα το πάνελ και οι στάσεις, μετά οι πινέζες του χάρτη
+• Πιο γρήγορος, πιο ομαλός χάρτης
+• Πολλές μικρότερες διορθώσεις
