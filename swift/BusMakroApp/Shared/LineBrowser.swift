@@ -188,47 +188,85 @@ struct NoticesSheet: View {
     }
 }
 
-/// The notices by day: the next two weeks, each day with the notices about it (OASA's and the
-/// metro and tram's), from the days their titles name; the ones naming no day under "Now".
+/// The notices as a calendar: a strip of the next two weeks, a dot under each day with notices (red
+/// for a strike), and the chosen day's notices under it (today at first). The ones naming no day
+/// are listed with today.
 struct NoticesCalendar<Cards: View>: View {
     let alerts: [ServiceAlert]
     let cards: ([ServiceAlert]) -> Cards
+    @State private var chosen = 0
+    @Environment(\.dynamicTypeSize) private var typeSize
 
-    private var days: [(day: Date, alerts: [ServiceAlert])] {
-        var cal = Calendar(identifier: .gregorian); cal.timeZone = OASAClient.athens
+    private var cal: Calendar { var c = Calendar(identifier: .gregorian); c.timeZone = OASAClient.athens; return c }
+    private var days: [Date] {
         let today = cal.startOfDay(for: Date())
-        return (0..<14).compactMap { i in
-            let d = cal.date(byAdding: .day, value: i, to: today)!
-            let on = alerts.filter { a in a.days.contains { cal.isDate($0, inSameDayAs: d) } }
-            return on.isEmpty ? nil : (d, on.sorted { $0.strike && !$1.strike })
-        }
+        return (0..<14).map { cal.date(byAdding: .day, value: $0, to: today)! }
+    }
+    private func on(_ d: Date) -> [ServiceAlert] {
+        alerts.filter { a in a.days.contains { cal.isDate($0, inSameDayAs: d) } }.sorted { $0.strike && !$1.strike }
     }
 
     var body: some View {
+        let ds = days
         let undated = alerts.filter { $0.days.isEmpty }
-        let byDay = days
-        VStack(alignment: .leading, spacing: 8) {
-            if byDay.isEmpty && undated.isEmpty {
-                Text("No notices right now.").font(.scaled(13)).foregroundStyle(.secondary).padding(.top, 30).frame(maxWidth: .infinity)
+        let picked = on(ds[chosen])
+        VStack(alignment: .leading, spacing: 10) {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 6) {
+                    ForEach(ds.indices, id: \.self) { i in dayChip(ds[i], index: i) }
+                }
+                .padding(.horizontal, 2).padding(.vertical, 2)
             }
-            ForEach(byDay, id: \.day) { d in
-                header(Calendar.current.isDateInToday(d.day) ? String(localized: "Today") :
-                       Calendar.current.isDateInTomorrow(d.day) ? String(localized: "Tomorrow") : noticeDayName.string(from: d.day).capitalized)
-                cards(d.alerts)
+            Text(title(ds[chosen])).textCase(.uppercase).font(.scaled(11, .semibold)).foregroundStyle(.subtle).heading()
+            if picked.isEmpty && (chosen != 0 || undated.isEmpty) {
+                Text(chosen == 0 ? "Nothing announced for today." : "Nothing announced for this day.")
+                    .font(.scaled(13)).foregroundStyle(.secondary).padding(.vertical, 18).frame(maxWidth: .infinity)
             }
-            if !undated.isEmpty {
-                header(String(localized: "Now, no date given"))
+            cards(picked)
+            if chosen == 0 && !undated.isEmpty {
+                Text("In force now, no date given").textCase(.uppercase).font(.scaled(11, .semibold)).foregroundStyle(.subtle)
+                    .padding(.top, 6).heading()
                 cards(undated)
             }
         }
+        .animation(.smooth(duration: 0.2), value: chosen)
     }
 
-    private func header(_ t: String) -> some View {
-        Text(t).textCase(.uppercase).font(.scaled(11, .semibold)).foregroundStyle(.subtle).padding(.top, 6).heading()
+    private func title(_ d: Date) -> String {
+        cal.isDateInToday(d) ? String(localized: "Today") : cal.isDateInTomorrow(d) ? String(localized: "Tomorrow")
+            : noticeDayName.string(from: d).capitalized
+    }
+
+    /// "Tu / 17" with a dot under it when something is announced for the day.
+    private func dayChip(_ d: Date, index i: Int) -> some View {
+        let list = on(d), selected = i == chosen
+        let dot: Color? = list.contains(where: \.strike) ? .red : list.isEmpty ? nil : .orange
+        return Button { chosen = i } label: {
+            VStack(spacing: 3) {
+                Text(noticeWeekday.string(from: d)).font(.scaled(11, .semibold))
+                    .foregroundStyle(selected ? Color.white.opacity(0.85) : Color.secondary)
+                Text(noticeDayNumber.string(from: d)).font(.scaled(17, .bold, design: .rounded))
+                    .foregroundStyle(selected ? Color.white : Color.primary)
+                Circle().fill(dot ?? .clear).frame(width: 6, height: 6)
+            }
+            .frame(minWidth: typeSize.isAccessibilitySize ? 64 : 44).padding(.vertical, 8).padding(.horizontal, 4)
+            .background(selected ? Color.accentColor : Color.subtleFill, in: RoundedRectangle(cornerRadius: Style.controlRadius, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(title(d)))
+        .accessibilityValue(Text(list.isEmpty ? String(localized: "no notices") : list.contains(where: \.strike) ? String(localized: "strike") : String(localized: "\(list.count) notices")))
+        .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
     }
 }
 
 /// "Τρίτη 17 Νοεμβρίου" / "Tuesday 17 November" for the calendar's days.
 private let noticeDayName: DateFormatter = {
     let f = DateFormatter(); f.setLocalizedDateFormatFromTemplate("EEEE d MMMM"); f.timeZone = OASAClient.athens; return f
+}()
+
+private let noticeWeekday: DateFormatter = {
+    let f = DateFormatter(); f.setLocalizedDateFormatFromTemplate("EEE"); f.timeZone = OASAClient.athens; return f
+}()
+private let noticeDayNumber: DateFormatter = {
+    let f = DateFormatter(); f.dateFormat = "d"; f.timeZone = OASAClient.athens; return f
 }()

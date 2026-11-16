@@ -558,3 +558,9 @@
 "Today" = "Σήμερα";
 "Tomorrow" = "Αύριο";
 "View" = "Προβολή";
+"Nothing announced for today." = "Τίποτα ανακοινωμένο για σήμερα.";
+"Nothing announced for this day." = "Τίποτα ανακοινωμένο για αυτή τη μέρα.";
+"In force now, no date given" = "Ισχύουν τώρα, χωρίς ημερομηνία";
+"no notices" = "καμία ανακοίνωση";
+"strike" = "απεργία";
+"%lld notices" = "%lld ανακοινώσεις";
