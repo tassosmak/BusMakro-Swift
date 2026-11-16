@@ -44,7 +44,7 @@ struct BusLiveActivity: Widget {
                 }
                 DynamicIslandExpandedRegion(.bottom) {
                     ZStack(alignment: .leading) {
-                        RouteMap(file: ctx.state.mapFile, width: 170)
+                        RouteMap(file: ctx.state.mapFile, width: 190, soft: true)
                         VStack(alignment: .leading, spacing: 0) {
                             Countdown(state: ctx.state, stale: ctx.isStale)
                                 .font(.system(size: 40, weight: .heavy, design: .rounded))
@@ -118,6 +118,9 @@ private struct LockScreenView: View {
 private struct RouteMap: View {
     let file: String?
     let width: CGFloat
+    /// In the Dynamic Island: rounded and fading out on every side, so it melts into the island's
+    /// black instead of sitting in it as a rectangle (on the Lock Screen it fills the card's right).
+    var soft = false
     private var image: UIImage? {
         guard let file, let dir = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "group.com.tassosmak.busmakro") else { return nil }
         return UIImage(contentsOfFile: dir.appendingPathComponent("LiveMaps").appendingPathComponent(file).path)
@@ -126,11 +129,21 @@ private struct RouteMap: View {
         if let image {
             Image(uiImage: image).resizable().scaledToFill()
                 .frame(width: width).frame(maxHeight: .infinity).clipped()
-                .overlay {
-                    LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black.opacity(0.85), location: 0.18),
-                                           .init(color: .black.opacity(0), location: 0.62)],
+                // fading in from the left (the text's side); in the island also at the top, bottom and right
+                .mask {
+                    LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black.opacity(0.15), location: 0.18),
+                                           .init(color: .black, location: soft ? 0.55 : 0.62),
+                                           .init(color: .black, location: soft ? 0.82 : 1), .init(color: soft ? .clear : .black, location: 1)],
                                    startPoint: .leading, endPoint: .trailing)
+                    .mask {
+                        if soft {
+                            LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.28),
+                                                   .init(color: .black, location: 0.72), .init(color: .clear, location: 1)],
+                                           startPoint: .top, endPoint: .bottom)
+                        } else { Color.black }
+                    }
                 }
+                .clipShape(RoundedRectangle(cornerRadius: soft ? 22 : 0, style: .continuous))
                 .frame(maxWidth: .infinity, alignment: .trailing)
                 .accessibilityHidden(true)
         }
