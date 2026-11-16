@@ -548,3 +548,13 @@
 "It reaches %@ in %lld min; the walk is %lld min." = "Φτάνει στη στάση %@ σε %lld λεπτά· το περπάτημα είναι %lld λεπτά.";
 "Recent stop %@" = "Πρόσφατη στάση %@";
 "No bus on its way now" = "Κανένα λεωφορείο καθ' οδόν τώρα";
+
+/* Notices calendar, STASY */
+"List" = "Λίστα";
+"Calendar" = "Ημερολόγιο";
+"Now, no date given" = "Τώρα, χωρίς ημερομηνία";
+"Metro · Tram · %@ · tap to read" = "Μετρό · Τραμ · %@ · πάτησε για ανάγνωση";
+"STRIKE · Metro · Tram · %@ · tap to read" = "ΑΠΕΡΓΙΑ · Μετρό · Τραμ · %@ · πάτησε για ανάγνωση";
+"Today" = "Σήμερα";
+"Tomorrow" = "Αύριο";
+"View" = "Προβολή";

@@ -13,6 +13,7 @@ struct BusMakroApp: App {
         CityBus.slug = UserDefaults.standard.string(forKey: "citybusCity") ?? "patra"
         City.current = Flags.on(.citybus) ? .citybus : Flags.on(.thessaloniki) ? .thessaloniki : .athens
         Movement.feedGliding = Flags.on(.feedGliding)
+        CloudSync.shared.start()  // favourites on all your devices (iCloud)
         if Flags.on(.tips) { try? Tips.configure([.displayFrequency(.immediate)]) }
         RatingPrompt.noteUse()
         Diagnostics.shared.start()

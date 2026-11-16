@@ -125,10 +125,19 @@ struct NoticesSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     private static let day: DateFormatter = { let f = DateFormatter(); f.dateFormat = "dd/MM"; return f }()
+    @AppStorage("noticesCalendar") private var calendar = false
 
     var body: some View {
         NavigationStack {
             ScrollView {
+                Picker("View", selection: $calendar) {
+                    Text("List").tag(false)
+                    Text("Calendar").tag(true)
+                }
+                .pickerStyle(.segmented).padding(.horizontal, Style.gap).padding(.top, 4)
+                if calendar {
+                    NoticesCalendar(alerts: model.allAlerts, cards: { cards($0) }).padding(Style.gap)
+                } else {
                 VStack(alignment: .leading, spacing: 8) {
                     group(nil, model.networkAlerts)
                     group(String(localized: "Your lines"), model.yourLineAlerts)
@@ -148,6 +157,7 @@ struct NoticesSheet: View {
                 }
                 .padding(Style.gap)
                 .animation(.spring(response: 0.35, dampingFraction: 0.9), value: (model.badgeAlerts + model.otherLineAlerts).map(\.id))
+                }
             }
             .onAppear { model.watchedLines = AlertNotices.watchedLines() }  // favourites may have changed
             .navigationTitle("Service Notices")
@@ -166,7 +176,7 @@ struct NoticesSheet: View {
         }
     }
 
-    private func cards(_ alerts: [ServiceAlert]) -> some View {
+    func cards(_ alerts: [ServiceAlert]) -> some View {
         ForEach(alerts) { a in
             AlertCard(alert: a, onHide: { model.hide($0) }, onLine: { line in
                 dismiss()
@@ -177,3 +187,48 @@ struct NoticesSheet: View {
         }
     }
 }
+
+/// The notices by day: the next two weeks, each day with the notices about it (OASA's and the
+/// metro and tram's), from the days their titles name; the ones naming no day under "Now".
+struct NoticesCalendar<Cards: View>: View {
+    let alerts: [ServiceAlert]
+    let cards: ([ServiceAlert]) -> Cards
+
+    private var days: [(day: Date, alerts: [ServiceAlert])] {
+        var cal = Calendar(identifier: .gregorian); cal.timeZone = OASAClient.athens
+        let today = cal.startOfDay(for: Date())
+        return (0..<14).compactMap { i in
+            let d = cal.date(byAdding: .day, value: i, to: today)!
+            let on = alerts.filter { a in a.days.contains { cal.isDate($0, inSameDayAs: d) } }
+            return on.isEmpty ? nil : (d, on.sorted { $0.strike && !$1.strike })
+        }
+    }
+
+    var body: some View {
+        let undated = alerts.filter { $0.days.isEmpty }
+        let byDay = days
+        VStack(alignment: .leading, spacing: 8) {
+            if byDay.isEmpty && undated.isEmpty {
+                Text("No notices right now.").font(.scaled(13)).foregroundStyle(.secondary).padding(.top, 30).frame(maxWidth: .infinity)
+            }
+            ForEach(byDay, id: \.day) { d in
+                header(Calendar.current.isDateInToday(d.day) ? String(localized: "Today") :
+                       Calendar.current.isDateInTomorrow(d.day) ? String(localized: "Tomorrow") : noticeDayName.string(from: d.day).capitalized)
+                cards(d.alerts)
+            }
+            if !undated.isEmpty {
+                header(String(localized: "Now, no date given"))
+                cards(undated)
+            }
+        }
+    }
+
+    private func header(_ t: String) -> some View {
+        Text(t).textCase(.uppercase).font(.scaled(11, .semibold)).foregroundStyle(.subtle).padding(.top, 6).heading()
+    }
+}
+
+/// "Τρίτη 17 Νοεμβρίου" / "Tuesday 17 November" for the calendar's days.
+private let noticeDayName: DateFormatter = {
+    let f = DateFormatter(); f.setLocalizedDateFormatFromTemplate("EEEE d MMMM"); f.timeZone = OASAClient.athens; return f
+}()

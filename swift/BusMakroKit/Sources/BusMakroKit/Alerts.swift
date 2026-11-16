@@ -10,6 +10,11 @@ public struct ServiceAlert: Identifiable, Hashable, Sendable, Codable {
     public let date: Date
     public let lines: Set<String>
     public let strike: Bool
+    /// Who posted it: nil for OASA (buses, trolleys), "stasy" for the metro and tram.
+    public var source: String? = nil
+
+    /// The days it is about (from its title: "Τρίτη 17 Νοεμβρίου", "17/11"), or none it names.
+    public var days: [Date] { Alerts.dates(in: title, posted: date) }
 }
 
 public enum Alerts {
@@ -104,6 +109,8 @@ public enum Alerts {
                 out.append(ServiceAlert(title: item.title, link: item.link, date: item.date, lines: lines, strike: strike))
             }
         }
+        // the metro and tram's own notices (STASY), with OASA's
+        out += await STASYNotices.fetch(now: now).filter { s in !out.contains { $0.title == s.title } }
         // no signal: the alerts from last time (still the ones you'd want to know about underground)
         guard reached else { return saved() }
         let sorted = out.sorted { $0.date > $1.date }

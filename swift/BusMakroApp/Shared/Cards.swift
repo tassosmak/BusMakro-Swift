@@ -220,7 +220,7 @@ struct AlertCard: View {
     private var face: some View {
         let tint: Color = alert.strike ? .red : .orange
         return HStack(alignment: .top, spacing: 12) {
-            Image(systemName: alert.strike ? "xmark.octagon.fill" : "exclamationmark.triangle.fill")
+            Image(systemName: alert.strike ? "xmark.octagon.fill" : alert.source == "stasy" ? "tram.fill.tunnel" : "exclamationmark.triangle.fill")
                 .font(.scaled(18)).foregroundStyle(tint).padding(.top, 2)
             VStack(alignment: .leading, spacing: 4) {
                 Text(alert.title).font(.scaled(12, .semibold)).lineLimit(2).multilineTextAlignment(.leading)
@@ -259,6 +259,9 @@ struct AlertCard: View {
 
     private var meta: String {
         let date = Self.day.string(from: alert.date)
+        if alert.source == "stasy" {  // the metro and tram's: dated the day it's about
+            return alert.strike ? String(localized: "STRIKE · Metro · Tram · \(date) · tap to read") : String(localized: "Metro · Tram · \(date) · tap to read")
+        }
         if alert.strike { return String(localized: "STRIKE · posted \(date) · tap to read") }
         if alert.lines.isEmpty { return String(localized: "\(date) · whole network · tap to read") }
         let ls = alert.lines.sorted()

@@ -112,8 +112,17 @@ final class Model: NSObject, CLLocationManagerDelegate {
     private let oasa = OASAClient(), transit = TransitClient()
     private let location = CLLocationManager()
 
-    /// The app's model, for the Live Activity's buttons (their intents run in the app).
+    /// The app's model, for what happens outside it (iCloud bringing in another device's favourites).
     static weak var live: Model?
+
+    /// Favourites, nicknames and saved trips again from storage (another device changed them).
+    func reloadSaved() {
+        favourites = Model.loadStops("favorites")
+        favouriteLines = UserDefaults.standard.stringArray(forKey: City.current.key("favoriteLines")) ?? []
+        Nicknames.all = UserDefaults.standard.dictionary(forKey: "nicknames") as? [String: String] ?? [:]
+        nicknames = Nicknames.all
+        savedTrips = SavedTrips.load()
+    }
 
     override init() {
         super.init()
@@ -204,6 +213,8 @@ final class Model: NSObject, CLLocationManagerDelegate {
     var otherLineAlerts: [ServiceAlert] { shownAlerts.filter { !$0.lines.isEmpty && $0.lines.isDisjoint(with: watchedLines) } }
     /// What the ⚠ button counts: the whole network's notices and your lines'.
     var badgeAlerts: [ServiceAlert] { networkAlerts + yourLineAlerts }
+    /// Every notice shown (OASA's and STASY's), for the calendar.
+    var allAlerts: [ServiceAlert] { shownAlerts }
     func alerts(for lines: [String]) -> [ServiceAlert] { shownAlerts.filter { !$0.lines.isDisjoint(with: lines) } }
 
     /// The notices you swiped away ("doesn't affect me"): hidden everywhere until shown again in Settings.
