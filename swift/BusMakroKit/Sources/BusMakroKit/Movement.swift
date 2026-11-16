@@ -118,19 +118,6 @@ public enum Movement {
         return a.off < 40 && abs(gap) < 400 ? gap : 0
     }
 
-    /// The stretch of a route's shape from a bus to a stop ([latitude, longitude] pairs), both ends
-    /// on the road; nil when the bus isn't on this route or is past the stop.
-    public static func slice(_ shape: [[Double]], from bus: (Double, Double), to stop: (Double, Double)) -> [[Double]]? {
-        guard let r = make(shape) else { return nil }
-        let a = along(r, bus), b = along(r, stop)
-        guard a.off < 150, b.off < 80, a.d < b.d else { return nil }
-        var out = [[point(r, at: a.d).0, point(r, at: a.d).1]]
-        for (i, p) in r.pts.enumerated() where r.cum[i] > a.d && r.cum[i] < b.d { out.append([p.0, p.1]) }
-        let e = point(r, at: b.d)
-        out.append([e.0, e.1])
-        return out
-    }
-
     /// How far along the new route to hold a marker drawn at `drawn` (0 = don't hold).
     public static func hold(drawn: (Double, Double), on r: Route?) -> Double {
         guard let r else { return 0 }
