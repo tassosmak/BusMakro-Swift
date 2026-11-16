@@ -58,31 +58,42 @@
 
 ---
 
-## 1.3: Liquid Glass (early 2027, plan)
+## 1.3: Thessaloniki, Apple Watch, small things (plan)
 
-### Headline
-- **Liquid Glass design** (built, behind its flag): glass panel, rows (bright top rim in light mode, a faint sheen in dark), glass line badges (yellow for trolleys), glass stop pins and buses, the map buttons and search bar blending together, rolling minutes
-  - [ ] Rows scrolled past the panel's bottom show outside it on iOS 27 (test with Xcode 27)
-  - [ ] Check the frame where the panel shrinks
-  - [ ] A last look in light and dark mode, with Reduce Transparency and Increase Contrast
+### Thessaloniki (built behind its flag; to finish)
+- [x] Buses: stops, arrivals with delays, live buses, timetables (staseis-rt)
+- [x] Metro lines 1 and 2: stations, tracks, how often and until when (THEMA's hours), in the trip planner
+- [x] OSETH notices (⚠, line banners, notifications) and fares (€0.60 / 70 min, airport €2)
+- [x] Accessibility from OpenStreetMap: entrances, lifts, stop details
+- [x] Its own favourites, recents, saved trips; stops bundled
+- [ ] A city picker in Settings (Athens / Thessaloniki), no relaunch flag; suggest Thessaloniki when you're there
+- [ ] "Buses here" at metro stations (connecting buses with live arrivals)
+- [ ] Testing on the ground in Thessaloniki
+- [ ] Ship: flag on, What's New, screenshots, App Store listing mentions Thessaloniki
 
-### Candidates
-- **Loading placeholders:** shimmering row outlines while times load, instead of an empty panel
-- **Commute reminders:** "Your 040 leaves in 5 min", on the days and times you choose
-- **"Arrive by"** in the trip planner
-- **Saved-trip widget** and a **metro / tram widget**
-- **Countdown underground** for Follow This Trip (on hold)
+### Apple Watch app (new)
+- [ ] Favourite stops with live arrivals; nearby stops
+- [ ] Complications: next bus at a favourite stop
+- [ ] Bus alerts and wake-me as taps on the wrist
+- [ ] Favourites from the iPhone (WatchConnectivity / App Group)
 
-### Money (maybe)
-- **BusMakro Plus** (reminders, Watch app, extra widgets, icons) or a **tip jar**; the core app stays free
+### Small things
+- [x] Live Activity: black card, big minutes, dark map of the route to your stop; Dynamic Island to match
+- [x] Walk to the stop, "Leave now", the next bus as backup, the bus's next stop
+- [x] Long-press the map to plan a trip there
+- [x] Favourite lines first at a stop
+- [x] Bus stops show from further out
+- [ ] A real-bus test of the Live Activity map (redraws in the background)
+
+### Later candidates
+- Commute reminders, "Arrive by", saved-trip and metro widgets, loading placeholders
+- Flags to decide: Proastiakos, cancelled runs, feed gliding, other cities (citybus.gr, waiting on e-analysis)
 
 ---
 
 ## Later
 
-- **Apple Watch app:** next buses, and wake me as a tap on your wrist
 - **iPad and Mac layouts**
-- **Thessaloniki:** works as a hidden Debug experiment (staseis-rt), not planned as a feature yet
 - **Crowding hints** and **delay history** from OASA's arrival data
 - **VoiceOver rotors** (jump between stops on a route, between live buses)
 - **Android:** shelved for now. Plan when picked up: BusMakroKit compiled with the Swift Android SDK (shared logic), screens rebuilt in Jetpack Compose, Google Maps or MapLibre, ongoing notifications for Live Activities, Glance widgets; about 2–3 months for the 1.1 features. Needs an Android phone for background location and notifications
