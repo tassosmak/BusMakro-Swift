@@ -33,35 +33,47 @@ struct BusLiveActivity: Widget {
                 .widgetURL(URL(string: ctx.attributes.riding ? "busmakro://line/\(ctx.attributes.line)" : "busmakro://stop/\(ctx.attributes.stopID)"))
         } dynamicIsland: { ctx in
             DynamicIsland {
+                // long press: the Lock Screen's look, smaller — line, big minutes and the stop on the
+                // left, the road to your stop on the right fading in from the black
                 DynamicIslandExpandedRegion(.leading) {
-                    LineBadge(line: ctx.attributes.line).padding(.leading, 4)
-                }
-                DynamicIslandExpandedRegion(.trailing) {
-                    Countdown(state: ctx.state, stale: ctx.isStale).font(.system(size: 22, weight: .bold, design: .rounded))
-                        .padding(.trailing, 4)
+                    HStack(spacing: 5) {
+                        Image(systemName: ctx.attributes.riding ? "figure.seated.side" : "bus.fill").font(.system(size: 12, weight: .bold))
+                        Text(ctx.attributes.line).font(.system(size: 15, weight: .heavy, design: .rounded))
+                    }
+                    .foregroundStyle(.white.opacity(0.75)).padding(.leading, 6)
                 }
                 DynamicIslandExpandedRegion(.bottom) {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(ctx.attributes.riding ? String(localized: "Get off at \(ctx.attributes.stopName)") : ctx.attributes.stopName).font(.headline).lineLimit(1)
-                        HStack {
-                            StopsBar(state: ctx.state, alertAt: ctx.attributes.alertAt)
-                            Spacer(minLength: 4)
-                            WalkLabel(state: ctx.state)
+                    ZStack(alignment: .leading) {
+                        RouteMap(file: ctx.state.mapFile, width: 170)
+                        VStack(alignment: .leading, spacing: 0) {
+                            Countdown(state: ctx.state, stale: ctx.isStale)
+                                .font(.system(size: 40, weight: .heavy, design: .rounded))
+                                .foregroundStyle(Self.close(ctx.state) || ctx.state.leaveNow ? Color.orange : .white)
+                                .minimumScaleFactor(0.6).lineLimit(1)
+                            Text(ctx.attributes.riding ? String(localized: "Get off at \(ctx.attributes.stopName)") : ctx.attributes.stopName)
+                                .font(.system(size: 14, weight: .bold)).foregroundStyle(.white).lineLimit(1)
+                            SubLine(state: ctx.state).font(.system(size: 12, weight: .semibold))
                         }
+                        .padding(.leading, 6)
+                        .frame(maxWidth: 190, alignment: .leading)
                     }
+                    .frame(height: 96)
                 }
             } compactLeading: {
-                HStack(spacing: 3) {
-                    Image(systemName: ctx.state.leaveNow ? "figure.walk.motion" : "bus.fill")
-                        .foregroundStyle(Self.close(ctx.state) || ctx.state.leaveNow ? Color.orange : Self.green)
-                    Text(ctx.attributes.line).font(.system(size: 14, weight: .bold, design: .rounded))
+                HStack(spacing: 4) {
+                    Image(systemName: ctx.state.leaveNow ? "figure.walk.motion" : "bus.fill").font(.system(size: 12, weight: .bold))
+                    Text(ctx.attributes.line).font(.system(size: 15, weight: .heavy, design: .rounded))
                 }
+                .foregroundStyle(ctx.state.leaveNow ? Color.orange : .white)
             } compactTrailing: {
-                Countdown(state: ctx.state, stale: ctx.isStale).font(.system(size: 14, weight: .semibold, design: .rounded))
-                    .foregroundStyle(Self.close(ctx.state) ? Color.orange : .primary)
+                Countdown(state: ctx.state, stale: ctx.isStale).font(.system(size: 16, weight: .heavy, design: .rounded))
+                    .foregroundStyle(Self.close(ctx.state) || ctx.state.leaveNow ? Color.orange : .white)
                     .frame(maxWidth: 64)
             } minimal: {
-                Image(systemName: "bus.fill").foregroundStyle(Self.close(ctx.state) ? Color.orange : Self.green)
+                // sharing the island: just the minutes
+                Countdown(state: ctx.state, stale: ctx.isStale).font(.system(size: 14, weight: .heavy, design: .rounded))
+                    .foregroundStyle(Self.close(ctx.state) || ctx.state.leaveNow ? Color.orange : .white)
+                    .minimumScaleFactor(0.6)
             }
             .widgetURL(URL(string: ctx.attributes.riding ? "busmakro://line/\(ctx.attributes.line)" : "busmakro://stop/\(ctx.attributes.stopID)"))
         }
@@ -73,30 +85,12 @@ struct BusLiveActivity: Widget {
 private struct LockScreenView: View {
     let ctx: ActivityViewContext<BusActivityAttributes>
 
-    /// The app's latest map for this bus (App Group, LiveMaps/), if it has drawn one yet.
-    private var map: UIImage? {
-        guard let f = ctx.state.mapFile,
-              let dir = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "group.com.tassosmak.busmakro") else { return nil }
-        return UIImage(contentsOfFile: dir.appendingPathComponent("LiveMaps").appendingPathComponent(f).path)
-    }
-
     private var accent: Color { BusLiveActivity.close(ctx.state) || ctx.state.leaveNow ? .orange : .white }
 
     var body: some View {
         ZStack(alignment: .leading) {
             Color.black
-            if let map {
-                Image(uiImage: map).resizable().scaledToFill()
-                    .frame(width: 210).frame(maxHeight: .infinity).clipped()
-                    .overlay {
-                        // the crossover: black on the left, the map coming through to the right
-                        LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black.opacity(0.85), location: 0.18),
-                                               .init(color: .black.opacity(0), location: 0.62)],
-                                       startPoint: .leading, endPoint: .trailing)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .trailing)
-                    .accessibilityHidden(true)
-            }
+            RouteMap(file: ctx.state.mapFile, width: 210)
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 6) {
                     Image(systemName: ctx.attributes.riding ? "figure.seated.side" : "bus.fill").font(.system(size: 13, weight: .bold))
@@ -109,20 +103,52 @@ private struct LockScreenView: View {
                     .minimumScaleFactor(0.6).lineLimit(1)
                 Text(ctx.attributes.riding ? String(localized: "Get off at \(ctx.attributes.stopName)") : ctx.attributes.stopName)
                     .font(.system(size: 15, weight: .bold)).foregroundStyle(.white).lineLimit(1)
-                Group {
-                    if ctx.state.leaveNow && !ctx.state.arrived { Text("Leave now") }
-                    else if ctx.state.arrived || ctx.state.stopsAway == 0 { Text("Arriving") }
-                    else if let w = ctx.state.walkMinutes { Text("\(ctx.state.stopsAway) stops · \(Image(systemName: "figure.walk")) \(w) min") }
-                    else { Text(ctx.state.stopsAway == 1 ? String(localized: "1 stop away") : String(localized: "\(ctx.state.stopsAway) stops away")) }
-                }
-                .font(.system(size: 13, weight: .semibold)).foregroundStyle(ctx.state.leaveNow ? Color.orange : .white.opacity(0.6))
-                .padding(.top, 2)
+                SubLine(state: ctx.state).font(.system(size: 13, weight: .semibold)).padding(.top, 2)
             }
             .padding(.horizontal, 18).padding(.vertical, 14)
             .frame(maxWidth: 200, alignment: .leading)
         }
         .frame(height: 140)
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// The map of the road from the bus to your stop (drawn by the app into the App Group), on the
+/// right, fading in from the black on the left. Nothing while the app hasn't drawn one yet.
+private struct RouteMap: View {
+    let file: String?
+    let width: CGFloat
+    private var image: UIImage? {
+        guard let file, let dir = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "group.com.tassosmak.busmakro") else { return nil }
+        return UIImage(contentsOfFile: dir.appendingPathComponent("LiveMaps").appendingPathComponent(file).path)
+    }
+    var body: some View {
+        if let image {
+            Image(uiImage: image).resizable().scaledToFill()
+                .frame(width: width).frame(maxHeight: .infinity).clipped()
+                .overlay {
+                    LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black.opacity(0.85), location: 0.18),
+                                           .init(color: .black.opacity(0), location: 0.62)],
+                                   startPoint: .leading, endPoint: .trailing)
+                }
+                .frame(maxWidth: .infinity, alignment: .trailing)
+                .accessibilityHidden(true)
+        }
+    }
+}
+
+/// Under the stop: "Leave now", "Arriving", "4 stops · 🚶 5 min" or "4 stops away".
+private struct SubLine: View {
+    let state: BusActivityAttributes.ContentState
+    var body: some View {
+        Group {
+            if state.leaveNow && !state.arrived { Text("Leave now") }
+            else if state.arrived || state.stopsAway == 0 { Text("Arriving") }
+            else if let w = state.walkMinutes { Text("\(state.stopsAway) stops · \(Image(systemName: "figure.walk")) \(w) min") }
+            else { Text(state.stopsAway == 1 ? String(localized: "1 stop away") : String(localized: "\(state.stopsAway) stops away")) }
+        }
+        .foregroundStyle(state.leaveNow ? Color.orange : .white.opacity(0.6))
+        .lineLimit(1)
     }
 }
 
