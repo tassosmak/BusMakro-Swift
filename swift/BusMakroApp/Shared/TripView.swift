@@ -27,7 +27,6 @@ extension Model {
     nonisolated static func refine(_ trips: [TripPlanner.Trip], leaving: Date = Date()) async -> [TripPlanner.Trip] {
         let ahead = max(0, Int(leaving.timeIntervalSinceNow / 60))  // minutes from now until you set off
         var out: [TripPlanner.Trip] = []
-        let oasa = OASAClient()
         await withTaskGroup(of: (Int, TripPlanner.Trip).self) { group in
             for (n, trip) in trips.enumerated() {
                 group.addTask {

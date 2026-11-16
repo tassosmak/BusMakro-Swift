@@ -28,6 +28,8 @@ enum LiveMap {
         drawn[bus] = (Date(), busAt, drawn[bus]?.file ?? "")  // no second draw while this one runs
         Task {
             guard let file = await render(bus: bus, route: route, stop: stop, at: busAt) else { return }
+            // the alert ended while it was drawn: no activity to show it, so no file left behind
+            guard drawn[bus] != nil else { clear(bus); return }
             drawn[bus] = (Date(), busAt, file)
             LiveBus.setMap(bus, file: file)
         }
@@ -46,8 +48,8 @@ enum LiveMap {
         guard let folder else { return nil }
         let pts = route.map { CLLocationCoordinate2D(latitude: $0[0], longitude: $0[1]) } + [stop, busAt]
         let lats = pts.map(\.latitude), lons = pts.map(\.longitude)
-        let span = MKCoordinateSpan(latitudeDelta: max(0.006, (lats.max()! - lats.min()!) * 1.5),
-                                    longitudeDelta: max(0.008, (lons.max()! - lons.min()!) * 1.5))
+        let span = MKCoordinateSpan(latitudeDelta: max(0.004, (lats.max()! - lats.min()!) * 1.5),
+                                    longitudeDelta: max(0.0055, (lons.max()! - lons.min()!) * 1.5))
         // centred a little right of the middle: the left of the image fades into the black
         let centre = CLLocationCoordinate2D(latitude: (lats.max()! + lats.min()!) / 2,
                                             longitude: (lons.max()! + lons.min()!) / 2 - span.longitudeDelta * 0.12)

@@ -56,7 +56,7 @@ extension Model {
         let name = Names.place(lineDetail?.stops[stop]?.name ?? stop, "")  // in the app's language (the Live Activity showed Greek)
         LiveBus.end(bus)  // a follow or alert countdown to another stop makes way
         watches[bus] = BusWatch(line: line, stop: stop, stopName: name, stops: 1, kind: .ride)
-        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .timeSensitive]) { _, _ in }
+        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])  /* time-sensitive comes from the entitlement */ { _, _ in }
         if pinned != bus { pinned = bus }
         checkWatches(line: line, vehicles: vehicles)
         startWatchLoop()
@@ -125,8 +125,9 @@ extension Model {
             watches[bus]?.lastAway = a.stopsAway
             let walk = w.kind == .ride ? nil : walkMinutes(to: detail.stops[w.stop])
             // time to go: the walk takes as long as the bus has left (once, while it's still catchable)
-            let leave = walk.map { Double($0) >= a.seconds / 60 - 1 } ?? false
-            if leave && !w.leaveSent && a.seconds / 60 >= Double(walk ?? 0) - 2 {
+            // (only while it's still catchable: a bus that gets there well before you'd walk it isn't "leave now")
+            let leave = walk.map { Double($0) >= a.seconds / 60 - 1 && Double($0) <= a.seconds / 60 + 2 } ?? false
+            if leave && !w.leaveSent {
                 watches[bus]?.leaveSent = true
                 let c = UNMutableNotificationContent()
                 c.title = String(localized: "Leave now for the \(line)")
@@ -138,9 +139,13 @@ extension Model {
             let others = LineMath.approaching(w.stop, detail: detail, live: vehicles.filter { $0.id != bus }, official: w.stop == lineStop ? official : [:])
             let backup = others.filter { $0.seconds > a.seconds + 30 }.min { $0.seconds < $1.seconds }
             let then = backup.map { Int(($0.seconds / 60).rounded()) }
-            // where it is: its next stop (the feed's, else the route's stop nearest it)
-            let near = v.nextStopID.flatMap { detail.stops[$0] }
-                ?? detail.stops.values.min { Geo.distance(v.latitude, v.longitude, $0.lat, $0.lon) < Geo.distance(v.latitude, v.longitude, $1.lat, $1.lon) }
+            // where it is: the next stop ahead of it on its way to yours (the nearest of all the line's
+            // stops could be across the road, going the other way, or one it had already passed)
+            let ahead = detail.variants.values.filter { $0.stops.contains(w.stop) }.lazy.compactMap { var0 in
+                Movement.nextStop(var0.shape, stops: var0.stops.compactMap { id in detail.stops[id].map { (id, $0.lat, $0.lon) } },
+                                  target: w.stop, bus: (v.latitude, v.longitude))
+            }.first
+            let near = (ahead ?? v.nextStopID).flatMap { detail.stops[$0] }
             // the map on the right: the road from the bus to the stop, on the route the bus is driving
             if let s = detail.stops[w.stop] {
                 let at = (v.latitude, v.longitude), to = (s.lat, s.lon)

@@ -291,6 +291,7 @@ struct ContentView: View {
             }
             Button("Cancel", role: .cancel) { droppedPin = nil }
         }
+        .onChange(of: showDropped) { _, open in if !open { droppedPin = nil } }  // also closed by tapping outside it
     }
 
     /// A long press on the map, beside MapKit's own gestures (a SwiftUI gesture never reached it:

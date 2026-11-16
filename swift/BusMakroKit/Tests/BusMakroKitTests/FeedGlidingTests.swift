@@ -37,3 +37,23 @@ import Testing
         #expect(abs(p.0 - 37.9) < 1e-6)
     }
 }
+
+/// The Live Activity's "next stop": ahead of the bus on its own route, never one behind it.
+struct NextStopTests {
+    // a straight road north, stops every ~330 m
+    let shape = (0...12).map { [37.95 + Double($0) * 0.001, 23.70] }
+    let stops: [(id: String, lat: Double, lon: Double)] = (0...4).map { ("S\($0)", 37.95 + Double($0) * 0.003, 23.70) }
+
+    @Test func theOneAhead() {
+        // between S1 (37.953) and S2 (37.956): S2, not S1 though S1 is nearer
+        #expect(Movement.nextStop(shape, stops: stops, target: "S4", bus: (37.9538, 23.70)) == "S2")
+    }
+
+    @Test func notPastTheTarget() {
+        #expect(Movement.nextStop(shape, stops: stops, target: "S2", bus: (37.9565, 23.70)) == nil)
+    }
+
+    @Test func offTheRoute() {
+        #expect(Movement.nextStop(shape, stops: stops, target: "S4", bus: (37.9538, 23.72)) == nil)
+    }
+}

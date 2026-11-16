@@ -31,7 +31,7 @@ extension Model {
     func startFollowing(_ trip: TripPlanner.Trip, leaving: Date) {
         stopFollowing()
         followed = FollowedTrip(trip: trip, leaving: max(leaving, Date()))
-        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .timeSensitive]) { _, _ in }
+        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])  /* time-sensitive comes from the entitlement */ { _, _ in }
         keepRunningInBackground(true)
         TripLive.start(followed!)
         followTask = Task { [weak self] in

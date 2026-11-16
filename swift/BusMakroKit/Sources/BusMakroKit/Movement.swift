@@ -118,6 +118,16 @@ public enum Movement {
         return a.off < 40 && abs(gap) < 400 ? gap : 0
     }
 
+    /// The stop a bus reaches next on a route (stop ids in order, with where each is), up to and
+    /// including `target`: the first one ahead of it along the shape. nil when the bus isn't on it.
+    public static func nextStop(_ shape: [[Double]], stops: [(id: String, lat: Double, lon: Double)], target: String,
+                                bus: (Double, Double)) -> String? {
+        guard let r = make(shape) else { return nil }
+        let b = along(r, bus)
+        guard b.off < 150, let end = stops.firstIndex(where: { $0.id == target }) else { return nil }
+        return stops[...end].first { along(r, ($0.lat, $0.lon)).d > b.d + 15 }?.id
+    }
+
     /// The stretch of a route's shape from a bus to a stop ([latitude, longitude] pairs), both ends
     /// on the road; nil when the bus isn't on this route or is past the stop.
     public static func slice(_ shape: [[Double]], from bus: (Double, Double), to stop: (Double, Double)) -> [[Double]]? {

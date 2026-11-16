@@ -170,6 +170,7 @@ public actor CityBusClient {
             rows[l] = StopLine(line: l, name: names[l]?.name ?? "", nameEnglish: "", lineCode: "", routeCodes: [], arrivalsMinutes: [], vehicles: [])
         }
         let now = Date()
+        seen = seen.filter { now.timeIntervalSince($0.value.positionAt ?? now) < 600 }  // gone off the road
         for v in live.sorted(by: { ($0.departureMins ?? 0) * 60 + ($0.departureSeconds ?? 0) < ($1.departureMins ?? 0) * 60 + ($1.departureSeconds ?? 0) }) {
             row(v.lineCode)
             let id = v.vehicleCode ?? "\(v.lineCode)-\(v.departureMins ?? 0)"

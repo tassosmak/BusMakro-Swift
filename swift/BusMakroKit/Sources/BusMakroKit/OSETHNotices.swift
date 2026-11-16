@@ -76,14 +76,18 @@ public enum OSETHNotices {
     /// The service notices of the last two weeks, newest first (nil when neither page answered). The
     /// same notice is on both pages: the one in the app's language (`greek`) is kept.
     public static func fetch(known: Set<String>, greek: Bool = true, now: Date = Date()) async -> [ServiceAlert]? {
-        var out: [ServiceAlert] = [], seenTitles = Set<String>(), reached = false
-        for page in greek ? pages : pages.reversed() {
+        var out: [ServiceAlert] = [], reached = false
+        for (i, page) in (greek ? pages : pages.reversed()).enumerated() {
             var req = URLRequest(url: URL(string: page)!, timeoutInterval: 15)
             req.setValue("Mozilla/5.0", forHTTPHeaderField: "User-Agent")
             guard let (data, resp) = try? await URLSession.shared.data(for: req), (resp as? HTTPURLResponse)?.statusCode == 200 else { continue }
             reached = true
-            out += notices(in: String(decoding: data, as: UTF8.self), known: known, now: now)
-                .filter { seenTitles.insert("\($0.date.timeIntervalSince1970)|\($0.lines.sorted())|\($0.strike)").inserted }
+            let found = notices(in: String(decoding: data, as: UTF8.self), known: known, now: now)
+            // the other language's page has the same notices: only what the first page didn't have (two
+            // different notices on one day both stay, as they're on the same page)
+            let key = { (n: ServiceAlert) in "\(n.date.timeIntervalSince1970)|\(n.lines.sorted())|\(n.strike)" }
+            let had = Set(out.map(key))
+            out += i == 0 || out.isEmpty ? found : found.filter { !had.contains(key($0)) }
         }
         return reached ? out.sorted { $0.date > $1.date } : nil
     }

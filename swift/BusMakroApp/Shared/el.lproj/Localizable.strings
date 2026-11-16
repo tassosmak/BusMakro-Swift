@@ -546,3 +546,5 @@
 "%lld minutes walk to the stop" = "%lld λεπτά με τα πόδια ως τη στάση";
 "Leave now for the %@" = "Φύγε τώρα για το %@";
 "It reaches %@ in %lld min; the walk is %lld min." = "Φτάνει στη στάση %@ σε %lld λεπτά· το περπάτημα είναι %lld λεπτά.";
+"Recent stop %@" = "Πρόσφατη στάση %@";
+"No bus on its way now" = "Κανένα λεωφορείο καθ' οδόν τώρα";
