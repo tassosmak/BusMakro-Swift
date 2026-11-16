@@ -21,8 +21,8 @@ struct BusActivityAttributes: ActivityAttributes {
         var thenMinutes: Int? = nil
         /// Where the bus is: the next stop on its way ("Panepistimio").
         var nextStop: String? = nil
-        /// When the alert began: the progress bar fills from here to `arrival`.
-        var startedAt: Date = Date()
+        /// The map of the road from the bus to the stop: a file in the App Group's LiveMaps folder.
+        var mapFile: String? = nil
     }
 
     let line: String

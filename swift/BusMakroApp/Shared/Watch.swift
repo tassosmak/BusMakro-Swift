@@ -141,6 +141,15 @@ extension Model {
             // where it is: its next stop (the feed's, else the route's stop nearest it)
             let near = v.nextStopID.flatMap { detail.stops[$0] }
                 ?? detail.stops.values.min { Geo.distance(v.latitude, v.longitude, $0.lat, $0.lon) < Geo.distance(v.latitude, v.longitude, $1.lat, $1.lon) }
+            // the map on the right: the road from the bus to the stop, on the route the bus is driving
+            if let s = detail.stops[w.stop] {
+                let at = (v.latitude, v.longitude), to = (s.lat, s.lon)
+                let road = detail.variants.values.filter { $0.stops.contains(w.stop) }
+                    .compactMap { Movement.slice($0.shape, from: at, to: to) }.min { $0.count < $1.count }
+                LiveMap.update(bus: bus, route: road ?? [[v.latitude, v.longitude], [s.lat, s.lon]],
+                               stop: CLLocationCoordinate2D(latitude: s.lat, longitude: s.lon),
+                               at: CLLocationCoordinate2D(latitude: v.latitude, longitude: v.longitude))
+            }
             LiveBus.update(bus, watch: w, stopsAway: a.stopsAway, seconds: a.seconds, walk: walk, leave: leave,
                            then: then, next: a.stopsAway > 0 ? near.map { Names.place($0.name, "") } : nil)
             if w.kind == .ride {
@@ -232,8 +241,6 @@ extension Model {
 enum LiveBus {
     #if os(iOS)
     private static var activities: [String: Activity<BusActivityAttributes>] = [:]
-    /// When each bus's activity began: the progress bar runs from there to the arrival.
-    private static var started: [String: Date] = [:]
     #endif
 
     /// At launch: end the Live Activities a previous run left behind. Watches live only in memory, so
@@ -264,27 +271,32 @@ enum LiveBus {
         state.leaveNow = w.kind != .ride && leave
         state.thenMinutes = w.kind == .ride ? nil : then
         state.nextStop = next
-        state.startedAt = started[bus] ?? Date()
+        state.mapFile = LiveMap.file(bus)
         let content = ActivityContent(state: state, staleDate: Date().addingTimeInterval(60))  // the minutes go out of date after a minute
         if let a = activities[bus] {
             Task { await a.update(content) }
         } else if ActivityAuthorizationInfo().areActivitiesEnabled {
             let attrs = BusActivityAttributes(line: w.line, bus: bus, stopID: w.stop, stopName: w.stopName, alertAt: w.stops, riding: w.kind == .ride)
-            started[bus] = Date()
-            var first = content.state; first.startedAt = started[bus]!
-            do { activities[bus] = try Activity.request(attributes: attrs, content: ActivityContent(state: first, staleDate: content.staleDate)) }
+            do { activities[bus] = try Activity.request(attributes: attrs, content: content) }
             catch { print("Live Activity failed: \(error)") }
         }
         #endif
     }
 
-    /// Debug: an activity that began `seconds` ago (the test shows its bar part-way).
-    static func backdate(_ bus: String, _ seconds: Double) { started[bus] = Date().addingTimeInterval(-seconds) }
+    /// A new map of the road to the stop is ready: the activity shows it (the rest as it was).
+    static func setMap(_ bus: String, file: String) {
+        #if os(iOS)
+        guard let a = activities[bus] else { return }
+        var state = a.content.state
+        state.mapFile = file
+        Task { await a.update(ActivityContent(state: state, staleDate: Date().addingTimeInterval(60))) }
+        #endif
+    }
 
     /// End it: "Now" for a moment when the bus got there, else straight away.
     static func end(_ bus: String, arrived: Bool = false) {
         #if os(iOS)
-        started[bus] = nil
+        LiveMap.clear(bus)
         guard let a = activities.removeValue(forKey: bus) else { return }
         var state = a.content.state
         state.arrived = arrived

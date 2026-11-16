@@ -33,19 +33,31 @@ struct BusLiveActivity: Widget {
                 .widgetURL(URL(string: ctx.attributes.riding ? "busmakro://line/\(ctx.attributes.line)" : "busmakro://stop/\(ctx.attributes.stopID)"))
         } dynamicIsland: { ctx in
             DynamicIsland {
-                // long press: the Lock Screen's card, smaller — line and stop | minutes, the bar below
+                // long press: the Lock Screen's look, smaller — line, big minutes and the stop on the
+                // left, the road to your stop on the right fading in from the black
                 DynamicIslandExpandedRegion(.leading) {
-                    LineAndStop(ctx: ctx, size: 26).padding(.leading, 6)
-                }
-                DynamicIslandExpandedRegion(.trailing) {
-                    Minutes(ctx: ctx, size: 34).padding(.trailing, 6)
+                    HStack(spacing: 5) {
+                        Image(systemName: ctx.attributes.riding ? "figure.seated.side" : "bus.fill").font(.system(size: 12, weight: .bold))
+                        Text(ctx.attributes.line).font(.system(size: 15, weight: .heavy, design: .rounded))
+                    }
+                    .foregroundStyle(.white.opacity(0.75)).padding(.leading, 6)
                 }
                 DynamicIslandExpandedRegion(.bottom) {
-                    VStack(alignment: .leading, spacing: 6) {
-                        ArrivalBar(state: ctx.state)
-                        SubLine(state: ctx.state).font(.system(size: 12, weight: .semibold))
+                    ZStack(alignment: .leading) {
+                        RouteMap(file: ctx.state.mapFile, width: 170)
+                        VStack(alignment: .leading, spacing: 0) {
+                            Countdown(state: ctx.state, stale: ctx.isStale)
+                                .font(.system(size: 40, weight: .heavy, design: .rounded))
+                                .foregroundStyle(Self.close(ctx.state) || ctx.state.leaveNow ? Color.orange : .white)
+                                .minimumScaleFactor(0.6).lineLimit(1)
+                            Text(ctx.attributes.riding ? String(localized: "Get off at \(ctx.attributes.stopName)") : ctx.attributes.stopName)
+                                .font(.system(size: 14, weight: .bold)).foregroundStyle(.white).lineLimit(1)
+                            SubLine(state: ctx.state).font(.system(size: 12, weight: .semibold))
+                        }
+                        .padding(.leading, 6)
+                        .frame(maxWidth: 190, alignment: .leading)
                     }
-                    .padding(.horizontal, 6).padding(.top, 4)
+                    .frame(height: 96)
                 }
             } compactLeading: {
                 HStack(spacing: 4) {
@@ -58,105 +70,74 @@ struct BusLiveActivity: Widget {
                     .foregroundStyle(Self.close(ctx.state) || ctx.state.leaveNow ? Color.orange : .white)
                     .frame(maxWidth: 64)
             } minimal: {
-                // sharing the island: a ring filling up to the arrival, the minutes inside
-                ZStack {
-                    ArrivalRing(state: ctx.state)
-                    Countdown(state: ctx.state, stale: ctx.isStale).font(.system(size: 10, weight: .heavy, design: .rounded))
-                        .foregroundStyle(.white).minimumScaleFactor(0.5)
-                }
+                // sharing the island: just the minutes
+                Countdown(state: ctx.state, stale: ctx.isStale).font(.system(size: 14, weight: .heavy, design: .rounded))
+                    .foregroundStyle(Self.close(ctx.state) || ctx.state.leaveNow ? Color.orange : .white)
+                    .minimumScaleFactor(0.6)
             }
             .widgetURL(URL(string: ctx.attributes.riding ? "busmakro://line/\(ctx.attributes.line)" : "busmakro://stop/\(ctx.attributes.stopID)"))
         }
     }
 }
 
-/// The Lock Screen: black. Left, the line big and bold with the stop under it; right, the minutes;
-/// below, a bar filling from when the alert began to when the bus gets there.
+/// The Lock Screen: black; on the left, big and bold, the line, the minutes and the stop; on the
+/// right, the map of the road from the bus to your stop, fading into the black.
 private struct LockScreenView: View {
     let ctx: ActivityViewContext<BusActivityAttributes>
+
+    private var accent: Color { BusLiveActivity.close(ctx.state) || ctx.state.leaveNow ? .orange : .white }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack(alignment: .center) {
-                LineAndStop(ctx: ctx, size: 34)
-                Spacer(minLength: 12)
-                Minutes(ctx: ctx, size: 46)
+        ZStack(alignment: .leading) {
+            Color.black
+            RouteMap(file: ctx.state.mapFile, width: 210)
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: 6) {
+                    Image(systemName: ctx.attributes.riding ? "figure.seated.side" : "bus.fill").font(.system(size: 13, weight: .bold))
+                    Text(ctx.attributes.line).font(.system(size: 17, weight: .heavy, design: .rounded))
+                }
+                .foregroundStyle(.white.opacity(0.75))
+                Countdown(state: ctx.state, stale: ctx.isStale)
+                    .font(.system(size: 50, weight: .heavy, design: .rounded))
+                    .foregroundStyle(accent)
+                    .minimumScaleFactor(0.6).lineLimit(1)
+                Text(ctx.attributes.riding ? String(localized: "Get off at \(ctx.attributes.stopName)") : ctx.attributes.stopName)
+                    .font(.system(size: 15, weight: .bold)).foregroundStyle(.white).lineLimit(1)
+                SubLine(state: ctx.state).font(.system(size: 13, weight: .semibold)).padding(.top, 2)
             }
-            VStack(alignment: .leading, spacing: 6) {
-                ArrivalBar(state: ctx.state)
-                SubLine(state: ctx.state).font(.system(size: 13, weight: .semibold))
-            }
+            .padding(.horizontal, 18).padding(.vertical, 14)
+            .frame(maxWidth: 200, alignment: .leading)
         }
-        .padding(18)
-        .background(Color.black)
+        .frame(height: 140)
         .accessibilityElement(children: .combine)
     }
 }
 
-/// The line, big and bold, and the stop under it.
-private struct LineAndStop: View {
-    let ctx: ActivityViewContext<BusActivityAttributes>
-    let size: CGFloat
+/// The map of the road from the bus to your stop (drawn by the app into the App Group), on the
+/// right, fading in from the black on the left. Nothing while the app hasn't drawn one yet.
+private struct RouteMap: View {
+    let file: String?
+    let width: CGFloat
+    private var image: UIImage? {
+        guard let file, let dir = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "group.com.tassosmak.busmakro") else { return nil }
+        return UIImage(contentsOfFile: dir.appendingPathComponent("LiveMaps").appendingPathComponent(file).path)
+    }
     var body: some View {
-        VStack(alignment: .leading, spacing: 1) {
-            HStack(spacing: 6) {
-                Image(systemName: ctx.attributes.riding ? "figure.seated.side" : "bus.fill").font(.system(size: size * 0.5, weight: .bold))
-                Text(ctx.attributes.line).font(.system(size: size, weight: .heavy, design: .rounded)).minimumScaleFactor(0.6)
-            }
-            .foregroundStyle(.white).lineLimit(1)
-            Text(ctx.attributes.riding ? String(localized: "Get off at \(ctx.attributes.stopName)") : ctx.attributes.stopName)
-                .font(.system(size: max(12, size * 0.42), weight: .bold)).foregroundStyle(.white.opacity(0.7)).lineLimit(1)
+        if let image {
+            Image(uiImage: image).resizable().scaledToFill()
+                .frame(width: width).frame(maxHeight: .infinity).clipped()
+                .overlay {
+                    LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black.opacity(0.85), location: 0.18),
+                                           .init(color: .black.opacity(0), location: 0.62)],
+                                   startPoint: .leading, endPoint: .trailing)
+                }
+                .frame(maxWidth: .infinity, alignment: .trailing)
+                .accessibilityHidden(true)
         }
     }
 }
 
-/// The minutes left, big; orange for the last stops and when it's time to leave.
-private struct Minutes: View {
-    let ctx: ActivityViewContext<BusActivityAttributes>
-    let size: CGFloat
-    var body: some View {
-        Countdown(state: ctx.state, stale: ctx.isStale)
-            .font(.system(size: size, weight: .heavy, design: .rounded))
-            .foregroundStyle(BusLiveActivity.close(ctx.state) || ctx.state.leaveNow ? Color.orange : .white)
-            .minimumScaleFactor(0.6).lineLimit(1)
-    }
-}
-
-/// The bar: from when the alert began to the arrival, moving by itself between updates (iOS runs the
-/// timer); full once the bus is there.
-private struct ArrivalBar: View {
-    let state: BusActivityAttributes.ContentState
-    var body: some View {
-        Group {
-            if state.arrived || state.arrival <= state.startedAt {
-                ProgressView(value: 1)
-            } else {
-                ProgressView(timerInterval: state.startedAt...state.arrival, countsDown: false) { EmptyView() } currentValueLabel: { EmptyView() }
-            }
-        }
-        .progressViewStyle(.linear)
-        .tint(BusLiveActivity.close(state) || state.leaveNow ? Color.orange : Color(red: 0.25, green: 0.52, blue: 1))
-        .scaleEffect(x: 1, y: 2.4, anchor: .center)
-        .padding(.vertical, 3)
-    }
-}
-
-/// The same as a ring, for the island's smallest form.
-private struct ArrivalRing: View {
-    let state: BusActivityAttributes.ContentState
-    var body: some View {
-        Group {
-            if state.arrived || state.arrival <= state.startedAt {
-                ProgressView(value: 1)
-            } else {
-                ProgressView(timerInterval: state.startedAt...state.arrival, countsDown: false) { EmptyView() } currentValueLabel: { EmptyView() }
-            }
-        }
-        .progressViewStyle(.circular)
-        .tint(BusLiveActivity.close(state) || state.leaveNow ? Color.orange : Color(red: 0.25, green: 0.52, blue: 1))
-    }
-}
-
-/// Under the bar: "Leave now", "Arriving", "4 stops · 🚶 5 min" or "4 stops away".
+/// Under the stop: "Leave now", "Arriving", "4 stops · 🚶 5 min" or "4 stops away".
 private struct SubLine: View {
     let state: BusActivityAttributes.ContentState
     var body: some View {
