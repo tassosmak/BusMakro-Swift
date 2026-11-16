@@ -27,7 +27,8 @@ struct BusLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: BusActivityAttributes.self) { ctx in
             LockScreenView(ctx: ctx)
-                .activityBackgroundTint(nil)
+                .activityBackgroundTint(.black)
+                .activitySystemActionForegroundColor(.white)
                 // a ride opens its line (your bus on the map); an alert opens the stop you're waiting at
                 .widgetURL(URL(string: ctx.attributes.riding ? "busmakro://line/\(ctx.attributes.line)" : "busmakro://stop/\(ctx.attributes.stopID)"))
         } dynamicIsland: { ctx in
@@ -47,7 +48,6 @@ struct BusLiveActivity: Widget {
                             Spacer(minLength: 4)
                             WalkLabel(state: ctx.state)
                         }
-                        ActivityButtons(ctx: ctx)
                     }
                 }
             } compactLeading: {
@@ -68,35 +68,60 @@ struct BusLiveActivity: Widget {
     }
 }
 
+/// The Lock Screen: black; on the left, big and bold, the line, the minutes and the stop; on the
+/// right, the map of the road from the bus to your stop, fading into the black.
 private struct LockScreenView: View {
     let ctx: ActivityViewContext<BusActivityAttributes>
-    var body: some View { full }
 
-    private var full: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 10) {
-                LineBadge(line: ctx.attributes.line)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(ctx.attributes.riding ? String(localized: "Get off at \(ctx.attributes.stopName)") : ctx.attributes.stopName).font(.headline).lineLimit(1)
-                    HStack(spacing: 6) {
-                        Text(ctx.state.nextStop.map { String(localized: "Next stop: \($0)") } ?? String(localized: "Bus \(ctx.attributes.bus)"))
-                            .font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                        WalkLabel(state: ctx.state)
+    /// The app's latest map for this bus (App Group, LiveMaps/), if it has drawn one yet.
+    private var map: UIImage? {
+        guard let f = ctx.state.mapFile,
+              let dir = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "group.com.tassosmak.busmakro") else { return nil }
+        return UIImage(contentsOfFile: dir.appendingPathComponent("LiveMaps").appendingPathComponent(f).path)
+    }
+
+    private var accent: Color { BusLiveActivity.close(ctx.state) || ctx.state.leaveNow ? .orange : .white }
+
+    var body: some View {
+        ZStack(alignment: .leading) {
+            Color.black
+            if let map {
+                Image(uiImage: map).resizable().scaledToFill()
+                    .frame(width: 210).frame(maxHeight: .infinity).clipped()
+                    .overlay {
+                        // the crossover: black on the left, the map coming through to the right
+                        LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black.opacity(0.85), location: 0.18),
+                                               .init(color: .black.opacity(0), location: 0.62)],
+                                       startPoint: .leading, endPoint: .trailing)
                     }
-                }
-                Spacer()
-                Countdown(state: ctx.state, stale: ctx.isStale).font(.system(size: 26, weight: .bold, design: .rounded))
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                    .accessibilityHidden(true)
             }
-            HStack {
-                StopsBar(state: ctx.state, alertAt: ctx.attributes.alertAt)
-                Spacer(minLength: 4)
-                if let t = ctx.state.thenMinutes {
-                    Text("then \(t) min").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: 6) {
+                    Image(systemName: ctx.attributes.riding ? "figure.seated.side" : "bus.fill").font(.system(size: 13, weight: .bold))
+                    Text(ctx.attributes.line).font(.system(size: 17, weight: .heavy, design: .rounded))
                 }
+                .foregroundStyle(.white.opacity(0.75))
+                Countdown(state: ctx.state, stale: ctx.isStale)
+                    .font(.system(size: 50, weight: .heavy, design: .rounded))
+                    .foregroundStyle(accent)
+                    .minimumScaleFactor(0.6).lineLimit(1)
+                Text(ctx.attributes.riding ? String(localized: "Get off at \(ctx.attributes.stopName)") : ctx.attributes.stopName)
+                    .font(.system(size: 15, weight: .bold)).foregroundStyle(.white).lineLimit(1)
+                Group {
+                    if ctx.state.leaveNow && !ctx.state.arrived { Text("Leave now") }
+                    else if ctx.state.arrived || ctx.state.stopsAway == 0 { Text("Arriving") }
+                    else if let w = ctx.state.walkMinutes { Text("\(ctx.state.stopsAway) stops · \(Image(systemName: "figure.walk")) \(w) min") }
+                    else { Text(ctx.state.stopsAway == 1 ? String(localized: "1 stop away") : String(localized: "\(ctx.state.stopsAway) stops away")) }
+                }
+                .font(.system(size: 13, weight: .semibold)).foregroundStyle(ctx.state.leaveNow ? Color.orange : .white.opacity(0.6))
+                .padding(.top, 2)
             }
-            ActivityButtons(ctx: ctx)
+            .padding(.horizontal, 18).padding(.vertical, 14)
+            .frame(maxWidth: 200, alignment: .leading)
         }
-        .padding(16)
+        .frame(height: 140)
         .accessibilityElement(children: .combine)
     }
 }
@@ -133,19 +158,6 @@ private struct WalkLabel: View {
                 .font(.caption.weight(.semibold)).labelStyle(.titleAndIcon)
                 .foregroundStyle(tight ? Color.orange : .secondary)
                 .accessibilityLabel(Text("\(w) minutes walk to the stop"))
-        }
-    }
-}
-
-/// "Next bus": you'll miss this one, so the alert moves to the next bus (shown only when there is one).
-private struct ActivityButtons: View {
-    let ctx: ActivityViewContext<BusActivityAttributes>
-    var body: some View {
-        if !ctx.state.arrived, !ctx.attributes.riding, let t = ctx.state.thenMinutes {
-            Button(intent: NextBusAlertIntent(bus: ctx.attributes.bus)) {
-                Label("Alert me for the next one (\(t) min)", systemImage: "arrow.forward.circle.fill").frame(maxWidth: .infinity)
-            }
-            .font(.caption.weight(.semibold)).buttonStyle(.bordered).buttonBorderShape(.capsule).tint(.secondary)
         }
     }
 }

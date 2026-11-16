@@ -1,5 +1,6 @@
 import SwiftUI
 import BusMakroKit
+import CoreLocation
 import Foundation
 import UserNotifications
 #if os(iOS)
@@ -33,8 +34,6 @@ struct BusWatch: Hashable {
     let started = Date()
     /// "Leave now" went out (once a watch).
     var leaveSent = false
-    /// The next bus of the line to the same stop, at the last reading (the activity's "Next bus").
-    var nextBus: String?
 }
 
 extension Model {
@@ -67,18 +66,6 @@ extension Model {
     /// The bus you're riding with a "wake me" set, if any.
     var riding: (bus: String, watch: BusWatch)? {
         watches.first { $0.value.kind == .ride }.map { ($0.key, $0.value) }
-    }
-
-    /// The Live Activity's "Next bus": the same alert (stop, how many stops before, kind) on the
-    /// next bus of the line; this one's alert and activity end.
-    func moveWatchToNextBus(_ bus: String) {
-        guard let w = watches[bus], let next = w.nextBus, watches[next] == nil else { return }
-        watches[bus] = nil
-        LiveBus.end(bus)
-        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ["watch-\(bus)", "leave-\(bus)"])
-        watches[next] = BusWatch(line: w.line, stop: w.stop, stopName: w.stopName, stops: w.stops, kind: w.kind)
-        if pinned == bus { pinned = next }
-        startWatchLoop()
     }
 
     func watch(_ bus: String, stops n: Int?) {
@@ -151,10 +138,18 @@ extension Model {
             let others = LineMath.approaching(w.stop, detail: detail, live: vehicles.filter { $0.id != bus }, official: w.stop == lineStop ? official : [:])
             let backup = others.filter { $0.seconds > a.seconds + 30 }.min { $0.seconds < $1.seconds }
             let then = backup.map { Int(($0.seconds / 60).rounded()) }
-            watches[bus]?.nextBus = backup?.vehicle.id
             // where it is: its next stop (the feed's, else the route's stop nearest it)
             let near = v.nextStopID.flatMap { detail.stops[$0] }
                 ?? detail.stops.values.min { Geo.distance(v.latitude, v.longitude, $0.lat, $0.lon) < Geo.distance(v.latitude, v.longitude, $1.lat, $1.lon) }
+            // the map on the right: the road from the bus to the stop, on the route the bus is driving
+            if let s = detail.stops[w.stop] {
+                let at = (v.latitude, v.longitude), to = (s.lat, s.lon)
+                let road = detail.variants.values.filter { $0.stops.contains(w.stop) }
+                    .compactMap { Movement.slice($0.shape, from: at, to: to) }.min { $0.count < $1.count }
+                LiveMap.update(bus: bus, route: road ?? [[v.latitude, v.longitude], [s.lat, s.lon]],
+                               stop: CLLocationCoordinate2D(latitude: s.lat, longitude: s.lon),
+                               at: CLLocationCoordinate2D(latitude: v.latitude, longitude: v.longitude))
+            }
             LiveBus.update(bus, watch: w, stopsAway: a.stopsAway, seconds: a.seconds, walk: walk, leave: leave,
                            then: then, next: a.stopsAway > 0 ? near.map { Names.place($0.name, "") } : nil)
             if w.kind == .ride {
@@ -276,6 +271,7 @@ enum LiveBus {
         state.leaveNow = w.kind != .ride && leave
         state.thenMinutes = w.kind == .ride ? nil : then
         state.nextStop = next
+        state.mapFile = LiveMap.file(bus)
         let content = ActivityContent(state: state, staleDate: Date().addingTimeInterval(60))  // the minutes go out of date after a minute
         if let a = activities[bus] {
             Task { await a.update(content) }
@@ -287,9 +283,20 @@ enum LiveBus {
         #endif
     }
 
+    /// A new map of the road to the stop is ready: the activity shows it (the rest as it was).
+    static func setMap(_ bus: String, file: String) {
+        #if os(iOS)
+        guard let a = activities[bus] else { return }
+        var state = a.content.state
+        state.mapFile = file
+        Task { await a.update(ActivityContent(state: state, staleDate: Date().addingTimeInterval(60))) }
+        #endif
+    }
+
     /// End it: "Now" for a moment when the bus got there, else straight away.
     static func end(_ bus: String, arrived: Bool = false) {
         #if os(iOS)
+        LiveMap.clear(bus)
         guard let a = activities.removeValue(forKey: bus) else { return }
         var state = a.content.state
         state.arrived = arrived

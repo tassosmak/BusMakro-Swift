@@ -86,6 +86,9 @@ struct ContentView: View {
         .onChange(of: model.stopIndex == nil) { if let r = visibleRegion { regionStops = model.stops(in: r) } }
         .task {
             if let link = links.pending { links.pending = nil; Task { await model.follow(link) } }  // launched from a quick action
+            #if DEBUG
+            if CommandLine.arguments.contains("-testLiveActivity") { DebugView.testActivity() }  // the simulator, without tapping through Debug
+            #endif
             await model.start()
             // central Athens until a fix arrives (start() is slow: by now your stops may already be listed)
             if model.userLocation == nil && model.stopsOrigin == nil {

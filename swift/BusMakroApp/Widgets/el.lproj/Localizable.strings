@@ -1,5 +1,4 @@
 "Now" = "Τώρα";
-"Arriving" = "Φτάνει";
 "1 stop away" = "1 στάση μακριά";
 "%lld stops away" = "%lld στάσεις μακριά";
 "Bus %@" = "Λεωφορείο %@";
@@ -40,4 +39,5 @@
 "Leave now" = "Φύγε τώρα";
 "Next stop: %@" = "Επόμενη στάση: %@";
 "then %lld min" = "μετά σε %lld λεπτά";
-"Alert me for the next one (%lld min)" = "Ειδοποίησέ με για το επόμενο (%lld λεπτά)";
+"%lld stops · %@ %lld min" = "%lld στάσεις · %@ %lld λεπτά";
+"Arriving" = "Φτάνει";

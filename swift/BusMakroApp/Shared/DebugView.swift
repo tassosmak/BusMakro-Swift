@@ -15,6 +15,15 @@ struct DebugView: View {
 
     private static let syntagma = CLLocationCoordinate2D(latitude: 37.9755, longitude: 23.7348)
 
+    /// A made-up bus alert with a map: the 040 down Panepistimiou from Omonoia to Syntagma.
+    static func testActivity() {
+        let road = [[37.98410, 23.72800], [37.98260, 23.73010], [37.98060, 23.73300], [37.97880, 23.73440], [37.97580, 23.73510]]
+        LiveBus.update("TEST", watch: BusWatch(line: "040", stop: "400022", stopName: "Σύνταγμα", stops: 2),
+                       stopsAway: 4, seconds: 360, walk: 5, then: 14, next: "Πανεπιστήμιο")
+        LiveMap.update(bus: "TEST", route: road, stop: CLLocationCoordinate2D(latitude: 37.9758, longitude: 23.7351),
+                       at: CLLocationCoordinate2D(latitude: 37.9841, longitude: 23.7280))
+    }
+
     var body: some View {
         NavigationStack {
             Form {
@@ -51,10 +60,7 @@ struct DebugView: View {
                     Toggle("Offline", isOn: $model.online.inverted)
                     Toggle("Service down banner", isOn: $model.serviceDown)
                     Button(sent ? "Sent — lock the phone to see it" : "Test notification in 5 s") { testNotification() }
-                    Button("Test Live Activity (040, 4 stops, 6 min, 5 min walk)") {
-                        LiveBus.update("TEST", watch: BusWatch(line: "040", stop: "400022", stopName: "Σύνταγμα", stops: 2),
-                                       stopsAway: 4, seconds: 360, walk: 5, then: 14, next: "Πανεπιστήμιο")
-                    }
+                    Button("Test Live Activity (040, 4 stops, 6 min, 5 min walk)") { Self.testActivity() }
                     Button("Test Live Activity: leave now, 2 stops") {
                         LiveBus.update("TEST", watch: BusWatch(line: "040", stop: "400022", stopName: "Σύνταγμα", stops: 2),
                                        stopsAway: 2, seconds: 240, walk: 5, leave: true, then: 12, next: "Σύνταγμα")
