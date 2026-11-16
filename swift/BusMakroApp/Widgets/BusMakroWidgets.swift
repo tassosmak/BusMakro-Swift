@@ -35,29 +35,29 @@ struct BusLiveActivity: Widget {
             DynamicIsland {
                 // long press: the Lock Screen's look, smaller — line, big minutes and the stop on the
                 // left, the road to your stop on the right fading in from the black
-                DynamicIslandExpandedRegion(.leading) {
-                    HStack(spacing: 5) {
-                        Image(systemName: ctx.attributes.riding ? "figure.seated.side" : "bus.fill").font(.system(size: 12, weight: .bold))
-                        Text(ctx.attributes.line).font(.system(size: 15, weight: .heavy, design: .rounded))
-                    }
-                    .foregroundStyle(.white.opacity(0.75)).padding(.leading, 6)
-                }
+                // one card, as on the Lock Screen: the map takes the whole right side, full height
                 DynamicIslandExpandedRegion(.bottom) {
                     ZStack(alignment: .leading) {
-                        RouteMap(file: ctx.state.mapFile, width: 190, soft: true)
+                        RouteMap(file: ctx.state.mapFile, width: 200, soft: true)
                         VStack(alignment: .leading, spacing: 0) {
+                            HStack(spacing: 5) {
+                                Image(systemName: ctx.attributes.riding ? "figure.seated.side" : "bus.fill").font(.system(size: 12, weight: .bold))
+                                Text(ctx.attributes.line).font(.system(size: 15, weight: .heavy, design: .rounded))
+                            }
+                            .foregroundStyle(.white.opacity(0.75))
                             Countdown(state: ctx.state, stale: ctx.isStale)
-                                .font(.system(size: 40, weight: .heavy, design: .rounded))
+                                .font(.system(size: 34, weight: .heavy, design: .rounded))
                                 .foregroundStyle(Self.close(ctx.state) || ctx.state.leaveNow ? Color.orange : .white)
                                 .minimumScaleFactor(0.6).lineLimit(1)
                             Text(ctx.attributes.riding ? String(localized: "Get off at \(ctx.attributes.stopName)") : ctx.attributes.stopName)
                                 .font(.system(size: 14, weight: .bold)).foregroundStyle(.white).lineLimit(1)
                             SubLine(state: ctx.state).font(.system(size: 12, weight: .semibold))
                         }
-                        .padding(.leading, 6)
+                        .padding(.leading, 8)
                         .frame(maxWidth: 190, alignment: .leading)
                     }
-                    .frame(height: 96)
+                    .frame(height: 104)
+                    .padding(.bottom, 2)
                 }
             } compactLeading: {
                 HStack(spacing: 4) {
@@ -132,18 +132,15 @@ private struct RouteMap: View {
                 // fading in from the left (the text's side); in the island also at the top, bottom and right
                 .mask {
                     LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black.opacity(0.15), location: 0.18),
-                                           .init(color: .black, location: soft ? 0.55 : 0.62),
-                                           .init(color: .black, location: soft ? 0.82 : 1), .init(color: soft ? .clear : .black, location: 1)],
+                                           .init(color: .black, location: 0.62)],
                                    startPoint: .leading, endPoint: .trailing)
                     .mask {
-                        if soft {
-                            LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.28),
-                                                   .init(color: .black, location: 0.72), .init(color: .clear, location: 1)],
-                                           startPoint: .top, endPoint: .bottom)
-                        } else { Color.black }
+                        // the island: a short fade at the top, under the camera, so the map doesn't start at a line
+                        LinearGradient(stops: [.init(color: soft ? .clear : .black, location: 0), .init(color: .black, location: soft ? 0.16 : 0)],
+                                       startPoint: .top, endPoint: .bottom)
                     }
                 }
-                .clipShape(RoundedRectangle(cornerRadius: soft ? 22 : 0, style: .continuous))
+                .clipShape(UnevenRoundedRectangle(bottomTrailingRadius: soft ? 34 : 0, style: .continuous))
                 .frame(maxWidth: .infinity, alignment: .trailing)
                 .accessibilityHidden(true)
         }
