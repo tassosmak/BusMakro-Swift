@@ -163,8 +163,11 @@ final class Model: NSObject, CLLocationManagerDelegate {
 
     /// A stop's lines and next buses, from the city's source (OASA in Athens, staseis-rt elsewhere).
     nonisolated static func stopLines(_ stopID: String, names: [String: LineSummary] = [:]) async throws -> [StopLine] {
-        City.current.isAthens ? try await OASAClient().stopLines(stopID: stopID)
-                              : try await ThessClient().stopLines(stopID: stopID, names: names)
+        switch City.current {
+        case .athens: try await OASAClient().stopLines(stopID: stopID)
+        case .thessaloniki: try await ThessClient().stopLines(stopID: stopID, names: names)
+        case .citybus: try await CityBusClient.shared.stopLines(stopID: stopID, names: names)
+        }
     }
 
     /// Line id → its summary, for naming the lines at a stop outside Athens.
@@ -521,7 +524,7 @@ final class Model: NSObject, CLLocationManagerDelegate {
     func loadTimetable(weekday: Int? = nil) async {
         guard case .line(let id, _) = screen, weekday != nil || timetable?.line != id else { return }
         timetableWeekday = weekday ?? Self.weekdayToday
-        if Flags.on(.missedRuns), lineRuns?.line != id {
+        if Flags.on(.missedRuns), !City.current.isCityBus, lineRuns?.line != id {
             Task { [weak self] in
                 guard let r = try? await TransitClient().runs(line: id) else { return }
                 if case .line(id, _) = self?.screen { self?.lineRuns = (id, r) }
@@ -534,7 +537,8 @@ final class Model: NSObject, CLLocationManagerDelegate {
             let date = cal.date(byAdding: .day, value: ahead, to: Date()) ?? Date()
             timetableDays = []; timetableDay = nil
             if weekday != nil { timetable = nil }
-            let out = (try? await ThessClient().timetable(line: id, on: date)) ?? []
+            let out = (try? await (City.current.isCityBus ? CityBusClient.shared.timetable(line: id, on: date)
+                                                           : ThessClient().timetable(line: id, on: date))) ?? []
             if case .line(id, _) = screen { timetable = (id, out) }
             return
         }

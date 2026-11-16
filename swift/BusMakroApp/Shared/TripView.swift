@@ -38,7 +38,7 @@ extension Model {
                     for i in trip.legs.indices {
                         let leg = trip.legs[i]
                         if leg.mode == .bus {
-                            if let lines = try? await (City.current.isAthens ? oasa.stopLines(stopID: leg.from.id) : ThessClient().stopLines(stopID: leg.from.id)),
+                            if let lines = try? await Model.stopLines(leg.from.id),
                                let m = lines.first(where: { $0.line == leg.line })?.arrivalsMinutes.first(where: { $0 >= elapsed }) {
                                 trip.legs[i].wait = m - elapsed
                                 trip.legs[i].waitIsLive = true

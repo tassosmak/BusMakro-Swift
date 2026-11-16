@@ -5,21 +5,28 @@ import Foundation
 /// as the Athens live feed: OASTH telematics, OSETH, and OASTH's GTFS).
 public enum City: String, Sendable {
     case athens, thessaloniki
+    /// Another Greek city's urban buses from citybus.gr (which one: CityBus.slug). An experiment.
+    case citybus
 
     /// Set once at launch, before anything is loaded (switching needs a relaunch).
     nonisolated(unsafe) public static var current: City = .athens
 
     public var isAthens: Bool { self == .athens }
+    public var isCityBus: Bool { self == .citybus }
+
+    /// This city's own name for keys and folders (each citybus.gr city its own).
+    var folder: String { self == .citybus ? "citybus-\(CityBus.slug)" : rawValue }
 
     /// A stored setting's name for this city: Athens keeps the names it always had (widgets, Siri and
     /// existing users read them); another city gets its own, so favourites, recents and saved trips
     /// never mix between cities.
-    public func key(_ name: String) -> String { isAthens ? name : "\(rawValue).\(name)" }
+    public func key(_ name: String) -> String { isAthens ? name : "\(folder).\(name)" }
 
     var liveBase: URL {
         switch self {
         case .athens: URL(string: "https://transit.haroldpoi.dev")!
         case .thessaloniki: URL(string: "https://transit-thess.haroldpoi.dev")!
+        case .citybus: URL(string: "https://rest.citybus.gr")!  // unused: CityBusClient
         }
     }
 
@@ -27,6 +34,7 @@ public enum City: String, Sendable {
         switch self {
         case .athens: URL(string: "https://angelospk.github.io/athens-transit-rt/static/v1")!
         case .thessaloniki: URL(string: "https://transit-thess.haroldpoi.dev/static/v1")!
+        case .citybus: URL(string: "https://rest.citybus.gr")!  // unused: CityBusClient
         }
     }
 
@@ -35,6 +43,7 @@ public enum City: String, Sendable {
         switch self {
         case .athens: (37.9755, 23.7348)
         case .thessaloniki: (40.6326, 22.9409)
+        case .citybus: (CityBus.place.lat, CityBus.place.lon)
         }
     }
 
@@ -47,7 +56,7 @@ public enum City: String, Sendable {
     public var caches: URL {
         let base = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
         guard self != .athens else { return base }
-        let dir = base.appendingPathComponent(rawValue, isDirectory: true)
+        let dir = base.appendingPathComponent(folder, isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         return dir
     }

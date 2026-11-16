@@ -74,6 +74,7 @@ public enum Alerts {
 
     public static func fetch(known: Set<String>, now: Date = Date()) async -> [ServiceAlert] {
         // Thessaloniki: OSETH's announcements (OASA's feed is Athens's)
+        if City.current.isCityBus { return [] }  // no notices source for these cities
         if !City.current.isAthens {
             guard let n = await OSETHNotices.fetch(known: known, greek: greek, now: now) else { return saved() }
             if let data = try? JSONEncoder().encode(n) { try? data.write(to: savedFile, options: .atomic) }

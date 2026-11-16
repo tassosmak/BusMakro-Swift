@@ -10,7 +10,8 @@ struct BusMakroApp: App {
 
     init() {
         // first, before anything loads: which city's buses (an experiment, Debug only)
-        City.current = Flags.on(.thessaloniki) ? .thessaloniki : .athens
+        CityBus.slug = UserDefaults.standard.string(forKey: "citybusCity") ?? "patra"
+        City.current = Flags.on(.citybus) ? .citybus : Flags.on(.thessaloniki) ? .thessaloniki : .athens
         Movement.feedGliding = Flags.on(.feedGliding)
         if Flags.on(.tips) { try? Tips.configure([.displayFrequency(.immediate)]) }
         RatingPrompt.noteUse()

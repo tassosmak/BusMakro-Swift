@@ -23,6 +23,7 @@ public struct TransitClient: Sendable {
     /// Every line: the static list, plus the lines only OASA knows (some express lines, like Χ25);
     /// OASA's list alone when the static one can't be had.
     public func lines() async throws -> [LineSummary] {
+        if City.current.isCityBus { return try await CityBusClient.shared.lines() }
         struct Wrapper: Decodable { let lines: [LineSummary] }
         async let main = try? get(Self.staticBase.appendingPathComponent("lines.json"), as: Wrapper.self).lines
         async let backup = City.current.isAthens ? try? OASAClient().lineList() : nil
@@ -46,6 +47,7 @@ public struct TransitClient: Sendable {
     /// The buses of one line right now; from OASA when athens-transit-rt is down, or when the line's
     /// route came from OASA (its variants are OASA's route codes, so the buses must be too).
     public func live(line: String) async throws -> LineLive {
+        if City.current.isCityBus { return await CityBusClient.shared.live(line: line) }
         // another city: its feed alone (OASA is Athens)
         if !City.current.isAthens {
             let live = try await get(Self.live.appendingPathComponent("v1/lines").appendingPathComponent(line), as: LineLive.self)

@@ -166,6 +166,7 @@ extension TransitClient {
     /// A line's route variants and stops.
     /// From athens-transit-rt's static data, or OASA's own when that fails or lacks the line (Χ25).
     public func detail(line: String) async throws -> LineDetail {
+        if City.current.isCityBus { return try await CityBusClient.shared.detail(line: line) }
         // saved on the phone for a day: a line opens at once the second time (routes rarely change)
         let saved = City.current.caches.appendingPathComponent("lines", isDirectory: true)
         let file = saved.appendingPathComponent("\(line.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? line).json")

@@ -48,6 +48,10 @@ public struct StopIndex: Sendable {
     /// From the cache when it is fresh, else downloaded (one file per line, 8 at a time). Another city
     /// doesn't wait for that: its last index (or the one in the app) now, a new one downloaded behind.
     public static func load(lines: [String], transit: TransitClient = TransitClient()) async throws -> StopIndex {
+        if City.current.isCityBus {
+            let s = try await CityBusClient.shared.stopIndex()
+            return StopIndex(stops: s.mapValues { Entry(name: $0.name, lat: $0.lat, lon: $0.lon, lines: $0.lines, norm: Translit.normalize($0.name)) })
+        }
         if let attrs = try? FileManager.default.attributesOfItem(atPath: cacheURL.path),
            let date = attrs[.modificationDate] as? Date, Date().timeIntervalSince(date) < maxAge,
            let data = try? Data(contentsOf: cacheURL),

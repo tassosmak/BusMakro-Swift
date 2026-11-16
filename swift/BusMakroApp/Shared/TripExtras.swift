@@ -18,7 +18,8 @@ enum TripFare {
     static func of(_ trip: TripPlanner.Trip) -> (euros: Double, what: String)? {
         let rides = trip.rides
         guard !rides.isEmpty else { return nil }
-        if !City.current.isAthens { return thessaloniki(trip) }
+        if City.current == .thessaloniki { return thessaloniki(trip) }
+        if City.current.isCityBus { return nil }  // each city's own fares: not known here
         if rides.contains(where: { $0.mode == .metro && ($0.from.id == airportStation || $0.to.id == airportStation) }) {
             return (airportMetro, String(localized: "airport ticket"))
         }

@@ -22,7 +22,7 @@ struct StationExit: Decodable, Hashable, Identifiable {
     enum CodingKeys: String, CodingKey { case name, nameEnglish = "name_en", lat, lon, stepFree = "step_free" }
 
     static let all: [String: [StationExit]] = {
-        guard let url = Bundle.main.url(forResource: (City.current.isAthens ? "" : "Thess") + "StationExits", withExtension: "json"),
+        guard let url = Bundle.main.url(forResource: (City.current == .thessaloniki ? "Thess" : City.current.isAthens ? "" : "None") + "StationExits", withExtension: "json"),
               let data = try? Data(contentsOf: url) else { return [:] }
         return (try? JSONDecoder().decode([String: [StationExit]].self, from: data)) ?? [:]
     }()
@@ -126,7 +126,7 @@ struct StationLift: Decodable, Hashable, Identifiable {
     enum CodingKeys: String, CodingKey { case name, nameEnglish = "name_en", lat, lon, level }
 
     static let all: [String: [StationLift]] = {
-        guard let url = Bundle.main.url(forResource: (City.current.isAthens ? "" : "Thess") + "StationLifts", withExtension: "json"),
+        guard let url = Bundle.main.url(forResource: (City.current == .thessaloniki ? "Thess" : City.current.isAthens ? "" : "None") + "StationLifts", withExtension: "json"),
               let data = try? Data(contentsOf: url) else { return [:] }
         return (try? JSONDecoder().decode([String: [StationLift]].self, from: data)) ?? [:]
     }()
@@ -162,7 +162,7 @@ struct StopAccess {
     }
 
     private static let file: File? = {
-        guard let url = Bundle.main.url(forResource: (City.current.isAthens ? "" : "Thess") + "StopAccess", withExtension: "json"),
+        guard let url = Bundle.main.url(forResource: (City.current == .thessaloniki ? "Thess" : City.current.isAthens ? "" : "None") + "StopAccess", withExtension: "json"),
               let data = try? Data(contentsOf: url) else { return nil }
         return try? JSONDecoder().decode(File.self, from: data)
     }()

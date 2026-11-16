@@ -66,7 +66,7 @@ struct SideMenu: View {
                 }
                 .padding(.top, 14)
                 Spacer()
-                Text(City.current.isAthens
+                Text(City.current.isCityBus ? "Data: citybus.gr (experiment). Unofficial app." : City.current.isAthens
                      ? "Data: OASA and STASY; live positions via athens-transit-rt. Unofficial app, not affiliated with OASA or STASY."
                      : "Data: OASTH via staseis-rt; metro and accessibility © OpenStreetMap contributors. Unofficial app, not affiliated with OASTH or THEMA.")
                     .font(.scaled(11)).foregroundStyle(.tertiary).padding(.bottom, 30)

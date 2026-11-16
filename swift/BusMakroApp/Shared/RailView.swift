@@ -11,6 +11,7 @@ extension Rail {
     static let shared: Rail? = {
         // Thessaloniki: its metro's lines and stations (tools/thess_metro.py), no timetable
         guard City.current.isAthens else {
+            guard City.current == .thessaloniki else { return nil }  // citybus.gr cities: buses only
             return Bundle.main.url(forResource: "ThessRail", withExtension: "json")
                 .flatMap { try? Data(contentsOf: $0) }.flatMap { try? Rail.load($0) }
         }
@@ -292,7 +293,7 @@ struct TrainCard: View {
 enum RailShapes {
     static let all: [String: [CLLocationCoordinate2D]] = {
         // Thessaloniki: its metro's tracks, from the same file as its stations
-        if !City.current.isAthens { return Dictionary(Suburban.load("ThessMetro").map { ($0.id, $0.coordinates) }, uniquingKeysWith: { a, _ in a }) }
+        if City.current == .thessaloniki { return Dictionary(Suburban.load("ThessMetro").map { ($0.id, $0.coordinates) }, uniquingKeysWith: { a, _ in a }) }
         guard let url = Bundle.main.url(forResource: "RailShapes", withExtension: "json"),
               let data = try? Data(contentsOf: url),
               let raw = try? JSONDecoder().decode([String: [[Double]]].self, from: data) else { return [:] }

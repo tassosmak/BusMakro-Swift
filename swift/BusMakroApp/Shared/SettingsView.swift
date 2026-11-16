@@ -77,7 +77,7 @@ struct SettingsView: View {
                 } header: {
                     Text("About")
                 } footer: {
-                    Text(City.current.isAthens
+                    Text(City.current.isCityBus ? "Stops, lines, live arrivals, bus positions and timetables from citybus.gr (an experiment, Debug builds only). BusMakro is an independent app, not affiliated with citybus.gr or the city's bus company." : City.current.isAthens
                          ? "Arrivals, routes and timetables from OASA's telematics; metro and tram timetables from STASY (data.gov.gr); live bus positions via the open-source athens-transit-rt project. BusMakro is an independent app, not affiliated with OASA or STASY."
                          : "Arrivals, routes, timetables and live buses from OASTH via the open-source staseis-rt project; notices and fares from OSETH; metro stations, tracks and accessibility © OpenStreetMap contributors. BusMakro is an independent app, not affiliated with OASTH, OSETH or THEMA.")
                 }
