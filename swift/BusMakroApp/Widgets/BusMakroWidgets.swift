@@ -38,7 +38,9 @@ struct BusLiveActivity: Widget {
                 // one card, as on the Lock Screen: the map takes the whole right side, full height
                 DynamicIslandExpandedRegion(.bottom) {
                     ZStack(alignment: .leading) {
-                        RouteMap(file: ctx.state.mapFile, width: 200, soft: true)
+                        // past the island's inner margins to its edge: right, bottom and up under the camera
+                        RouteMap(file: ctx.state.mapFile, width: 228, soft: true)
+                            .padding(.trailing, -18).padding(.bottom, -16).padding(.top, -12)
                         VStack(alignment: .leading, spacing: 0) {
                             HStack(spacing: 5) {
                                 Image(systemName: ctx.attributes.riding ? "figure.seated.side" : "bus.fill").font(.system(size: 12, weight: .bold))
@@ -136,11 +138,11 @@ private struct RouteMap: View {
                                    startPoint: .leading, endPoint: .trailing)
                     .mask {
                         // the island: a short fade at the top, under the camera, so the map doesn't start at a line
-                        LinearGradient(stops: [.init(color: soft ? .clear : .black, location: 0), .init(color: .black, location: soft ? 0.16 : 0)],
+                        LinearGradient(stops: [.init(color: soft ? .clear : .black, location: 0), .init(color: .black, location: soft ? 0.3 : 0)],
                                        startPoint: .top, endPoint: .bottom)
                     }
                 }
-                .clipShape(UnevenRoundedRectangle(bottomTrailingRadius: soft ? 34 : 0, style: .continuous))
+                .clipShape(UnevenRoundedRectangle(bottomTrailingRadius: soft ? 46 : 0, topTrailingRadius: soft ? 46 : 0, style: .continuous))
                 .frame(maxWidth: .infinity, alignment: .trailing)
                 .accessibilityHidden(true)
         }
