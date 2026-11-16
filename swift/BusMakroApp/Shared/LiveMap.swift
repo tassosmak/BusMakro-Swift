@@ -68,7 +68,7 @@ enum LiveMap {
                 if i == 0 { line.move(to: pt) } else { line.addLine(to: pt) }
             }
             line.lineWidth = 5; line.lineCapStyle = .round; line.lineJoinStyle = .round
-            UIColor(red: 0.20, green: 0.84, blue: 0.47, alpha: 1).setStroke()
+            UIColor(red: 0.12, green: 0.33, blue: 0.86, alpha: 1).setStroke()  // dark blue
             line.stroke()
             func dot(_ at: CLLocationCoordinate2D, _ fill: UIColor, _ r: CGFloat) {
                 let p = shot.point(for: at)

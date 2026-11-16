@@ -135,9 +135,7 @@ private struct Countdown: View {
     var body: some View {
         if state.arrived || state.arrival <= .now {
             Text("Now").foregroundStyle(.orange)
-        } else if stale {
-            Text(state.arrival, style: .time).monospacedDigit()
-        } else {
+        } else {  // always minutes left (worked out again each time iOS draws it, also once it's stale)
             let m = max(1, Int((state.arrival.timeIntervalSinceNow / 60).rounded(.up)))
             Text("\(m)'").monospacedDigit()
                 .accessibilityLabel(m == 1 ? Text("in 1 minute") : Text("in \(m) minutes"))  // not "4 apostrophe"
