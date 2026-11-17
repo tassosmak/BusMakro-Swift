@@ -2,6 +2,7 @@ import BusMakroKit
 import CoreLocation
 import Foundation
 import Observation
+import WatchConnectivity
 import WidgetKit
 
 /// The Watch app's state: where you are, the stops near you, and your favourite stops.
@@ -11,7 +12,7 @@ import WidgetKit
 /// reads the same store (its entitlement names the iPhone app's store, not its own). No WatchConnectivity
 /// session to keep alive, and it works with the iPhone far away.
 @MainActor @Observable
-final class WatchModel: NSObject, CLLocationManagerDelegate {
+final class WatchModel: NSObject, CLLocationManagerDelegate, WCSessionDelegate {
     var location: CLLocationCoordinate2D?
     var nearby: [Stop] = []
     var favourites: [Stop] = []
@@ -31,6 +32,7 @@ final class WatchModel: NSObject, CLLocationManagerDelegate {
         super.init()
         manager.delegate = self
         manager.desiredAccuracy = kCLLocationAccuracyHundredMeters  // stops are ~200 m apart: no need for GPS-grade fixes
+        if WCSession.isSupported() { WCSession.default.delegate = self; WCSession.default.activate() }
         readFavourites()
         NotificationCenter.default.addObserver(forName: NSUbiquitousKeyValueStore.didChangeExternallyNotification,
                                                object: cloud, queue: .main) { [weak self] _ in
@@ -41,14 +43,20 @@ final class WatchModel: NSObject, CLLocationManagerDelegate {
 
     // MARK: Favourites (from the iPhone, through iCloud)
 
+    /// What the iPhone last sent over WatchConnectivity (kept, so it's there at the next launch too).
+    private static let phoneKey = "phoneFavourites"
+
+    /// Favourites from the iPhone: what it sent straight over (WatchConnectivity) when there is any,
+    /// else its iCloud copy.
     func readFavourites() {
-        let raw = cloud.array(forKey: City.athens.key("favorites")) as? [[String: Any]] ?? []
+        let phone = UserDefaults.standard.dictionary(forKey: Self.phoneKey)
+        let raw = phone?["favorites"] as? [[String: Any]] ?? cloud.array(forKey: City.athens.key("favorites")) as? [[String: Any]] ?? []
         favourites = raw.compactMap { d in
             guard let id = d["id"] as? String, let lat = d["lat"] as? Double, let lon = d["lon"] as? Double else { return nil }
             return Stop(id: id, name: d["name"] as? String ?? "", nameEnglish: d["name_en"] as? String ?? "",
                         street: d["street"] as? String ?? "", latitude: lat, longitude: lon)
         }
-        nicknames = cloud.dictionary(forKey: "nicknames") as? [String: String] ?? [:]
+        nicknames = phone?["nicknames"] as? [String: String] ?? cloud.dictionary(forKey: "nicknames") as? [String: String] ?? [:]
         updateComplication()
         Task { await loadLines(favourites) }  // their next buses, without waiting for a location
     }
@@ -65,6 +73,22 @@ final class WatchModel: NSObject, CLLocationManagerDelegate {
     func title(_ s: Stop) -> String {
         if let n = nicknames["stop:\(s.id)"], !n.isEmpty { return n }
         return WatchNames.place(s.name, s.nameEnglish)
+    }
+
+    // MARK: From the iPhone (WatchConnectivity)
+
+    nonisolated func session(_ session: WCSession, activationDidCompleteWith state: WCSessionActivationState, error: Error?) {
+        let context = session.receivedApplicationContext  // what came while the app wasn't running
+        if !context.isEmpty { Task { @MainActor in self.take(context) } }
+    }
+
+    nonisolated func session(_ session: WCSession, didReceiveApplicationContext context: [String: Any]) {
+        Task { @MainActor in self.take(context) }
+    }
+
+    private func take(_ context: [String: Any]) {
+        UserDefaults.standard.set(context, forKey: Self.phoneKey)
+        readFavourites()
     }
 
     // MARK: Nearby

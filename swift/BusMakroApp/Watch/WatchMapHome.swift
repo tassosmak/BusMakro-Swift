@@ -71,8 +71,9 @@ struct WatchMapHome: View {
                     Spacer()
                     card
                 }
-                .padding(.horizontal, 4)
-                .ignoresSafeArea(edges: .bottom)  // the card right down to the screen's bottom edge
+                .padding(.horizontal, 2)
+                .padding(.bottom, 2)
+                .ignoresSafeArea(edges: .bottom)  // the card down at the screen's bottom edge, inside its curve
             }
             .toolbar(.hidden, for: .navigationBar)
             // a swipe up or down does what the Crown does: the next or previous stop
@@ -131,9 +132,9 @@ struct WatchMapHome: View {
                         ProgressView().frame(height: 22)
                     }
                 }
-                .padding(.horizontal, 12).padding(.top, 8).padding(.bottom, 10)
-                .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 30, style: .continuous))  // follows the screen's round corners
-                .contentShape(RoundedRectangle(cornerRadius: 30, style: .continuous))  // only the card opens the stop
+                .padding(.horizontal, 14).padding(.top, 9).padding(.bottom, 16)  // clear of the curved bottom corners
+                .background(.ultraThinMaterial, in: Self.cardShape)
+                .contentShape(Self.cardShape)  // only the card opens the stop
             }
             .buttonStyle(.plain)
             .accessibilityHint(Text("Opens the stop's buses"))
@@ -145,6 +146,11 @@ struct WatchMapHome: View {
                 .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
         }
     }
+
+    /// The card's shape: gently rounded on top, and on the bottom the screen's own corner curve (about
+    /// 40 pt across the Watch sizes), so it hugs the display instead of running under its corners.
+    static let cardShape = UnevenRoundedRectangle(topLeadingRadius: 22, bottomLeadingRadius: 40,
+                                                  bottomTrailingRadius: 40, topTrailingRadius: 22, style: .continuous)
 
     /// The map glides to the selected stop, with you in view when you're close.
     private func focus() {

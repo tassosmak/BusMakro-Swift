@@ -29,6 +29,8 @@ targets:
       - package: BusMakroKit
       - target: BusMakroWidgets  # Live Activity (iPhone only)
         destinationFilters: [iOS]
+      - target: BusMakroWatch  # the Apple Watch app, installed on your Watch with the iPhone app
+        destinationFilters: [iOS]
     info:
       path: Info.plist
       properties:
@@ -93,8 +95,8 @@ targets:
         DEVELOPMENT_TEAM: LXL43GG782
         GENERATE_INFOPLIST_FILE: YES
         TEST_TARGET_NAME: BusMakro
-  BusMakroWatch:  # Apple Watch: favourite and nearby stops with their next buses (standalone for now;
-    #               embedded in the iPhone app once it ships)
+  BusMakroWatch:  # Apple Watch: nearby and favourite stops with their next buses; embedded in the iPhone
+    #               app (WatchConnectivity needs it to be its companion)
     type: application
     platform: watchOS
     sources: [Watch, WatchShared]
@@ -116,7 +118,7 @@ targets:
         CFBundleLocalizations: [en, el]
         WKApplication: true
         WKCompanionAppBundleIdentifier: com.tassosmak.busmakro
-        WKRunsIndependentlyOfCompanionApp: true
+        WKRunsIndependentlyOfCompanionApp: true  # works with the iPhone away; installable on its own too
         NSLocationWhenInUseUsageDescription: BusMakro uses your location to show the bus stops near you.
     settings:
       base:
