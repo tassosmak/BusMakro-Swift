@@ -2,50 +2,72 @@
 
 # BusMakro
 
-Athens buses, metro and tram, live, for **iPhone and Mac**, in Greek or English. Open it and it shows the stops around you. Tap one to see every line that stops there and when the next bus comes, with the buses moving on the map.
+Athens buses, trolleys, metro and tram, live, for **iPhone and Mac**, in Greek or English. Open it and
+it shows the stops around you. Tap one to see every line that stops there and when the next bus comes,
+with the buses moving on the map. Plan a trip, follow it on the Lock Screen, and get a tap when your
+bus is close.
 
-The native SwiftUI app for iPhone and Mac, built with Apple Maps (MapKit). The original Python/AppKit Mac app lives in [tassosmak/BusMakro](https://github.com/tassosmak/BusMakro).
+The native SwiftUI app for iPhone and Mac, built with Apple Maps (MapKit). The original Python/AppKit
+Mac app lives in [tassosmak/BusMakro](https://github.com/tassosmak/BusMakro).
 
 [Privacy Policy](https://tassosmak.github.io/BusMakro-Swift/privacy.html) · [Support](mailto:amakrostergios@icloud.com)
 
 ## Features
 
 ### Buses
-- **Stops near you.** The home screen lists the closest stops and shows them on the map. Pan the map and every stop in view appears; zoomed far out, the map shows only your favourites with a "Zoom in to see bus stops" hint, and the list stays on the stops around you.
-- **Every line at a stop**, soonest first, with OASA's live prediction or the timetable time when no bus is out yet.
+- **Stops near you.** The home screen lists the closest stops and shows them on the map. Pan the map and
+  every stop in view appears; zoomed far out, only your favourites stay.
+- **Every line at a stop**, soonest first: OASA's live prediction (green), or the timetable time when no
+  bus is out yet (orange). "Last bus today" when it is. Your favourite lines come first.
 - **Live buses on the map**, gliding along the road between GPS fixes, with a heading arrow.
-- **Line view** with four tabs:
-  - **Arrivals:** approaching buses with a countdown and stops away. A green dot marks OASA's official prediction; `~` marks the app's own estimate. Long-press a bus for its number, delay and trip.
-  - **Route:** every stop in order, with buses drawn between them.
-  - **Nearby:** the line's stops closest to you.
-  - **Timetable:** the departures for any day of the week (OASA has separate schedules for weekdays, Friday, Saturday, Sunday…).
-- **Follow a bus** (⌖): the map follows it.
-- **Bus alerts** (🔔): a notification when a bus is 1, 2, 3 or 5 stops from your stop, and a **Live Activity** on the Lock Screen and in the Dynamic Island.
-- **Service alerts and strikes** from OASA's announcements.
+- **Line view** with three tabs:
+  - **Arrivals:** buses heading to your stop with a countdown and how many stops away.
+  - **Route:** every stop in order with the buses between them; temporary routes and stops not served
+    today are marked.
+  - **Timetable:** departures for any day (days with the same timetable share a tab).
+- **Follow a bus** (⌖) and **bus alerts** (🔔): a notification when your bus is 1, 2, 3 or 5 stops away,
+  "wake me" one stop before yours, and a **Live Activity** on the Lock Screen and in the Dynamic Island
+  with the minutes, your walk, "Leave now", the next bus as backup, and a map of the route to your stop.
 
 ### Metro and tram
-- Metro lines M1–M3 and the tram drawn on the map, with stations you can tap for their next trains.
+- Lines M1–M3 and the tram on the map (trams along their real tracks), stations you can tap for their
+  next trains, entrances and lifts from OpenStreetMap.
 - **Metro map:** STASY's network map, zoomable.
-- Timetables are built into the app from STASY's GTFS feed, so they work offline.
+- Timetables are built in from STASY's GTFS feed, so they work offline.
 
 ### Trip planner
-- From where you are (or any place) to any address or stop, by bus, metro and tram with up to one change, using the live wait for the first leg.
+- From where you are (or anywhere) to any stop, station, address or place, by bus, trolley, metro and
+  tram, with up to two changes; the first wait is the real next arrival. Long-press the map to plan a
+  trip there.
+- Bus / Metro / Tram filters, sorting (fastest, fewest changes, least walking), fares (90-minute ticket,
+  airport fares, the €4.10 daily cap paying by card), saved and recent trips, sharing.
+- **Trip map:** the trip step by step with walking directions, which side of the street the stop is
+  on, and Look Around.
+- **Follow This Trip:** a Live Activity that steps through the trip and buzzes before each change.
 
-### Favourites
-- Favourite **stops and lines**, with a filter for stops, lines or both.
-- **Nicknames** ("Home", "Work") and **reordering** by long press or drag.
-- Favourite stops drawn on the map in their own colour, chosen in Settings.
+### Service notices
+- OASA's and STASY's notices under ⚠, on affected lines and planned trips, as a list or a 14-day
+  calendar. Notifications for strikes and your lines. Swipe away what doesn't affect you.
+
+### Favourites and sync
+- Favourite **stops and lines**, nicknames, Home and Work, saved trips — on all your devices through
+  **iCloud**.
 
 ### iPhone integrations
-- **Siri and Shortcuts:** "Next buses at…", open a stop or line, search.
-- **Spotlight:** favourite stops are searchable.
-- **Home-screen quick actions** for your favourites, and `busmakro://` links.
+- **Siri and Shortcuts**, **Spotlight**, **Control Center** buttons (iOS 18), **Home Screen widgets**,
+  home-screen quick actions, and `busmakro://` links (share a stop, a bus or a trip).
 
-### Comfort
-- Recent stops as chips under the search bar; map layers (stops, buses, metro, tram) you can hide.
-- Light, dark or system map style, 3D buildings.
-- Works offline gracefully: says so, shows when the data was last updated, and recovers on its own.
-- VoiceOver labels, Reduce Motion, and lighter animations in Low Power Mode.
+### Comfort and accessibility
+- Works offline: routes, stops, timetables, notices and the last arrivals seen.
+- Liquid Glass on iOS 26; solid with Reduce Transparency or Increase Contrast.
+- VoiceOver throughout, Dynamic Type up to the largest sizes, Reduce Motion, lighter animations in Low
+  Power Mode. Apple's accessibility audit passes on every main screen.
+- A What's New screen after each update.
+
+### Experiments (Debug builds, behind feature flags)
+- **Thessaloniki:** buses, metro lines 1 and 2, OSETH's notices and fares.
+- **Other Greek cities** from citybus.gr (Patras, Heraklion, Larissa…).
+- **Proastiakos** with live Hellenic Train trains; cancelled runs in the timetable.
 
 ## Building
 
@@ -56,50 +78,70 @@ brew install xcodegen
 ```
 
 ```bash
-cd swift/BusMakroApp && xcodegen
+cd swift/BusMakroApp && xcodegen generate
 ```
 
-Then open `swift/BusMakroApp/BusMakro.xcodeproj`. One target builds for iPhone and Mac; a second target holds the Live Activity widget. Debug builds have a Debug menu in the side menu; Release builds leave it out.
+Then open `swift/BusMakroApp/BusMakro.xcodeproj` and run the **BusMakro** scheme. One target builds the
+app; the widget extension holds the Live Activities, Home Screen widget and Control Center buttons.
+Debug builds have a Debug menu (☰ → Debug) with feature flags and test tools; Release builds leave it out.
 
-The data side is a Swift package that builds with the command-line tools alone:
+The data layer is a Swift package that builds with the command-line tools alone:
 
 ```bash
-cd swift/BusMakroKit && swift run busmakro-check
+cd swift/BusMakroKit && swift test && swift run busmakro-check
 ```
 
-It prints the stops near Syntagma with their lines and live buses. `busmakro-check approach 814` lists how many buses are heading to each stop of a line, and `busmakro-check plan` runs a sample trip.
+## Documentation
 
-The metro and tram data (`Rail.json`) is rebuilt from STASY's GTFS feed with `swift/tools/build_rail.py`.
+| Document | What's in it |
+|---|---|
+| [Architecture](swift/Documentation/Architecture.md) | How the code is organised, state, screens, the map, refreshes, cities, alerts, storage |
+| [Data sources](swift/Documentation/DataSources.md) | Every API and bundled file, fares, and how to rebuild the data |
+| [Feature flags](swift/Documentation/FeatureFlags.md) | How flags work and what each one does |
+| [Testing](swift/Documentation/Testing.md) | Unit tests, `busmakro-check`, the accessibility audit |
+| [Tools](swift/Documentation/Tools.md) | Data builders, install and simulator tools, art scripts |
+| [Releasing](swift/Documentation/Releasing.md) | The release checklist and the AppStore folder |
+| [BusMakroKit](swift/BusMakroKit/README.md) | The data package, file by file |
+| [Roadmap](swift/AppStore/roadmap.md) | What each version brings |
 
 ## Project structure
 
 | Folder | What's in it |
 |---|---|
-| `swift/BusMakroKit/` | Models, the OASA and live-bus clients, timetables, the stop index, metro/tram timetables, the trip planner, bus movement |
-| `swift/BusMakroApp/Shared/` | The app: map, panel, line and stop screens, favourites, settings, Siri/Spotlight, alerts |
-| `swift/BusMakroApp/Widgets/` | The Live Activity (Lock Screen and Dynamic Island) |
-| `swift/BusMakroApp/Activity/` | What the app and the widget share about a Live Activity |
+| `swift/BusMakroKit/` | The data layer (Swift package): clients, models, timetables, stop index, trip planner, bus movement, notices |
+| `swift/BusMakroApp/Shared/` | The app: map, panel, stop/line/station screens, trip planner, alerts, settings, Siri, iCloud |
+| `swift/BusMakroApp/Activity/` | Shared by the app and the widget extension: Live Activity attributes, widget data and faces |
+| `swift/BusMakroApp/Widgets/` | The widget extension: Live Activities, Home Screen widget, Control Center |
+| `swift/BusMakroApp/UITests/` | The accessibility audit |
+| `swift/tools/` | Data builders, build installers, art scripts |
+| `swift/AppStore/` | Roadmap, store text, screenshots, promo |
+| `swift/Documentation/` | The documents above |
 | `docs/` | The website: support page and privacy policy (GitHub Pages) |
 
 ## Where the data comes from
 
 | Source | Used for |
 |---|---|
-| `telematics.oasa.gr/api/` | OASA: stops, lines at a stop, official arrival predictions, routes, timetables |
-| `transit.haroldpoi.dev` | Live bus positions, speed, delay and trip ([athens-transit-rt](https://github.com/angelospk/athens-transit-rt)) |
-| `angelospk.github.io/athens-transit-rt/static/v1` | Lines, route variants and road shapes |
-| `oasa.gr` feeds | Service alerts and strike notices |
-| STASY GTFS (data.gov.gr) | Metro and tram stations, lines and timetables, built into the app |
-| Apple Maps (MapKit) | The map and place search |
+| OASA telematics (`telematics.oasa.gr/api/`) | Stops, lines at a stop, official predictions, routes, timetables |
+| [athens-transit-rt](https://github.com/angelospk/athens-transit-rt) (`transit.haroldpoi.dev`) | Live bus positions, speed, delay and trip; lines and road shapes |
+| OASA announcements, STASY news page | Service notices and strikes |
+| STASY GTFS (data.gov.gr) | Metro and tram stations, lines and timetables, built in |
+| OpenStreetMap | Tram tracks, station entrances and lifts, bus-stop accessibility |
+| Apple Maps (MapKit) | The map, place search, walking directions, Look Around |
+
+Details, including the experiments' sources, in [Data sources](swift/Documentation/DataSources.md).
 
 ## Privacy
 
-BusMakro collects no personal data: no accounts, analytics, ads or tracking. Location is used only on the device. Read the [privacy policy](https://tassosmak.github.io/BusMakro-Swift/privacy.html).
+BusMakro collects no personal data: no accounts, analytics, ads or tracking. Location is used only on
+the device; favourites sync through your own iCloud. Read the
+[privacy policy](https://tassosmak.github.io/BusMakro-Swift/privacy.html).
 
 ## Credits
 
 - **[athens-transit-rt](https://github.com/angelospk/athens-transit-rt)** by [@angelospk](https://github.com/angelospk) (MIT License): the live bus API and static line data. It is a Go port of **[athens-gtfs-realtime](https://github.com/foivospro/athens-gtfs-realtime)** by [@foivospro](https://github.com/foivospro).
 - **[OASA](https://www.oasa.gr/)**: the bus data and official arrival predictions.
-- **[STASY](https://www.stasy.gr/)**: the metro and tram timetables and the network map.
+- **[STASY](https://www.stasy.gr/)**: the metro and tram timetables, notices and the network map.
+- **[OpenStreetMap](https://www.openstreetmap.org/copyright)** contributors (ODbL): tracks, entrances, lifts and accessibility.
 
 This is an unofficial project. It is not affiliated with or endorsed by OASA, OSY or STASY.

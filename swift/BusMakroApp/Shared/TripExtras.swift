@@ -6,7 +6,8 @@ import SwiftUI
 
 /// What a trip costs with OASA's tickets: one 90-minute ticket covers every bus, trolley, metro and
 /// tram ride started within 90 minutes; the airport has its own fares (metro to the airport, and
-/// the X93/X95/X96/X97 airport buses). Full fares; reduced ones are half.
+/// the X93/X95/X96/X97 airport buses). Full fares (what a bank card pays, and the most common ticket);
+/// a day of 90-minute tickets is capped at the 24-hour ticket's price when paying by card.
 enum TripFare {
     static let ticket = 1.20        // 90 minutes, all modes
     static let airportMetro = 9.0   // metro to or from the airport

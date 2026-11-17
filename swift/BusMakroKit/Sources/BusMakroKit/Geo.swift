@@ -1,5 +1,7 @@
 import Foundation
 
+/// Geometry on the Earth's surface: distances between coordinates (stops, buses, you), used for
+/// "nearest stop", walking times, and whether a bus or you are on a route.
 public enum Geo {
     /// Great-circle distance in metres.
     public static func distance(_ lat1: Double, _ lon1: Double, _ lat2: Double, _ lon2: Double) -> Double {

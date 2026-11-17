@@ -2,6 +2,9 @@ import BusMakroKit
 import SwiftUI
 import TipKit
 
+/// The app's entry point. Before anything loads it picks the city (Athens, or an experiment behind a
+/// flag); then it shows ContentView, which owns the Model. Leaving for the background schedules the
+/// background check for new notices, which iOS runs a few times a day.
 @main
 struct BusMakroApp: App {
     #if os(iOS)
