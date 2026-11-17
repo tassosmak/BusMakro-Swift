@@ -438,7 +438,9 @@ struct PanelContent: View {
                     .font(.scaled(11, .semibold)).foregroundStyle(.secondary)
                     .accessibilityLabel(Speak.join([stop.title, String(localized: "Stop \(stop.id)")])).heading()
             }
-            if let at = model.stopScreen.savedAt { SavedTimesNote(at: at) }
+            // only when live times can't come (offline, OASA down): online, the saved times just fill in for the
+            // second the live ones take, and the note flashed up like an error
+            if let at = model.stopScreen.savedAt, !model.online || model.serviceDown { SavedTimesNote(at: at) }
             if let all = model.stopScreen.lines, !all.isEmpty {
                 // your favourite lines first (in the order they come), then the rest as before
                 let favs = Set(model.favouriteLines)
