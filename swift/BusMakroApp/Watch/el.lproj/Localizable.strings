@@ -15,3 +15,5 @@
 "then %@" = "μετά %@";
 "min" = "λεπ.";
 "Star stops in BusMakro on your iPhone and they show here." = "Πρόσθεσε αστεράκι σε στάσεις στο BusMakro του iPhone και θα εμφανίζονται εδώ.";
+"Stop %@" = "Στάση %@";
+"~%lld min" = "~%lld λεπ.";
