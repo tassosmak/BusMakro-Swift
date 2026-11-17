@@ -17,7 +17,9 @@ final class Model: NSObject, CLLocationManagerDelegate {
     var homeTab: HomeTab = .nearby
     var stops: [Stop] = []
     var lines: [LineSummary] = []
-    var stopLines: [StopLine]?
+    /// The open stop's and line's state, new for each one (the old one's refresh is stopped).
+    var stopScreen = StopScreen() { willSet { stopScreen.task?.cancel() } }
+    var lineScreen = LineScreen() { willSet { lineScreen.task?.cancel() } }
     var favourites: [Stop] = Model.loadStops("favorites")
     var recents: [Stop] = Model.loadStops("recents")
     /// Favourite lines (ids such as "040"), in the order you added them.
@@ -30,31 +32,16 @@ final class Model: NSObject, CLLocationManagerDelegate {
     var searchActive = false
     private(set) var stopsOrigin: CLLocationCoordinate2D?
     var centredOnUser = false
-    // line view
-    var lineTab: LineTab = .arrivals
-    /// The open line's first buses and times aren't in yet (a spinner, not "no bus").
-    var lineLoading = false
-    var lineDetail: LineDetail?
-    /// The open line's route today against its usual one (a diversion, stops not served).
-    var routeChange: RouteChange?
-    var vehicles: [Vehicle] = [] {
-        didSet { renewRoutes() }
-    }
+    // the buses on the map (MapBuses.swift)
     /// Where each bus is drawn now (moved along its road once a second, see Movement).
     var drawn: [String: CLLocationCoordinate2D] = [:]
-    private var routes: [String: Movement.Route] = [:]
-    private var holds: [String: Double] = [:]
+    var routes: [String: Movement.Route] = [:]
+    var holds: [String: Double] = [:]
     /// Feed gliding: when the last fixes came in (the corrections in `holds` fade from then).
-    private var renewedAt = Date()
-    private var moveTask: Task<Void, Never>?
-    var official: [String: Int] = [:]
-    var lineStop: String?          // the stop the line was opened at (selected)
-    private var lineTask: Task<Void, Never>?
-    var timetable: (line: String, variants: [Timetable])?
-    /// Today's runs of the line on screen as the live feed saw them (which departures never ran).
-    var lineRuns: (line: String, runs: LineRuns)?
-    /// The open line has no route anywhere (not running: Χ80 outside the summer), not "loading".
-    var lineMissing = false
+    var renewedAt = Date()
+    var moveTask: Task<Void, Never>?
+    /// Counts the once-a-second moves (the map follows a pinned bus on each).
+    var tick = 0
     var stopIndex: StopIndex? {
         // the nearby list came first: now drop the stops no line serves
         didSet { if let ix = stopIndex { stops = stops.filter { !(ix.stops[$0.id]?.lines.isEmpty ?? true) } } }
@@ -89,29 +76,21 @@ final class Model: NSObject, CLLocationManagerDelegate {
     var pickingPlace: SavedPlace?
     @ObservationIgnored var cachedPlanner: TripPlanner?
     var watchTask: Task<Void, Never>?
-    private var lineCodes: [String: [(code: String, name: String, nameEnglish: String)]]?
-    private var masterCodes: [String: String]?
-    var timetableDays: [OASAClient.ScheduleDay] = []
-    var timetableDay: String?
-    var timetableWeekday = 1
+    var lineCodes: [String: [(code: String, name: String, nameEnglish: String)]]?
+    var masterCodes: [String: String]?
     // follow a bus (the map keeps it centred), buses heading to the open stop, favourites' live times
     var pinned: String? { didSet { if pinned != oldValue { followChanged(from: oldValue, to: pinned) } } }
     var pendingPin: String?
-    var stopBuses: [(vehicle: Vehicle, line: String)] = []
     var favLines: [String: [StopLine]] = [:]
-    var chosenVariant: String?
-    private var stopTask: Task<Void, Never>?
     // offline: no connection at all, or the bus service didn't answer
     var online = true
     var serviceDown = false
     /// When live data last arrived (shown while offline, so you know how old what you see is).
     var lastUpdated: Date?
-    /// The open stop's times are the saved ones from then (offline), not live.
-    var stopLinesSaved: Date?
-    private let pathMonitor = NWPathMonitor()
+    let pathMonitor = NWPathMonitor()
 
-    private let oasa = OASAClient(), transit = TransitClient()
-    private let location = CLLocationManager()
+    let oasa = OASAClient(), transit = TransitClient()
+    let location = CLLocationManager()
 
     /// The app's model, for what happens outside it (iCloud bringing in another device's favourites).
     static weak var live: Model?
@@ -151,8 +130,8 @@ final class Model: NSObject, CLLocationManagerDelegate {
         case .stop(let s): await loadStopLines(s)
         case .line(let id, _):
             // opened offline, its route never came (and it was taken for "not running"): fetch it now
-            if lineDetail == nil, let d = try? await transit.detail(line: id), case .line(id, _) = screen {
-                lineDetail = d; lineMissing = false
+            if lineScreen.detail == nil, let d = try? await transit.detail(line: id), case .line(id, _) = screen {
+                lineScreen.detail = d; lineScreen.missing = false
             }
             await refreshLine(id)
         case .station: break  // timetable only, nothing to fetch
@@ -222,7 +201,7 @@ final class Model: NSObject, CLLocationManagerDelegate {
     var hiddenAlerts: Set<String> = Set(UserDefaults.standard.stringArray(forKey: "hiddenAlerts") ?? []) {
         didSet { UserDefaults.standard.set(Array(hiddenAlerts), forKey: "hiddenAlerts") }
     }
-    private var shownAlerts: [ServiceAlert] { !Flags.on(.serviceAlerts) ? [] : alerts.filter { !hiddenAlerts.contains($0.id) } }
+    var shownAlerts: [ServiceAlert] { !Flags.on(.serviceAlerts) ? [] : alerts.filter { !hiddenAlerts.contains($0.id) } }
     func hide(_ alert: ServiceAlert) { hiddenAlerts.insert(alert.id) }
     /// Hidden notices that are still current (the others have gone from OASA's feed anyway).
     var hiddenCount: Int { alerts.filter { hiddenAlerts.contains($0.id) }.count }
@@ -326,381 +305,12 @@ final class Model: NSObject, CLLocationManagerDelegate {
         userLocation.flatMap { City.current.contains($0.latitude, $0.longitude) ? Geo.distance($0.latitude, $0.longitude, s.latitude, s.longitude) : nil }
     }
 
-    /// Show a stop at once (the tap must feel instant), then load its lines.
-    func open(_ stop: Stop) {
-        // the same animation as going back (opening had none: the panel jumped)
-        withAnimation { screen = .stop(stop) }
-        stopLines = nil; stopLinesSaved = nil
-        // the last times seen here (if recent) show at once, marked, until live ones arrive
-        if let saved = ArrivalCache.load(stop: stop.id), saved.at.timeIntervalSinceNow > -600 {
-            stopLines = saved.lines; stopLinesSaved = saved.at
-        }
-        recents = [stop] + recents.filter { $0.id != stop.id }
-        recents = Array(recents.prefix(6))
-        Model.saveStops(recents, "recents")
-        stopBuses = []
-        stopTask?.cancel()
-        stopTask = Task { [weak self] in  // refresh every 15 s while the stop is open, like the Mac app
-            while let self, !Task.isCancelled, case .stop(let s) = self.screen, s.id == stop.id {
-                await self.loadStopLines(stop)
-                try? await Task.sleep(for: .seconds(15))
-            }
-        }
-    }
-
     /// A request failed: offline (no connection) or the service (it didn't answer properly).
     func failed(_ e: Error) {
         // a request cancelled because you moved on is not a failure (it showed a false "couldn't reach" banner)
         if e is CancellationError || (e as? URLError)?.code == .cancelled { return }
         error = e.localizedDescription
         if (e as? URLError)?.code != .notConnectedToInternet { serviceDown = true }
-    }
-
-    func loadStopLines(_ stop: Stop) async {
-        do {
-            let fresh = try await Model.stopLines(stop.id, names: lineNames)
-            guard case .stop(let s) = screen, s.id == stop.id else { return }
-            if !City.current.isAthens {
-                // the server's arrivals already have the scheduled times and delays
-                stopLines = fresh
-                serviceDown = false; lastUpdated = .now; stopLinesSaved = nil
-                ArrivalCache.save(stop: stop.id, fresh)
-                await loadStopBuses(fresh)
-                return
-            }
-            // keep the timetable estimates already found (they don't change every 15 s)
-            let known = Dictionary((stopLines ?? []).compactMap { l in l.scheduled.map { (l.line, $0) } }, uniquingKeysWith: { a, _ in a })
-            let lastLive = Set((stopLines ?? []).filter(\.lastToday).map(\.line))
-            stopLines = fresh.map { var l = $0; if l.arrivalsMinutes.isEmpty { l.scheduled = known[l.line] } else { l.lastToday = lastLive.contains(l.line) }; return l }
-            serviceDown = false; lastUpdated = .now; stopLinesSaved = nil
-            ArrivalCache.save(stop: stop.id, fresh)
-            Task { [oasa] in await oasa.observe(stop: stop.id, lines: fresh) }  // learn (History)
-            async let buses: Void = loadStopBuses(fresh)
-            if known.isEmpty { await addSchedules(stop: stop.id) }
-            await buses
-        } catch {
-            failed(error)
-            guard case .stop(let s) = screen, s.id == stop.id else { return }
-            // offline: what was last seen here, with when (only until live times come back)
-            if stopLines?.isEmpty ?? true || stopLinesSaved != nil, let saved = ArrivalCache.load(stop: stop.id) {
-                stopLines = saved.lines; stopLinesSaved = saved.at
-            }
-            if stopLines == nil { stopLines = [] }  // don't stay on "Loading…"
-        }
-    }
-
-    /// The buses heading to the open stop, with their line (shown on the map, labelled).
-    private func loadStopBuses(_ lines: [StopLine]) async {
-        var out: [(vehicle: Vehicle, line: String)] = []
-        await withTaskGroup(of: [(vehicle: Vehicle, line: String)].self) { group in
-            for l in lines where !l.vehicles.isEmpty {
-                group.addTask { [transit] in
-                    let live = (try? await transit.live(line: l.line))?.vehicles ?? []
-                    return live.filter { l.vehicles.contains($0.id) }.map { ($0, l.line) }
-                }
-            }
-            for await found in group { out += found }
-        }
-        if case .stop = screen {
-            stopBuses = out
-            renewRoutes()  // every refresh: the new fixes' roads (old ones pulled buses back to their old road)
-        }
-    }
-
-    /// Lines with no bus on the road get the timetable's next arrival (fetched side by side).
-    private func addSchedules(stop: String) async {
-        guard let lines = stopLines else { return }
-        let idle = lines.filter { $0.arrivalsMinutes.isEmpty && !$0.lineCode.isEmpty }
-        let found = await withTaskGroup(of: (String, Scheduled?).self) { group in
-            for l in idle {
-                group.addTask { [oasa] in (l.line, await oasa.scheduledArrival(lineCode: l.lineCode, routeTypes: l.routeTypes, stopID: stop)) }
-            }
-            var out: [String: Scheduled] = [:]
-            for await (id, s) in group { if let s { out[id] = s } }
-            return out
-        }
-        // in the evening: a bus on the road with no more departures behind it is the last one today
-        var lastLive: Set<String> = []
-        var cal = Calendar(identifier: .gregorian); cal.timeZone = OASAClient.athens
-        let hour = cal.component(.hour, from: Date())
-        if hour >= 19 || hour < 3 {
-            let live = lines.filter { $0.arrivalsMinutes.count == 1 && !$0.lineCode.isEmpty }
-            lastLive = await withTaskGroup(of: String?.self) { group in
-                for l in live {
-                    group.addTask { [oasa] in await oasa.departuresLeft(lineCode: l.lineCode, routeTypes: l.routeTypes, stopID: stop) == 0 ? l.line : nil }
-                }
-                var out: Set<String> = []
-                for await id in group { if let id { out.insert(id) } }
-                return out
-            }
-        }
-        guard case .stop(let s) = screen, s.id == stop else { return }
-        stopLines = lines.map { var l = $0; l.scheduled = found[l.line]; l.lastToday = lastLive.contains(l.line); return l }
-            .sorted { a, b in
-                let ta = a.arrivalsMinutes.first.map { Double($0) * 60 } ?? a.scheduled.map { $0.arrive.timeIntervalSinceNow } ?? .infinity
-                let tb = b.arrivalsMinutes.first.map { Double($0) * 60 } ?? b.scheduled.map { $0.arrive.timeIntervalSinceNow } ?? .infinity
-                return ta < tb
-            }
-    }
-
-    // MARK: Line view
-    /// Open a line, with `stop` selected (from the stop screen). Its buses refresh every 15 s.
-    func openLine(_ id: String, at stop: Stop?) {
-        // "X95" from a link or Siri is the line filed as "Χ95"
-        let id = lines.first { Translit.lineKey($0.id) == Translit.lineKey(id) }?.id ?? id
-        screen = .line(id, stop)
-        stopTask?.cancel()
-        lineStop = stop?.id
-        chosenVariant = nil
-        pinned = nil
-        // the buses already on the map from the stop stay put (they vanished and came back)
-        vehicles = stopBuses.filter { $0.line == id }.map(\.vehicle)
-        // and the stop's list goes: left in, its frozen copies of the same buses (same ids) overwrote
-        // the line's fresh positions every second, so the buses didn't move until you reopened the line
-        stopBuses = []
-        lineDetail = nil; lineMissing = false; official = [:]; lineLoading = true; routeChange = nil
-        lineTab = .arrivals
-        lineTask?.cancel()
-        lineTask = Task { [weak self] in
-            guard let self else { return }
-            // the route and the first live buses side by side (one after the other was twice as slow)
-            async let live = try? self.transit.live(line: id)
-            let detail = try? await self.transit.detail(line: id)
-            // switched to another line meanwhile: this one's route must not land on it
-            guard !Task.isCancelled, case .line(id, _) = self.screen else { return }
-            self.lineDetail = detail
-            // no route: "not running" only when we could ask (offline it's just not loaded yet)
-            self.lineMissing = self.lineDetail == nil && self.online
-            if Flags.on(.routeChanges), let now = self.lineDetail {
-                // in the background: the usual route, to see whether today's differs
-                Task { [transit = self.transit] in
-                    let change = await transit.routeChange(line: id, now: now)
-                    if case .line(id, _) = self.screen { self.routeChange = change }
-                }
-            }
-            var first = await live
-            while !Task.isCancelled, case .line(id, _) = self.screen {
-                await self.refreshLine(id, live: first?.vehicles)
-                first = nil
-                self.lineLoading = false
-                try? await Task.sleep(for: .seconds(15))
-            }
-        }
-    }
-
-    /// Opened without a stop: of the line's stops near you (within 1.5 km), the nearest one buses
-    /// are heading to (the nearest was sometimes a stop where they only drop off), instead of
-    /// "choose a stop".
-    private func pickStopNearYou() {
-        guard let d = lineDetail else { return }
-        let near = nearestOnLine(from: nil, limit: 8).filter { $0.2 < 1500 }
-        lineStop = (near.first { !LineMath.approaching($0.0, detail: d, live: vehicles, official: [:]).isEmpty } ?? near.first)?.0
-    }
-
-    /// A missed bus is kept for one refresh: the feed sometimes skips one (it blinked out and back).
-    @ObservationIgnored private var missedOnce: Set<String> = []
-
-    private func take(_ live: [Vehicle], line id: String) {
-        let ids = Set(live.map(\.id))
-        let missed = vehicles.filter { !ids.contains($0.id) && !missedOnce.contains($0.id) }
-        missedOnce = Set(missed.map(\.id))
-        vehicles = live + missed
-        if lineLoading {
-            AccessibilityNotification.Announcement(live.isEmpty ? String(localized: "No buses on this line right now")
-                                                   : live.count == 1 ? String(localized: "1 bus on this line") : String(localized: "\(live.count) buses on this line")).post()
-        }
-        lineLoading = false  // buses in: OASA's minutes follow (they kept the spinner up 10 s)
-        serviceDown = false; lastUpdated = .now
-        checkWatches(line: id, vehicles: live)
-        if let p = pendingPin, vehicles.contains(where: { $0.id == p }) { pinned = p; pendingPin = nil }
-        if let p = pinned, !vehicles.contains(where: { $0.id == p }) { pinned = nil }  // gone
-    }
-
-    /// `live`: buses just fetched (opening the line), not asked for again.
-    func refreshLine(_ id: String, live: [Vehicle]? = nil) async {
-        do {
-            if let live { take(live, line: id) } else { take(try await transit.live(line: id).vehicles, line: id) }
-            // opened without a stop: chosen as soon as the buses are in, so OASA's times are asked
-            // for once, for that stop (picking after them waited on OASA twice: 20-30 s when slow)
-            if lineStop == nil { pickStopNearYou() }
-        } catch { failed(error) }
-        if let s = lineStop, City.current.isAthens { official = await oasa.predictions(stopID: s) }
-    }
-
-    /// Today, 1 Monday … 7 Sunday (in Athens).
-    static var weekdayToday: Int {
-        var cal = Calendar(identifier: .gregorian); cal.timeZone = OASAClient.athens
-        return (cal.component(.weekday, from: Date()) + 5) % 7 + 1
-    }
-
-    /// The open line's timetable for a day of the week (today at first; fetched once per line).
-    /// Each weekday gets the kind of day OASA files it under: most lines have one for Monday to
-    /// Friday, Saturday and Sunday; some have their own Friday, Wednesday, Monday to Thursday…
-    func loadTimetable(weekday: Int? = nil) async {
-        guard case .line(let id, _) = screen, weekday != nil || timetable?.line != id else { return }
-        timetableWeekday = weekday ?? Self.weekdayToday
-        if Flags.on(.missedRuns), !City.current.isCityBus, lineRuns?.line != id {
-            Task { [weak self] in
-                guard let r = try? await TransitClient().runs(line: id) else { return }
-                if case .line(id, _) = self?.screen { self?.lineRuns = (id, r) }
-            }
-        }
-        if !City.current.isAthens {
-            // its server's timetable for the date of the chosen weekday (this week, from today)
-            var cal = Calendar(identifier: .gregorian); cal.timeZone = OASAClient.athens
-            let ahead = ((timetableWeekday - Self.weekdayToday) + 7) % 7
-            let date = cal.date(byAdding: .day, value: ahead, to: Date()) ?? Date()
-            timetableDays = []; timetableDay = nil
-            if weekday != nil { timetable = nil }
-            let out = (try? await (City.current.isCityBus ? CityBusClient.shared.timetable(line: id, on: date)
-                                                           : ThessClient().timetable(line: id, on: date))) ?? []
-            if case .line(id, _) = screen { timetable = (id, out) }
-            return
-        }
-        let day: String? = weekday == nil ? nil : OASAClient.day(for: weekday!, in: timetableDays)?.code
-        if lineCodes == nil { lineCodes = try? await oasa.lineCodes() }
-        if masterCodes == nil { masterCodes = try? await oasa.masterCodes() }
-        let variants = lineCodes?[id] ?? []
-        if day == nil {
-            timetableDays = []
-            timetableDay = nil
-            if let first = variants.first, let days = try? await oasa.scheduleDays(code: first.code), !days.isEmpty {
-                timetableDays = days
-                timetableDay = (OASAClient.day(for: Self.weekdayToday, in: days) ?? days[0]).code
-            }
-        } else {
-            if day == timetableDay { return }  // another weekday with the same timetable
-            timetableDay = day
-            timetable = nil
-        }
-        // today: OASA's schedule for today, which leaves out trips cancelled for the day (218's 13:30 on
-        // a Saturday was in the weekly timetable but not running); other days: that kind of day's timetable
-        var out: [Timetable] = []
-        if timetableWeekday == Self.weekdayToday {
-            out = await oasa.timetable(line: id, codes: lineCodes ?? [:])
-        }
-        // OASA ignores the master code (any value gives the same timetable); many lines (810) have none
-        if !out.isEmpty {
-        } else if let kind = timetableDay {
-            let master = masterCodes?[id] ?? "0"
-            for v in variants {
-                if let d = try? await oasa.schedule(master: master, dayKind: kind, code: v.code), !(d.go.isEmpty && d.come.isEmpty) {
-                    out.append(Timetable(code: v.code, name: v.name, nameEnglish: v.nameEnglish, go: d.go, come: d.come))
-                }
-            }
-            out.sort { $0.go.count + $0.come.count > $1.go.count + $1.come.count }
-        } else {
-            out = await oasa.timetable(line: id, codes: lineCodes ?? [:])
-        }
-        if case .line(id, _) = screen, timetableDay == (day ?? timetableDay) { timetable = (id, out) }
-    }
-
-    /// Today's departures among `times` that no bus ran (empty on another day, or without the feed).
-    func missed(_ times: [Date]) -> Set<Date> {
-        guard Flags.on(.missedRuns), timetableIsToday, case .line(let id, _) = screen, let r = lineRuns, r.line == id else { return [] }
-        return r.runs.missed(times)
-    }
-
-    /// Whether the chosen day is today (only then is there a "next" departure).
-    var timetableIsToday: Bool { timetableWeekday == Self.weekdayToday }
-
-    /// The line's stops nearest you (or the map's centre without a fix): (stop id, info, metres).
-    func nearestOnLine(from c: CLLocationCoordinate2D?, limit: Int = 6) -> [(String, LineDetail.StopInfo, Double)] {
-        guard let d = lineDetail, let c = c ?? userLocation else { return [] }
-        return d.stops.map { ($0.key, $0.value, Geo.distance(c.latitude, c.longitude, $0.value.lat, $0.value.lon)) }
-            .sorted { $0.2 < $1.2 }.prefix(limit).map { $0 }
-    }
-
-    func closeLine() {
-        lineTask?.cancel()
-        pinned = nil
-        if case .line(_, let stop?) = screen { open(stop) } else { screen = .home }
-    }
-
-    /// A fresh fix: new road to drive, and hold the marker if the bus fell a little behind it.
-    private func renewRoutes() {
-        var r: [String: Movement.Route] = [:], h: [String: Double] = [:]
-        for v in vehicles {
-            let route = Movement.route(for: v)
-            r[v.id] = route
-            if let d = drawn[v.id] { h[v.id] = correction(drawn: d, v, route) }
-        }
-        for b in stopBuses {
-            let route = Movement.route(for: b.vehicle)
-            r[b.vehicle.id] = route
-            if let d = drawn[b.vehicle.id] { h[b.vehicle.id] = correction(drawn: d, b.vehicle, route) }
-        }
-        routes = r; holds = h; renewedAt = Date()
-        drawn = drawn.filter { id, _ in vehicles.contains { $0.id == id } || stopBuses.contains { $0.vehicle.id == id } }
-        if moveTask == nil {
-            moveTask = Task { [weak self] in
-                while !Task.isCancelled {
-                    self?.tickBuses()
-                    try? await Task.sleep(for: .seconds(1))
-                }
-            }
-        }
-    }
-
-    /// A marker meeting a new fix: held where it is (the usual way), or eased over (feed gliding).
-    private func correction(drawn d: CLLocationCoordinate2D, _ v: Vehicle, _ route: Movement.Route?) -> Double {
-        Movement.feedGliding ? Movement.offset(drawn: (d.latitude, d.longitude), for: v, on: route)
-            : Movement.hold(drawn: (d.latitude, d.longitude), on: route)
-    }
-
-    /// Counts the once-a-second moves (the map follows a pinned bus on each).
-    var tick = 0
-    var pinnedPosition: CLLocationCoordinate2D? { pinned.flatMap { drawn[$0] } }
-
-    private func tickBuses() {
-        // nothing moving: don't touch state, or the whole map redraws every second for nothing
-        if vehicles.isEmpty && stopBuses.isEmpty { if !drawn.isEmpty { drawn = [:] }; return }
-        let now = Date()
-        var next: [String: CLLocationCoordinate2D] = [:]
-        for v in vehicles + stopBuses.map(\.vehicle) {
-            var p = Movement.feedGliding
-                ? Movement.eased(v, route: routes[v.id], offset: holds[v.id] ?? 0, since: renewedAt, now: now)
-                : Movement.position(v, route: routes[v.id], hold: holds[v.id] ?? 0, now: now)
-            // following the bus you're on: you are the best fix there is (driven on from an old fix,
-            // it ran ahead of you through stops and lights)
-            if v.id == pinned, let u = userLocation, let r = routes[v.id] {
-                let me = Movement.along(r, (u.latitude, u.longitude)), bus = Movement.along(r, p)
-                if me.off < 35 && abs(me.d - bus.d) < 400 { p = Movement.point(r, at: me.d) }
-            }
-            next[v.id] = CLLocationCoordinate2D(latitude: p.0, longitude: p.1)
-        }
-        if next.count != drawn.count || next.contains(where: { k, v in drawn[k].map { $0.latitude != v.latitude || $0.longitude != v.longitude } ?? true }) { if LowPower.shared.on { drawn = next } else { withAnimation(.linear(duration: 1)) { drawn = next } } }  // glide between the once-a-second positions
-        if pinned != nil { tick += 1 }  // only the map following a pinned bus needs it
-    }
-
-    /// The route variant on screen: the one serving the selected stop with the most buses.
-    var variantID: String? {
-        if let c = chosenVariant, lineDetail?.variants[c] != nil { return c }  // picked in the Route tab
-        return lineDetail.flatMap { LineMath.variant(for: $0, stop: lineStop, live: vehicles) }
-    }
-
-    var approaching: [Approaching] {
-        guard let d = lineDetail, let s = lineStop else { return [] }
-        // from where each bus is drawn, not its last fix: a bus seen passing stops counts them down
-        let now = Date()
-        let here = vehicles.map { v in drawn[v.id].map { v.moved(to: $0.latitude, $0.longitude, at: now) } ?? v }
-        return LineMath.approaching(s, detail: d, live: here, official: official, now: now)
-    }
-
-    /// A bus on the map, for VoiceOver: "in 3 minutes to Syntagma, 2 stops away" (or how old its position is).
-    func spokenArrival(of v: Vehicle) -> String {
-        var parts: [String?] = []
-        if let a = approaching.first(where: { $0.vehicle.id == v.id }) {
-            let stop = lineStop.flatMap { lineDetail?.stops[$0] }.map { Names.place($0.name, "") }
-            parts.append(a.seconds < 20 ? String(localized: "Due now") : String(localized: "in \(Speak.minutes(Int(a.seconds) / 60))"))
-            parts.append(stop.map { String(localized: "to \($0)") })
-            parts.append(Speak.stops(a.stopsAway))
-        }
-        if let at = v.positionAt, Date().timeIntervalSince(at) > 120 {
-            parts.append(String(localized: "position from \(Speak.minutes(Int(Date().timeIntervalSince(at) / 60))) ago"))
-        }
-        if pinned == v.id { parts.append(String(localized: "following")) }
-        return Speak.join(parts)
     }
 
     func clearRecents() {

@@ -43,9 +43,9 @@ extension Model {
     /// (unless an alert or a ride already shows one). Called when `pinned` changes.
     func followChanged(from old: String?, to new: String?) {
         if let old, old != new, watches[old]?.kind == .follow { watches[old] = nil; LiveBus.end(old) }
-        guard let bus = new, watches[bus] == nil, case .line(let line, _) = screen, let stop = lineStop else { return }
-        watches[bus] = BusWatch(line: line, stop: stop, stopName: Names.place(lineDetail?.stops[stop]?.name ?? stop, ""), stops: 0, kind: .follow, notified: true)
-        checkWatches(line: line, vehicles: vehicles)
+        guard let bus = new, watches[bus] == nil, case .line(let line, _) = screen, let stop = lineScreen.stop else { return }
+        watches[bus] = BusWatch(line: line, stop: stop, stopName: Names.place(lineScreen.detail?.stops[stop]?.name ?? stop, ""), stops: 0, kind: .follow, notified: true)
+        checkWatches(line: line, vehicles: lineScreen.vehicles)
         startWatchLoop()
     }
 
@@ -53,12 +53,12 @@ extension Model {
     /// the Live Activity counts down to it.
     func ride(_ bus: String, to stop: String) {
         guard case .line(let line, _) = screen else { return }
-        let name = Names.place(lineDetail?.stops[stop]?.name ?? stop, "")  // in the app's language (the Live Activity showed Greek)
+        let name = Names.place(lineScreen.detail?.stops[stop]?.name ?? stop, "")  // in the app's language (the Live Activity showed Greek)
         LiveBus.end(bus)  // a follow or alert countdown to another stop makes way
         watches[bus] = BusWatch(line: line, stop: stop, stopName: name, stops: 1, kind: .ride)
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])  /* time-sensitive comes from the entitlement */ { _, _ in }
         if pinned != bus { pinned = bus }
-        checkWatches(line: line, vehicles: vehicles)
+        checkWatches(line: line, vehicles: lineScreen.vehicles)
         startWatchLoop()
         AccessibilityNotification.Announcement(String(localized: "You'll be woken before \(Names.place(name, ""))")).post()
     }
@@ -77,13 +77,13 @@ extension Model {
             if pinned == bus { followChanged(from: nil, to: bus) }
             return
         }
-        guard case .line(let line, _) = screen, let stop = lineStop else { return }
+        guard case .line(let line, _) = screen, let stop = lineScreen.stop else { return }
         if let old = watches[bus], old.kind != .alert || old.stop != stop { LiveBus.end(bus) }  // the countdown starts afresh for the alert
-        watches[bus] = BusWatch(line: line, stop: stop, stopName: Names.place(lineDetail?.stops[stop]?.name ?? stop, ""), stops: n)
+        watches[bus] = BusWatch(line: line, stop: stop, stopName: Names.place(lineScreen.detail?.stops[stop]?.name ?? stop, ""), stops: n)
         // an earlier alert's notification still in Notification Center would count as this one gone off
         UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: ["watch-\(bus)"])
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
-        checkWatches(line: line, vehicles: vehicles)
+        checkWatches(line: line, vehicles: lineScreen.vehicles)
         startWatchLoop()
         AccessibilityNotification.Announcement(String(localized: "You'll be notified when this bus is \(Speak.stops(n))")).post()
     }
@@ -98,14 +98,14 @@ extension Model {
 
     /// Compare watched buses in a fresh response; notify (once) when one is close enough.
     func checkWatches(line: String, vehicles: [Vehicle], detail: LineDetail? = nil) {
-        guard let detail = detail ?? lineDetail else { return }
+        guard let detail = detail ?? lineScreen.detail else { return }
         for (bus, w) in watches where w.line == line {
             guard let v = vehicles.first(where: { $0.id == bus }) else {
                 if Date().timeIntervalSince(w.seen) > 600 { watches[bus] = nil; LiveBus.end(bus) }  // lost
                 continue
             }
             watches[bus]?.seen = Date()
-            guard let a = LineMath.approaching(w.stop, detail: detail, live: [v], official: w.stop == lineStop ? official : [:]).first else {
+            guard let a = LineMath.approaching(w.stop, detail: detail, live: [v], official: w.stop == lineScreen.stop ? lineScreen.official : [:]).first else {
                 // not on a route through the stop yet: a bus on its way out, to turn round at the end
                 // and come back (setting "wake me" on one ended it at once with "This is your stop")
                 if w.lastAway == nil {
@@ -136,7 +136,7 @@ extension Model {
                 UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "leave-\(bus)", content: c, trigger: nil))
             }
             // the next bus after this one, as a backup if you miss it
-            let others = LineMath.approaching(w.stop, detail: detail, live: vehicles.filter { $0.id != bus }, official: w.stop == lineStop ? official : [:])
+            let others = LineMath.approaching(w.stop, detail: detail, live: vehicles.filter { $0.id != bus }, official: w.stop == lineScreen.stop ? lineScreen.official : [:])
             let backup = others.filter { $0.seconds > a.seconds + 30 }.min { $0.seconds < $1.seconds }
             let then = backup.map { Int(($0.seconds / 60).rounded()) }
             // where it is: the next stop ahead of it on its way to yours (the nearest of all the line's

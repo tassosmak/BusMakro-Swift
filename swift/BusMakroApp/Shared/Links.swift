@@ -104,7 +104,7 @@ enum AppLink: Equatable {
 extension Model {
     /// What "Share" sends from a stop: its name and number, and the lines that stop there.
     func shareStopMessage(_ stop: Stop) -> (url: URL, text: String) {
-        let lines = (stopLines ?? []).map(\.line).prefix(6)
+        let lines = (stopScreen.lines ?? []).map(\.line).prefix(6)
         var text = String(localized: "Meet me at \(stop.title) (stop \(stop.id)).")
         if !lines.isEmpty { text += " " + String(localized: "Lines: \(lines.joined(separator: ", ")).") }
         return (AppLink.sharedStop(stop.id, name: stop.title).url, text)
@@ -118,7 +118,7 @@ extension Model {
         case .stop(let s): about.append("Stop: \(s.title) (\(s.id))")
         case .line(let id, _):
             about.append("Line: \(id)")
-            if let sid = lineStop { about.append("Stop: \(lineDetail?.stops[sid]?.name ?? "") (\(sid))") }
+            if let sid = lineScreen.stop { about.append("Stop: \(lineScreen.detail?.stops[sid]?.name ?? "") (\(sid))") }
             if let b = pinned { about.append("Bus: \(b)") }
         default: break
         }
@@ -141,12 +141,12 @@ extension Model {
     func shareMessage(bus: String? = nil) -> (url: URL, text: String)? {
         guard case .line(let line, _) = screen else { return nil }
         let bus = bus ?? pinned
-        let stopName = lineStop.flatMap { lineDetail?.stops[$0]?.name }.map { Names.place($0, "") }
+        let stopName = lineScreen.stop.flatMap { lineScreen.detail?.stops[$0]?.name }.map { Names.place($0, "") }
         let shown = lines.first { $0.id == line }?.id ?? line
         let wait = bus.flatMap { b in approaching.first { $0.vehicle.id == b } }.map { Int(($0.seconds / 60).rounded()) }
         var text = stopName.map { String(localized: "Take the \(shown) from \($0).") } ?? String(localized: "Take the \(shown).")
         if let bus { text += " " + String(localized: "Bus \(bus)") + (wait.map { ", " + String(localized: "about \($0) min away") } ?? "") + "." }
-        return (AppLink.bus(line: line, stop: lineStop, bus: bus, stopName: stopName).url, text)
+        return (AppLink.bus(line: line, stop: lineScreen.stop, bus: bus, stopName: stopName).url, text)
     }
 }
 
@@ -197,7 +197,7 @@ extension Model {
             if let bus {
                 for _ in 0..<60 {
                     guard case .line = screen else { return }
-                    if lineDetail != nil, vehicles.contains(where: { $0.id == bus }) { pinned = bus; return }
+                    if lineScreen.detail != nil, lineScreen.vehicles.contains(where: { $0.id == bus }) { pinned = bus; return }
                     try? await Task.sleep(for: .milliseconds(500))
                 }
             }

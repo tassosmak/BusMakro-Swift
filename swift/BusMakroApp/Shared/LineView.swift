@@ -12,16 +12,16 @@ struct LineContent: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Picker("Line view", selection: $model.lineTab) {
+            Picker("Line view", selection: $model.lineScreen.tab) {
                 Text("Arrivals").tag(Model.LineTab.arrivals)
                 Text("Route").tag(Model.LineTab.route)
                 Text("Timetable").tag(Model.LineTab.timetable)
             }
             .pickerStyle(.segmented).labelsHidden()
-            if model.lineTab == .timetable, model.timetableDays.count > 1, !Flags.on(.weekdayTabs) {
+            if model.lineScreen.tab == .timetable, model.lineScreen.timetableDays.count > 1, !Flags.on(.weekdayTabs) {
                 // which days: a small menu here, not a second row of tabs
                 let groups = TimetableList.dayGroups(model)
-                let current = groups.first { $0.days.contains(model.timetableWeekday) }
+                let current = groups.first { $0.days.contains(model.lineScreen.timetableWeekday) }
                 Menu {
                     ForEach(groups, id: \.tag) { g in
                         Button { Task { await model.loadTimetable(weekday: g.tag) } } label: {
@@ -43,8 +43,8 @@ struct LineContent: View {
                 .transition(.opacity.combined(with: .scale(scale: 0.8, anchor: .trailing)))
             }
         }
-        .animation(.spring(response: 0.3, dampingFraction: 0.9), value: model.lineTab)
-        if model.lineMissing {
+        .animation(.spring(response: 0.3, dampingFraction: 0.9), value: model.lineScreen.tab)
+        if model.lineScreen.missing {
             VStack(spacing: 6) {
                 Image(systemName: "moon.zzz").font(.scaled(26)).foregroundStyle(.subtle)
                 Text("This line isn't running right now").font(.scaled(15, .semibold))
@@ -52,10 +52,10 @@ struct LineContent: View {
                     .font(.scaled(12)).foregroundStyle(.subtle).multilineTextAlignment(.center)
             }
             .frame(maxWidth: .infinity).padding(.top, 24).padding(.horizontal, 12)
-        } else if model.lineDetail == nil {
+        } else if model.lineScreen.detail == nil {
             loading("Loading the line…")
         } else {
-            switch model.lineTab {
+            switch model.lineScreen.tab {
             case .arrivals: arrivals
             case .route: route
             case .timetable: TimetableList(model: model)
@@ -64,7 +64,7 @@ struct LineContent: View {
     }
 
     private var stopName: String? {
-        model.lineStop.flatMap { id in model.lineDetail?.stops[id].map { Names.place($0.name, "") } }
+        model.lineScreen.stop.flatMap { id in model.lineScreen.detail?.stops[id].map { Names.place($0.name, "") } }
     }
 
     private func loading(_ text: LocalizedStringKey) -> some View {
@@ -87,10 +87,10 @@ struct LineContent: View {
                     .textCase(.uppercase).font(.scaled(11, .semibold)).foregroundStyle(.subtle).lineLimit(2).heading()
                         .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 2)
                     let rows = model.approaching
-                    if rows.isEmpty && model.lineLoading {
+                    if rows.isEmpty && model.lineScreen.loading {
                         loading("Finding the buses…")
                     } else if rows.isEmpty {
-                        Text(model.lineStop == nil ? String(localized: "Pick a stop on the Route tab.") : String(localized: "No buses on the way."))
+                        Text(model.lineScreen.stop == nil ? String(localized: "Pick a stop on the Route tab.") : String(localized: "No buses on the way."))
                             .font(.scaled(12)).foregroundStyle(.subtle).padding(.top, 20)
                     }
                     if !rows.isEmpty { TipView(BusButtonsTip(), arrowEdge: .bottom).modifier(TipGlass()) }
@@ -107,7 +107,7 @@ struct LineContent: View {
                                     })
                             .appearing(i)
                     }
-                    if model.lineStop != nil { ReportProblemLink(model: model) }
+                    if model.lineScreen.stop != nil { ReportProblemLink(model: model) }
                 }
             }
         }
@@ -115,11 +115,11 @@ struct LineContent: View {
 
     private var route: some View {
         VStack(spacing: 8) {
-            if let d = model.lineDetail, d.variants.count > 1 {
+            if let d = model.lineScreen.detail, d.variants.count > 1 {
                 // lines with several routes: pick which one (the Mac app's variant menu)
-                Picker("Direction", selection: Binding(get: { model.variantID ?? "" }, set: { model.chosenVariant = $0 })) {
+                Picker("Direction", selection: Binding(get: { model.variantID ?? "" }, set: { model.lineScreen.chosenVariant = $0 })) {
                     ForEach(d.variants.keys.sorted(), id: \.self) { k in
-                        let temp = model.routeChange?.temporaryRoutes.contains(k) ?? false
+                        let temp = model.lineScreen.routeChange?.temporaryRoutes.contains(k) ?? false
                         Text(Names.place(d.variants[k]!.headsign, "") + (temp ? " · " + String(localized: "Temporary") : "")).tag(k)
                     }
                 }
@@ -142,7 +142,7 @@ struct LineContent: View {
 
     /// The line runs a diversion today: say so, with how many of its usual stops it misses.
     @ViewBuilder private var routeChangeNote: some View {
-        if let c = model.routeChange {
+        if let c = model.lineScreen.routeChange {
             HStack(spacing: 8) {
                 Image(systemName: "arrow.triangle.turn.up.right.diamond.fill").foregroundStyle(.orange)
                 VStack(alignment: .leading, spacing: 1) {
@@ -177,8 +177,8 @@ struct LineContent: View {
     /// Which half of a circular line the Route tab shows: the one with your stop, until you pick.
     private func half(_ l: LoopInfo) -> Int {
         if let h = loopHalf { return h }
-        guard let d = model.lineDetail, let vid = model.variantID, let v = d.variants[vid],
-              let s = model.lineStop, let i = v.stops.firstIndex(of: s) else { return 0 }
+        guard let d = model.lineScreen.detail, let vid = model.variantID, let v = d.variants[vid],
+              let s = model.lineScreen.stop, let i = v.stops.firstIndex(of: s) else { return 0 }
         return i > l.turn ? 1 : 0
     }
 
@@ -186,18 +186,18 @@ struct LineContent: View {
         ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(spacing: 0) {
-                    if let d = model.lineDetail, let vid = model.variantID, let v = d.variants[vid] {
+                    if let d = model.lineScreen.detail, let vid = model.variantID, let v = d.variants[vid] {
                         let shown = model.loopInfo.map { l in half(l) == 0 ? Array(0...l.turn) : Array(l.turn..<v.stops.count) } ?? Array(v.stops.indices)
                         ForEach(shown, id: \.self) { i in
                             let sid = v.stops[i]
-                            let buses = model.vehicles.filter { $0.variant == vid && $0.nextStopID == sid }
+                            let buses = model.lineScreen.vehicles.filter { $0.variant == vid && $0.nextStopID == sid }
                             ForEach(buses) { b in RouteBusRow(id: b.id) }
-                            RouteStopRow(name: Names.place(d.stops[sid]?.name ?? sid, ""), id: sid, selected: sid == model.lineStop,
+                            RouteStopRow(name: Names.place(d.stops[sid]?.name ?? sid, ""), id: sid, selected: sid == model.lineScreen.stop,
                                          first: i == shown.first, last: i == shown.last, wake: model.riding?.watch.stop == sid,
-                                         temporary: model.routeChange?.temporary.contains(sid) ?? false)
+                                         temporary: model.lineScreen.routeChange?.temporary.contains(sid) ?? false)
                                 .id(sid)
                                 .onTapGesture {
-                                    model.lineStop = sid; Task { await model.refreshLine(currentLine) }
+                                    model.lineScreen.stop = sid; Task { await model.refreshLine(currentLine) }
                                 }
                                 .contextMenu {
                                     if let bus = model.pinned { Button("Wake Me Here", systemImage: "alarm") { model.ride(bus, to: sid) } }
@@ -205,7 +205,7 @@ struct LineContent: View {
                                 .accessibilityAddTraits(.isButton)
                         }
                     }
-                    if let c = model.routeChange, !c.notServed.isEmpty {
+                    if let c = model.lineScreen.routeChange, !c.notServed.isEmpty {
                         // the usual stops it skips today, greyed: so you don't wait at one
                         Text("Not served now").textCase(.uppercase).font(.scaled(11, .semibold)).foregroundStyle(.subtle)
                             .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 14).padding(.bottom, 4).heading()
@@ -226,12 +226,12 @@ struct LineContent: View {
                     }
                 }
             }
-            .onAppear { if let s = model.lineStop { proxy.scrollTo(s, anchor: .center) } }
+            .onAppear { if let s = model.lineScreen.stop { proxy.scrollTo(s, anchor: .center) } }
         }
     }
     /// The stops this bus still has to go after yours: where you could get off it.
     private func stopsAhead(_ v: Vehicle) -> [(id: String, name: String)] {
-        guard let d = model.lineDetail, let mine = model.lineStop else { return [] }
+        guard let d = model.lineScreen.detail, let mine = model.lineScreen.stop else { return [] }
         // its own route through your stop; a bus still on its way out turns round at the end and comes
         // back on the other one (its own route doesn't pass your stop, and the list came up empty)
         let own = v.variant.flatMap { d.variants[$0]?.stops }
@@ -507,20 +507,20 @@ struct TimetableList: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            if model.timetableDays.count > 1, Flags.on(.weekdayTabs) {
+            if model.lineScreen.timetableDays.count > 1, Flags.on(.weekdayTabs) {
                 Group {
                     // the days of the week, Monday first; each shows the timetable that applies to it
-                    Picker("Day", selection: Binding(get: { model.timetableWeekday },
+                    Picker("Day", selection: Binding(get: { model.lineScreen.timetableWeekday },
                                                   set: { w in Task { await model.loadTimetable(weekday: w) } })) {
                         ForEach(1...7, id: \.self) { Text(Self.dayLetters[$0 - 1]).accessibilityLabel(Self.dayNames[$0 - 1]).tag($0) }
                     }
                     .pickerStyle(.segmented).labelsHidden()
-                    if let d = model.timetableDays.first(where: { $0.code == model.timetableDay }) {
+                    if let d = model.lineScreen.timetableDays.first(where: { $0.code == model.lineScreen.timetableDay }) {
                         Text(dayName(d)).font(.scaled(11)).foregroundStyle(.subtle)
                     }
                 }
             }
-            if let tt = model.timetable?.variants {
+            if let tt = model.lineScreen.timetable?.variants {
                 ScrollViewReader { proxy in
                     ScrollView {
                         LazyVStack(alignment: .leading, spacing: 4) {
@@ -560,7 +560,7 @@ struct TimetableList: View {
         var runs: [[Int]] = []
         var last: String?
         for w in 1...7 {
-            let code = OASAClient.day(for: w, in: model.timetableDays)?.code ?? "\(w)"
+            let code = OASAClient.day(for: w, in: model.lineScreen.timetableDays)?.code ?? "\(w)"
             if code == last, !runs.isEmpty { runs[runs.count - 1].append(w) } else { runs.append([w]) }
             last = code
         }
@@ -662,7 +662,7 @@ extension Model {
     var loopInfo: LoopInfo? {
         guard Flags.on(.circularLines) else { return nil }
         // the variant on screen, or (no stop chosen yet, as in the Timetable tab) the line's main one
-        guard let d = lineDetail, let vid = variantID ?? d.variants.max(by: { $0.value.stops.count < $1.value.stops.count })?.key,
+        guard let d = lineScreen.detail, let vid = variantID ?? d.variants.max(by: { $0.value.stops.count < $1.value.stops.count })?.key,
               let v = d.variants[vid], let t = d.turn(of: v) else { return nil }
         return LoopInfo(turn: t, start: Names.place(d.stops[v.stops[0]]?.name ?? "", ""),
                         turnName: Names.place(d.stops[v.stops[t]]?.name ?? "", ""), minutes: d.minutes(of: v, to: t))

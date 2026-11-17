@@ -99,7 +99,7 @@ struct ContentView: View {
         .onChange(of: model.variantID) {
             // a line opened: show its whole route, like the Mac app's fit on the stops
             // once per line: refreshes can re-pick the variant, and must not pull the map away from where you zoomed
-            guard case .line(let lineID, _) = model.screen, fittedLine != lineID, let d = model.lineDetail,
+            guard case .line(let lineID, _) = model.screen, fittedLine != lineID, let d = model.lineScreen.detail,
                   let vid = model.variantID, let shape = d.variants[vid]?.shape, !shape.isEmpty else { return }
             fittedLine = lineID
             let lats = shape.map { $0[0] }, lons = shape.map { $0[1] }
@@ -336,7 +336,7 @@ struct ContentView: View {
             if let p = droppedPin {
                 Marker(droppedName, systemImage: "mappin", coordinate: p).tint(.red)
             }
-            if case .line = model.screen, let d = model.lineDetail, let vid = model.variantID, let v = d.variants[vid] {
+            if case .line = model.screen, let d = model.lineScreen.detail, let vid = model.variantID, let v = d.variants[vid] {
                 // the route on the roads, with a white casing (map.html's route-casing + route-line)
                 let coords = v.shape.map { CLLocationCoordinate2D(latitude: $0[0], longitude: $0[1]) }
                 MapPolyline(coordinates: coords).stroke(.white, style: StrokeStyle(lineWidth: 9, lineCap: .round, lineJoin: .round))
@@ -345,18 +345,18 @@ struct ContentView: View {
                 ForEach(v.stops, id: \.self) { sid in
                     if let st = d.stops[sid] {
                         Annotation("", coordinate: CLLocationCoordinate2D(latitude: st.lat, longitude: st.lon)) {
-                            let sel = sid == model.lineStop
+                            let sel = sid == model.lineScreen.stop
                             Circle().fill(sel ? Color.orange : Color(red: 0.09, green: 0.47, blue: 1.0))
                                 .frame(width: sel ? 15 : 10, height: sel ? 15 : 10)
                                 .overlay(Circle().stroke(.white, lineWidth: sel ? 3 : 2))
                                 .frame(width: 44, height: 44).contentShape(Circle())  // easier to hit than the 10 pt dot
-                                .onTapGesture { model.lineStop = sid }
+                                .onTapGesture { model.lineScreen.stop = sid }
                                 .accessibilityLabel(st.name)
                                 .accessibilityAddTraits(sel ? [.isButton, .isSelected] : .isButton)
                         }
                     }
                 }
-                ForEach(showBuses ? model.vehicles : []) { b in
+                ForEach(showBuses ? model.lineScreen.vehicles : []) { b in
                     Annotation("", coordinate: model.drawn[b.id] ?? CLLocationCoordinate2D(latitude: b.latitude, longitude: b.longitude)) {
                         BusMarker(bearing: b.bearing, faded: (b.positionAt.map { Date().timeIntervalSince($0) > 120 } ?? false),
                                   pinned: model.pinned == b.id, fix: b.positionAt)
@@ -372,7 +372,7 @@ struct ContentView: View {
             }
             if case .stop(let stop) = model.screen {
                 // the buses on their way to this stop, labelled with their line; tap opens it, following the bus
-                ForEach(showBuses ? model.stopBuses : [], id: \.vehicle.id) { b in
+                ForEach(showBuses ? model.stopScreen.buses : [], id: \.vehicle.id) { b in
                     Annotation("", coordinate: model.drawn[b.vehicle.id] ?? CLLocationCoordinate2D(latitude: b.vehicle.latitude, longitude: b.vehicle.longitude)) {
                         BusMarker(bearing: b.vehicle.bearing, label: b.line, fix: b.vehicle.positionAt)
                             .frame(width: 44, height: 44).contentShape(Circle())

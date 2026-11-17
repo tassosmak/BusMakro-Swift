@@ -438,8 +438,8 @@ struct PanelContent: View {
                     .font(.scaled(11, .semibold)).foregroundStyle(.secondary)
                     .accessibilityLabel(Speak.join([stop.title, String(localized: "Stop \(stop.id)")])).heading()
             }
-            if let at = model.stopLinesSaved { SavedTimesNote(at: at) }
-            if let all = model.stopLines, !all.isEmpty {
+            if let at = model.stopScreen.savedAt { SavedTimesNote(at: at) }
+            if let all = model.stopScreen.lines, !all.isEmpty {
                 // your favourite lines first (in the order they come), then the rest as before
                 let favs = Set(model.favouriteLines)
                 let lines = all.filter { favs.contains($0.line) } + all.filter { !favs.contains($0.line) }
@@ -456,10 +456,10 @@ struct PanelContent: View {
                 }
             } else {
                 // outside the scroll view: a lone message inside it wasn't drawn
-                Text(model.stopLines == nil ? "Loading the lines at this stop…"
+                Text(model.stopScreen.lines == nil ? "Loading the lines at this stop…"
                      : model.error == nil ? "No lines stop here." : "Couldn't reach the bus service. Tap ↻ to try again.")
                     .font(.scaled(12)).foregroundStyle(.subtle)
-                    .accessibilityLabel(model.stopLines == nil ? Text("Loading the lines at this stop…")
+                    .accessibilityLabel(model.stopScreen.lines == nil ? Text("Loading the lines at this stop…")
                                         : model.error == nil ? Text("No lines stop here.") : Text("Couldn't reach the bus service. Use the Refresh button to try again."))
                     .frame(maxWidth: .infinity).padding(.top, 20)
                 Spacer(minLength: 0)

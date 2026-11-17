@@ -36,7 +36,7 @@ struct DebugView: View {
                     info("Nearby stops", "\(model.stops.count)")
                     info("Lines", "\(model.lines.count)")
                     info("Stop index", model.stopIndex == nil ? "not loaded" : "loaded")
-                    info("Live buses", "\(model.vehicles.count) on line · \(model.stopBuses.count) at stop")
+                    info("Live buses", "\(model.lineScreen.vehicles.count) on line · \(model.stopScreen.buses.count) at stop")
                     info("Alerts", "\(model.alerts.count)")
                     info("Bus alerts set", "\(model.watches.count)")
                     info("Favourites / recents", "\(model.favourites.count) / \(model.recents.count)")

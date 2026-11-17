@@ -219,7 +219,7 @@ struct PlaceInfoSheet: View {
         Section {
             row("number.square", String(localized: "Stop number"), stop.id, copy: stop.id)
             if !stop.street.isEmpty { row("signpost.right", String(localized: "Street"), Names.place(stop.street, nil)) }
-            if let lines = model.stopLines, !lines.isEmpty {
+            if let lines = model.stopScreen.lines, !lines.isEmpty {
                 row("bus", String(localized: "Lines"), lines.map(\.line).joined(separator: ", "))
             }
         }
