@@ -65,6 +65,7 @@ struct SettingsView: View {
                 }
                 Section {
                     Button("Show Welcome") { dismiss(); model.showWelcome = true }
+                    if WhatsNew.notes[WhatsNew.version] != nil { Button("What's New") { dismiss(); model.showWhatsNew = true } }
                 }
                 Section {
                     Link("Privacy Policy", destination: URL(string: "https://tassosmak.github.io/BusMakro-Swift/privacy.html")!)

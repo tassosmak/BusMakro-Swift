@@ -79,6 +79,7 @@ struct DebugView: View {
                 }
                 Section("Reset") {
                     Button("Show the welcome screen") { dismiss(); model.showWelcome = true }
+                    Button("Show What's New") { dismiss(); model.showWhatsNew = true }
                     Button("Reload everything") { Task { await model.retry() }; dismiss() }
                     Button("Clear favourites", role: .destructive) {
                         model.favourites = []; Model.saveStops([], "favorites")

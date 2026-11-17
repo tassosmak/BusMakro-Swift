@@ -698,6 +698,9 @@ struct Presenters: ViewModifier {
             .sheet(isPresented: $model.showSettings) { SettingsView(model: model) }
             .sheet(isPresented: $model.showTrip) { TripView(model: model) }
             .sheet(isPresented: $showDebug) { DebugView(model: model) }
+            .sheet(isPresented: $model.showWhatsNew, onDismiss: WhatsNew.markSeen) {
+                WhatsNewView { model.showWhatsNew = false }
+            }
             .fullScreenCoverOrSheet(isPresented: $model.showWelcome) {
                 Onboarding(model: model) {
                     UserDefaults.standard.set(true, forKey: "onboarded")

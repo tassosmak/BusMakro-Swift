@@ -564,3 +564,16 @@
 "no notices" = "καμία ανακοίνωση";
 "strike" = "απεργία";
 "%lld notices" = "%lld ανακοινώσεις";
+
+/* What's New */
+"What's New in BusMakro %@" = "Τι νέο υπάρχει στο BusMakro %@";
+"What's New" = "Τι νέο υπάρχει";
+"Trip map" = "Χάρτης διαδρομής";
+"Your trip step by step on a map, with walking directions and which side of the street the stop is on." = "Η διαδρομή σου βήμα βήμα στον χάρτη, με οδηγίες περπατήματος και σε ποια πλευρά του δρόμου είναι η στάση.";
+"The trip on your Lock Screen, with a buzz before every change." = "Η διαδρομή στην οθόνη κλειδώματος, με δόνηση πριν από κάθε αλλαγή.";
+"A better trip planner" = "Καλύτερος σχεδιασμός διαδρομής";
+"Bus, metro and tram filters, fares, and saved and recent trips." = "Φίλτρα λεωφορείου, μετρό και τραμ, κόμιστρα, αποθηκευμένες και πρόσφατες διαδρομές.";
+"OASA's notices on your lines, with a notification for strikes." = "Οι ανακοινώσεις του ΟΑΣΑ για τις γραμμές σου, με ειδοποίηση για απεργίες.";
+"Station entrances, lifts and stop details." = "Είσοδοι σταθμών, ανελκυστήρες και στοιχεία στάσεων.";
+"Works offline" = "Λειτουργεί χωρίς σήμα";
+"Routes, stops and timetables without signal." = "Διαδρομές, στάσεις και δρομολόγια χωρίς σήμα.";
