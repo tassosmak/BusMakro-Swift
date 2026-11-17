@@ -22,15 +22,29 @@ struct WatchMapHome: View {
     var body: some View {
         NavigationStack {
             ZStack {
+                MapReader { proxy in
                 Map(position: $camera, interactionModes: []) {  // the Crown moves between stops, not the zoom
                     UserAnnotation()
                     ForEach(Array(stops.enumerated()), id: \.element.id) { i, s in
-                        Annotation("", coordinate: CLLocationCoordinate2D(latitude: s.latitude, longitude: s.longitude)) {
+                        Annotation("", coordinate: CLLocationCoordinate2D(latitude: s.latitude, longitude: s.longitude), anchor: .bottom) {
                             StopPin(selected: i == index, favourite: favourites)
+                                .accessibilityLabel(Text(model.title(s)))
+                                .accessibilityAddTraits(i == index ? [.isButton, .isSelected] : .isButton)
                         }
                     }
                 }
                 .mapStyle(.standard(pointsOfInterest: .excludingAll))
+                // tap a sign to pick it: watchOS doesn't hand taps to a map's annotations, so the map takes
+                // the tap and the nearest sign to it (within a finger's width) is chosen
+                .onTapGesture { point in
+                    let hits = stops.enumerated().compactMap { i, s -> (Int, CGFloat)? in
+                        guard let p = proxy.convert(CLLocationCoordinate2D(latitude: s.latitude, longitude: s.longitude), to: .local) else { return nil }
+                        let d = hypot(p.x - point.x, p.y - 10 - point.y)  // the sign stands above its point
+                        return d < 24 ? (i, d) : nil
+                    }
+                    if let i = hits.min(by: { $0.1 < $1.1 })?.0 { withAnimation(.snappy) { index = i }; crown = Double(i) }
+                }
+                }
                 .ignoresSafeArea()
 
                 // the page dots, as Find My: where you are in the list
@@ -57,7 +71,8 @@ struct WatchMapHome: View {
                     Spacer()
                     card
                 }
-                .padding(.horizontal, 6)
+                .padding(.horizontal, 4)
+                .ignoresSafeArea(edges: .bottom)  // the card right down to the screen's bottom edge
             }
             .toolbar(.hidden, for: .navigationBar)
             // a swipe up or down does what the Crown does: the next or previous stop
@@ -91,17 +106,22 @@ struct WatchMapHome: View {
                         Text(model.title(s)).font(.system(.footnote).weight(.semibold)).lineLimit(1)
                         Spacer(minLength: 2)
                         if let m = model.distance(to: s) {
-                            Text(WatchFormat.distance(m)).font(.system(.footnote, design: .rounded).weight(.semibold))
-                                .foregroundStyle(index == 0 && !favourites ? Color.orange : .primary)
+                            // the walk there, as "🚶 3′" in orange (the distance said less)
+                            HStack(spacing: 2) {
+                                Image(systemName: "figure.walk").font(.system(size: 12, weight: .semibold))
+                                Text("\(max(1, Int((m / 80).rounded())))′").font(.system(.footnote, design: .rounded).weight(.bold).monospacedDigit())
+                            }
+                            .foregroundStyle(.orange)
+                            .accessibilityElement(children: .ignore)
+                            .accessibilityLabel(Text("\(max(1, Int((m / 80).rounded()))) minutes' walk"))
                         }
                     }
                     if let n = model.linesAt[s.id]?.first, let m = n.arrivalsMinutes.first {
                         HStack(spacing: 6) {
-                            LineBadge(line: n.line)
-                            Text(WatchNames.place(n.name, n.nameEnglish)).font(.caption2).foregroundStyle(WatchFormat.subtle).lineLimit(1)
+                            LineBadge(line: n.line, large: true)
                             Spacer(minLength: 2)
                             Text(WatchFormat.minutes(m))
-                                .font(.system(size: 22, weight: .bold, design: .rounded).monospacedDigit())
+                                .font(.system(size: 24, weight: .bold, design: .rounded).monospacedDigit())
                                 .foregroundStyle(.green)
                                 .contentTransition(.numericText(countsDown: true))
                         }
@@ -111,8 +131,9 @@ struct WatchMapHome: View {
                         ProgressView().frame(height: 22)
                     }
                 }
-                .padding(.horizontal, 12).padding(.vertical, 8)
-                .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                .padding(.horizontal, 12).padding(.top, 8).padding(.bottom, 10)
+                .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 30, style: .continuous))  // follows the screen's round corners
+                .contentShape(RoundedRectangle(cornerRadius: 30, style: .continuous))  // only the card opens the stop
             }
             .buttonStyle(.plain)
             .accessibilityHint(Text("Opens the stop's buses"))
@@ -131,27 +152,31 @@ struct WatchMapHome: View {
         let c = CLLocationCoordinate2D(latitude: s.latitude, longitude: s.longitude)
         withAnimation(.easeInOut(duration: 0.5)) {
             // a little south of the stop, so the pin sits above the card
-            camera = .region(MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: c.latitude - 0.0009, longitude: c.longitude),
+            camera = .region(MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: c.latitude - 0.0008, longitude: c.longitude),
                                                 span: MKCoordinateSpan(latitudeDelta: 0.005, longitudeDelta: 0.005)))
         }
     }
 }
 
-/// A stop on the map: the iPhone's blue stop dot, bigger with a bus symbol when it's the one selected.
+/// A stop on the map: the iPhone's stop sign (a blue rounded square with a bus, on a short stem), orange
+/// when it's the one chosen, pink for favourites.
 struct StopPin: View {
     let selected: Bool
     var favourite = false
 
     var body: some View {
-        ZStack {
-            Circle().fill(favourite ? Color(red: 0.91, green: 0.27, blue: 0.49) : Color(red: 0.09, green: 0.47, blue: 1.0))
-                .frame(width: selected ? 30 : 12, height: selected ? 30 : 12)
-                .overlay(Circle().stroke(.white, lineWidth: selected ? 2.5 : 1.5))
-            if selected {
-                Image(systemName: "bus.fill").font(.system(size: 13, weight: .bold)).foregroundStyle(.white)
-            }
+        let tint = selected ? Color.orange : favourite ? Color(red: 0.91, green: 0.27, blue: 0.49) : Color(red: 0.09, green: 0.47, blue: 1.0)
+        let size: CGFloat = selected ? 28 : 20
+        VStack(spacing: 0) {
+            Image(systemName: "bus.fill")
+                .font(.system(size: size * 0.48, weight: .semibold)).foregroundStyle(.white)
+                .frame(width: size, height: size)
+                .background(tint, in: RoundedRectangle(cornerRadius: size * 0.3, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: size * 0.3, style: .continuous).stroke(.white, lineWidth: 1.5))
+            Rectangle().fill(tint).frame(width: 2, height: selected ? 7 : 4)
         }
-        .shadow(color: .black.opacity(0.4), radius: 2, y: 1)
+        .shadow(color: .black.opacity(0.35), radius: 2, y: 1)
+        .padding(8).contentShape(Rectangle())  // a bigger target than the 20 pt sign
         .animation(.snappy, value: selected)
     }
 }
