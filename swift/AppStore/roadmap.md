@@ -73,7 +73,7 @@
 
 ### Apple Watch app (new)
 - [x] Favourite stops with live arrivals; nearby stops (first version in the simulator; stops no line serves are dropped)
-- [ ] Complications: next bus at a favourite stop
+- [x] Complications: next bus at a favourite stop (circular, corner, rectangular, inline; a minute-by-minute countdown between refreshes)
 - [ ] Bus alerts and wake-me as taps on the wrist
 - [x] Favourites from the iPhone (through the iPhone app's iCloud key-value store)
 

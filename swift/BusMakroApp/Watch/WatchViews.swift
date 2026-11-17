@@ -1,28 +1,37 @@
 import BusMakroKit
 import SwiftUI
 
-/// The Watch app's first screen: your favourite stops, then the stops near you. Tap one for its buses.
+/// The Watch app's first screen: Favourites or Nearby (a switch at the top, remembered), each stop a card
+/// with its next bus. Tap one for its buses.
 struct WatchRootView: View {
     @Bindable var model: WatchModel
+    /// "favourites" or "nearby"; empty until chosen (favourites first when there are any).
+    @AppStorage("watchTab") private var tab = ""
+
+    private var showFavourites: Bool { tab.isEmpty ? !model.favourites.isEmpty : tab == "favourites" }
 
     var body: some View {
         NavigationStack {
             List {
-                if !model.favourites.isEmpty {
-                    Section("Favourites") {
-                        ForEach(model.favourites) { s in
-                            NavigationLink(value: s) { StopRow(title: model.title(s), metres: model.distance(to: s), favourite: true, street: WatchNames.place(s.street, nil), next: model.linesAt[s.id]?.first) }
-                        }
+                TabSwitch(favourites: Binding(get: { showFavourites }, set: { tab = $0 ? "favourites" : "nearby" }))
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets())
+                if showFavourites {
+                    if model.favourites.isEmpty {
+                        Text("Star stops in BusMakro on your iPhone and they show here.")
+                            .font(.footnote).foregroundStyle(.secondary)
                     }
-                }
-                Section("Nearby") {
+                    ForEach(model.favourites) { s in
+                        NavigationLink(value: s) { row(s, favourite: true) }
+                    }
+                } else {
                     if let p = model.problem, model.nearby.isEmpty {
                         Text(p).font(.footnote).foregroundStyle(.secondary)
                     } else if model.nearby.isEmpty {
                         HStack { ProgressView().frame(width: 20); Text("Finding stops…").foregroundStyle(.secondary) }
                     }
                     ForEach(model.nearby) { s in
-                        NavigationLink(value: s) { StopRow(title: model.title(s), metres: model.distance(to: s), favourite: false, street: WatchNames.place(s.street, nil), next: model.linesAt[s.id]?.first) }
+                        NavigationLink(value: s) { row(s, favourite: model.favourites.contains { $0.id == s.id }) }
                     }
                 }
             }
@@ -31,6 +40,37 @@ struct WatchRootView: View {
             .refreshable { model.refreshNearby() }
         }
         .onAppear { model.start() }
+    }
+
+    private func row(_ s: Stop, favourite: Bool) -> StopRow {
+        StopRow(title: model.title(s), metres: model.distance(to: s), favourite: favourite,
+                street: WatchNames.place(s.street, nil), next: model.linesAt[s.id]?.first)
+    }
+}
+
+/// Favourites | Nearby, two capsules side by side (watchOS has no segmented control).
+struct TabSwitch: View {
+    @Binding var favourites: Bool
+
+    var body: some View {
+        HStack(spacing: 6) {
+            option("Favourites", "star.fill", on: favourites) { favourites = true }
+            option("Nearby", "location.fill", on: !favourites) { favourites = false }
+        }
+    }
+
+    private func option(_ title: LocalizedStringKey, _ symbol: String, on: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: { withAnimation(.snappy) { action() } }) {
+            Label(title, systemImage: symbol)
+                .labelStyle(.titleAndIcon)
+                .font(.system(.caption, design: .rounded).bold())
+                .lineLimit(1).minimumScaleFactor(0.8)
+                .frame(maxWidth: .infinity, minHeight: 36)
+                .foregroundStyle(on ? Color.black : Color.primary)
+                .background(on ? Color.white : Color.white.opacity(0.14), in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(on ? .isSelected : [])
     }
 }
 

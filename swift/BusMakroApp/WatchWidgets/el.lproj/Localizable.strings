@@ -1,0 +1,10 @@
+"Next Bus" = "Επόμενο λεωφορείο";
+"The next bus at your favourite stop." = "Το επόμενο λεωφορείο στην αγαπημένη σου στάση.";
+"Now" = "Τώρα";
+"Open BusMakro once" = "Άνοιξε το BusMakro μία φορά";
+"No bus on its way" = "Κανένα λεωφορείο καθ' οδόν";
+"then %lld′" = "μετά %lld′";
+"%@ in %@ · %@" = "%1$@ σε %2$@ · %3$@";
+"arriving now" = "φτάνει τώρα";
+"in %lld minutes" = "σε %lld λεπτά";
+"Line %@, %@, %@" = "Γραμμή %1$@, %2$@, %3$@";

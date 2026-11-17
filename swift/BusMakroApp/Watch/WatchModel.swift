@@ -2,6 +2,7 @@ import BusMakroKit
 import CoreLocation
 import Foundation
 import Observation
+import WidgetKit
 
 /// The Watch app's state: where you are, the stops near you, and your favourite stops.
 ///
@@ -48,6 +49,16 @@ final class WatchModel: NSObject, CLLocationManagerDelegate {
                         street: d["street"] as? String ?? "", latitude: lat, longitude: lon)
         }
         nicknames = cloud.dictionary(forKey: "nicknames") as? [String: String] ?? [:]
+        updateComplication()
+        Task { await loadLines(favourites) }  // their next buses, without waiting for a location
+    }
+
+    /// The complications follow your first favourite stop, or the nearest when you have none.
+    func updateComplication() {
+        let stop = favourites.first ?? nearby.first
+        if ComplicationStop.save(stop.map { ComplicationStop(id: $0.id, title: title($0)) }) {
+            WidgetCenter.shared.reloadAllTimelines()
+        }
     }
 
     /// Your nickname for a stop ("Home"), else its name in the Watch's language.
@@ -97,6 +108,7 @@ final class WatchModel: NSObject, CLLocationManagerDelegate {
             problem = nil
             await loadLines(nearby + favourites)
             nearby.removeAll { linesAt[$0.id]?.isEmpty == true }  // served by no line
+            updateComplication()
         } catch {
             if nearby.isEmpty { problem = String(localized: "Couldn't reach OASA.") }
         }
