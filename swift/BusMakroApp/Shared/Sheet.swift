@@ -146,13 +146,13 @@ struct Sheet: View {
     @ViewBuilder private var header: some View {
         HStack(spacing: 8) {
             if case .stop = model.screen {
-                Button { withAnimation { model.screen = .home } } label: { Label("Back", systemImage: "chevron.left").labelStyle(BackLabel(iconOnly: typeSize.isAccessibilitySize)) }
+                Button { withAnimation { model.screen = .home } } label: { Label("Back", systemImage: "chevron.left").labelStyle(BackLabel(iconOnly: typeSize.isAccessibilitySize)) }.tint(.strongBlue)
             }
             if case .station = model.screen {
-                Button { withAnimation { model.screen = .home } } label: { Label("Back", systemImage: "chevron.left").labelStyle(BackLabel(iconOnly: typeSize.isAccessibilitySize)) }
+                Button { withAnimation { model.screen = .home } } label: { Label("Back", systemImage: "chevron.left").labelStyle(BackLabel(iconOnly: typeSize.isAccessibilitySize)) }.tint(.strongBlue)
             }
             if case .line = model.screen {
-                Button { withAnimation { model.closeLine() } } label: { Label("Back", systemImage: "chevron.left").labelStyle(BackLabel(iconOnly: typeSize.isAccessibilitySize)) }
+                Button { withAnimation { model.closeLine() } } label: { Label("Back", systemImage: "chevron.left").labelStyle(BackLabel(iconOnly: typeSize.isAccessibilitySize)) }.tint(.strongBlue)
             }
             if let place = placeTitle {
                 // in a stop or station: its name where "Browse a line…" was
@@ -228,7 +228,7 @@ struct Sheet: View {
                         }
                     }
                     // nothing for you: a quiet icon (the sheet still lists every line's notices)
-                    .font(.scaled(12)).foregroundStyle(strike ? .red : model.badgeAlerts.isEmpty ? .secondary : .orange)
+                    .font(.scaled(12)).foregroundStyle(strike ? Color.strikeText : model.badgeAlerts.isEmpty ? Color.quietText : Color.badgeOrange)  // darker red and orange: the bright ones on their own tint nearly failed the contrast audit
                     .padding(.horizontal, 10).frame(minHeight: Style.lineMenuHeight + 6)
                     .background((strike ? Color.red : model.badgeAlerts.isEmpty ? Color.primary.opacity(0.6) : .orange).opacity(0.16), in: Capsule())
                     .frame(minHeight: 44).contentShape(Rectangle())
@@ -366,7 +366,7 @@ struct Appearing: ViewModifier {
             .offset(y: shown ? 0 : 10)
             .scaleEffect(shown ? 1 : 0.97)
             .onAppear {
-                if LowPower.shared.on || reduceMotion { shown = true; return }  // rows just appear (Low Power, Reduce Motion)
+                if LowPower.shared.on || reduceMotion || Style.auditSolid { shown = true; return }  // rows just appear (Low Power, Reduce Motion, the accessibility audit: it measured rows mid-fade)
                 withAnimation(.easeOut(duration: 0.38).delay(Double(min(index, 12)) * 0.035)) { shown = true }
             }
     }
@@ -412,7 +412,7 @@ struct PanelContent: View {
     var body: some View { screenContent }
 
     private func sectionTitle(_ t: String) -> some View {
-        Text(t).font(.scaled(11, .semibold)).foregroundStyle(.secondary).padding(.top, 4)
+        Text(t).font(.scaled(11, .semibold)).foregroundStyle(.subtle).padding(.top, 4)
     }
 
     @ViewBuilder private var screenContent: some View {

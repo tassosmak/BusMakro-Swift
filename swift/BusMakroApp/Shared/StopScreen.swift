@@ -34,7 +34,7 @@ extension Model {
         stopScreen.task = Task { [weak self] in  // refresh every 15 s while the stop is open, like the Mac app
             while let self, !Task.isCancelled, case .stop(let s) = self.screen, s.id == stop.id {
                 await self.loadStopLines(stop)
-                try? await Task.sleep(for: .seconds(15))
+                try? await Task.sleep(for: .seconds(Style.auditSolid ? 600 : 15))  // the accessibility audit: one load, no refresh mid-measure
             }
         }
     }

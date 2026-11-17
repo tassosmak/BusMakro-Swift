@@ -155,7 +155,7 @@ struct StationContent: View {
                         Text(rail.isOutOfDate(now)
                              ? "Times from STASY's last published timetable (summer 2026): today's trains can differ. Trains have no live data."
                              : "Scheduled times from STASY's timetable: trains have no live data.")
-                            .font(.scaled(10)).foregroundStyle(.tertiary).multilineTextAlignment(.center)
+                            .font(.scaled(10)).foregroundStyle(.subtle).multilineTextAlignment(.center)
                             .frame(maxWidth: .infinity).padding(.top, 6)
                     }
                 }
@@ -206,7 +206,7 @@ struct StationContent: View {
                     }
                 }
                 Text("THEMA publishes no timetable: how often trains run and the hours are from its announced service. Trains have no live data.")
-                    .font(.scaled(10)).foregroundStyle(.tertiary).multilineTextAlignment(.center)
+                    .font(.scaled(10)).foregroundStyle(.subtle).multilineTextAlignment(.center)
                     .frame(maxWidth: .infinity).padding(.top, 6)
             }
         }
@@ -236,7 +236,7 @@ struct StationContent: View {
                     }
                 }
                 Text("STASY hasn't published this season's timetable yet, so these are how often trains run, not exact times.")
-                    .font(.scaled(10)).foregroundStyle(.tertiary).multilineTextAlignment(.center)
+                    .font(.scaled(10)).foregroundStyle(.subtle).multilineTextAlignment(.center)
                     .frame(maxWidth: .infinity).padding(.top, 6)
             }
         }

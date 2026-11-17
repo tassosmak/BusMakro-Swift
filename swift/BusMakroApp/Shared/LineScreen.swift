@@ -101,7 +101,7 @@ extension Model {
                 await self.refreshLine(id, live: first?.vehicles)
                 first = nil
                 self.lineScreen.loading = false
-                try? await Task.sleep(for: .seconds(15))
+                try? await Task.sleep(for: .seconds(Style.auditSolid ? 600 : 15))  // the accessibility audit: one load, no refresh mid-measure
             }
         }
     }

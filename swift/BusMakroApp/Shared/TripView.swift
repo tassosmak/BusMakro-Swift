@@ -135,7 +135,7 @@ struct TripView: View {
             .navigationBarTitleDisplayMode(.inline)
             #endif
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button("Close", systemImage: "xmark") { dismiss() } }  // a symbol: the bar's text button didn't follow the largest text sizes
                 ToolbarItem(placement: .primaryAction) {
                     if Flags.on(.savedTrips), let to, let b = point(to) {
                         let fromPlace: TripPlanner.Place? = { if case .place(let p) = from { return p }; return nil }()
@@ -658,8 +658,8 @@ struct PlaceSearch: View {
             HStack(spacing: 12) {
                 Image(systemName: symbol).foregroundStyle(tint).frame(width: 22)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(title).font(.scaled(15)).lineLimit(1)
-                    if let sub, !sub.isEmpty { Text(sub).font(.scaled(11)).foregroundStyle(.secondary).lineLimit(1) }
+                    Text(title).font(.scaled(15))
+                    if let sub, !sub.isEmpty { Text(sub).font(.scaled(11)).foregroundStyle(.subtle) }
                 }
                 Spacer()
             }

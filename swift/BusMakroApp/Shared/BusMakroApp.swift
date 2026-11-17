@@ -24,7 +24,11 @@ struct BusMakroApp: App {
     @Environment(\.scenePhase) private var phase
 
     var body: some Scene {
-        WindowGroup { ContentView() }  // follows Text Size all the way, Accessibility sizes included (the map's buttons cap their own)
+        WindowGroup {
+            ContentView()
+                // the accessibility audit (UI tests): no animations, so it never measures a row mid-fade
+                .transaction { if Style.auditSolid { $0.disablesAnimations = true } }
+        }  // follows Text Size all the way, Accessibility sizes included (the map's buttons cap their own)
             .onChange(of: phase) { _, p in
                 if p == .background { AlertNotices.schedule() }
                 // back in the app: new notices since (it only checked at launch and a few times a day)

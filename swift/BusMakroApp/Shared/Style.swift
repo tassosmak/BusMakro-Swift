@@ -40,7 +40,7 @@ enum Style {
 /// Frosted pane on the glass: a faint fill and a hairline edge (card_base in widgets.py).
 extension ShapeStyle where Self == Color {
     /// Second lines on cards: .secondary turned nearly invisible on the panel's glass in dark mode.
-    static var subtle: Color { Color.primary.opacity(0.72) }  // 4.5:1 on the glass (0.62 failed the contrast audit)
+    static var subtle: Color { Color.primary.opacity(0.78) }  // 4.5:1 on the glass and the sheets' grey (0.62 failed the audit, 0.72 nearly)
     // (Increase Contrast: the system makes .primary itself stronger, and the cards and glass get solid edges)
 }
 
@@ -218,7 +218,7 @@ struct LineBadge: View {
     /// Reduce Transparency, or the accessibility audit checking contrast on solid backgrounds
     private var solid: Bool { systemSolid || Style.auditSolid }
     @Environment(\.colorSchemeContrast) private var contrast
-    static let blue = Color(red: 0.0, green: 0.40, blue: 0.92)  // white text at 4.5:1
+    static let blue = Color(red: 0.0, green: 0.36, blue: 0.85)  // white text at 5.3:1 (0.40/0.92 was 4.5:1 exactly and failed the audit by rounding)
     var body: some View {
         let text = Text(line)
             .font(.scaled(15, .bold, design: .rounded))
@@ -277,7 +277,11 @@ extension Color {
     /// Secondary text that passes 4.5:1 on white and on black (the system grey only nearly does).
     static let quietText = Color(UIColor { $0.userInterfaceStyle == .dark ? UIColor(white: 0.74, alpha: 1) : UIColor(white: 0.36, alpha: 1) })
     /// A blue with white text at 4.5:1 (the system blue is about 4:1).
-    static let strongBlue = Color(UIColor { $0.userInterfaceStyle == .dark ? UIColor(red: 0.04, green: 0.42, blue: 0.95, alpha: 1) : UIColor(red: 0.0, green: 0.40, blue: 0.92, alpha: 1) })
+    static let strongBlue = Color(UIColor { $0.userInterfaceStyle == .dark ? UIColor(red: 0.04, green: 0.42, blue: 0.95, alpha: 1) : UIColor(red: 0.0, green: 0.36, blue: 0.85, alpha: 1) })
+    /// Red text that passes 4.5:1, on its own light-red tint too.
+    static let strikeText = Color(UIColor { $0.userInterfaceStyle == .dark ? .systemRed : UIColor(red: 0.70, green: 0.07, blue: 0.07, alpha: 1) })
+    /// The notices count on its orange tint: darker than laterText, which nearly failed there.
+    static let badgeOrange = Color(UIColor { $0.userInterfaceStyle == .dark ? .systemOrange : UIColor(red: 0.58, green: 0.29, blue: 0.0, alpha: 1) })
     static let laterText = Color(UIColor { $0.userInterfaceStyle == .dark ? .systemOrange : UIColor(red: 0.702, green: 0.361, blue: 0.0, alpha: 1) })  // #B35C00
 }
 

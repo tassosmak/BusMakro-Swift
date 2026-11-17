@@ -18,6 +18,7 @@ struct TopBar: View {
 
     private var expanded: Bool { searching || !text.isEmpty }
     /// The capsule grows with the text size (capped, the audit found the field's text didn't follow it).
+    @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .footnote) private var barHeight: CGFloat = Style.barHeight
 
     var body: some View {
@@ -33,7 +34,8 @@ struct TopBar: View {
                 }.buttonStyle(.plain).accessibilityLabel("Menu")
                 .padding(.leading, -8).padding(.trailing, -8)  // the icon stays where it was
                 .zIndex(1)  // above the search field, which would take the overlap
-                TextField("Search stops or lines", text: $text)
+                // the largest text sizes: just "Search" (the whole sentence was cut off)
+                TextField(typeSize.isAccessibilitySize ? "Search" : "Search stops or lines", text: $text)
                     .textFieldStyle(.plain)
                     .font(.scaled(13))
                     .focused($focused)

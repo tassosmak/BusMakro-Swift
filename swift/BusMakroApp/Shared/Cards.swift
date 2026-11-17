@@ -77,7 +77,7 @@ struct LineCard: View {
             if !typeSize.isAccessibilitySize { Spacer(minLength: 8) }
             Text(eta)
                 .font(Style.rounded(18, .bold))
-                .foregroundStyle(!line.arrivalsMinutes.isEmpty ? Color.liveText : line.scheduled != nil ? Color.laterText : Color.secondary)
+                .foregroundStyle(!line.arrivalsMinutes.isEmpty ? Color.liveText : line.scheduled != nil ? Color.laterText : Color.quietText)
                 .contentTransition(.numericText(countsDown: true))  // rolls to the new value, like the Mac app
                 .animation(.snappy, value: eta)  // (the transition needs an animation: updates came without one, so it jumped)
         }
