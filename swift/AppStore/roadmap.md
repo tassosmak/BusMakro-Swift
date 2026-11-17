@@ -72,10 +72,10 @@
 - [ ] Ship: flag on, What's New, screenshots, App Store listing mentions Thessaloniki
 
 ### Apple Watch app (new)
-- [ ] Favourite stops with live arrivals; nearby stops
+- [x] Favourite stops with live arrivals; nearby stops (first version in the simulator; stops no line serves are dropped)
 - [ ] Complications: next bus at a favourite stop
 - [ ] Bus alerts and wake-me as taps on the wrist
-- [ ] Favourites from the iPhone (WatchConnectivity / App Group)
+- [x] Favourites from the iPhone (through the iPhone app's iCloud key-value store)
 
 ### Small things
 - [x] Live Activity: black card, big minutes, dark map of the route to your stop; Dynamic Island to match

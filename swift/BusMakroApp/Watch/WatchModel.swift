@@ -1,0 +1,138 @@
+import BusMakroKit
+import CoreLocation
+import Foundation
+import Observation
+
+/// The Watch app's state: where you are, the stops near you, and your favourite stops.
+///
+/// Favourites come from the iPhone through iCloud key-value storage: the iPhone app's CloudSync keeps
+/// them there under the same keys it uses in UserDefaults ("favorites", "nicknames"), and the Watch
+/// reads the same store (its entitlement names the iPhone app's store, not its own). No WatchConnectivity
+/// session to keep alive, and it works with the iPhone far away.
+@MainActor @Observable
+final class WatchModel: NSObject, CLLocationManagerDelegate {
+    var location: CLLocationCoordinate2D?
+    var nearby: [Stop] = []
+    var favourites: [Stop] = []
+    var nicknames: [String: String] = [:]
+    /// The location or the nearby stops couldn't be had (no permission, no network).
+    var problem: String?
+    var loadingNearby = false
+    /// Each listed stop's lines (soonest first), fetched with the list: its next bus shows in the row,
+    /// and stops no line serves any more (OASA still lists some) drop out.
+    var linesAt: [String: [StopLine]] = [:]
+
+    private let manager = CLLocationManager()
+    private let cloud = NSUbiquitousKeyValueStore.default
+    private let oasa = OASAClient()
+
+    override init() {
+        super.init()
+        manager.delegate = self
+        manager.desiredAccuracy = kCLLocationAccuracyHundredMeters  // stops are ~200 m apart: no need for GPS-grade fixes
+        readFavourites()
+        NotificationCenter.default.addObserver(forName: NSUbiquitousKeyValueStore.didChangeExternallyNotification,
+                                               object: cloud, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.readFavourites() }
+        }
+        cloud.synchronize()
+    }
+
+    // MARK: Favourites (from the iPhone, through iCloud)
+
+    func readFavourites() {
+        let raw = cloud.array(forKey: City.athens.key("favorites")) as? [[String: Any]] ?? []
+        favourites = raw.compactMap { d in
+            guard let id = d["id"] as? String, let lat = d["lat"] as? Double, let lon = d["lon"] as? Double else { return nil }
+            return Stop(id: id, name: d["name"] as? String ?? "", nameEnglish: d["name_en"] as? String ?? "",
+                        street: d["street"] as? String ?? "", latitude: lat, longitude: lon)
+        }
+        nicknames = cloud.dictionary(forKey: "nicknames") as? [String: String] ?? [:]
+    }
+
+    /// Your nickname for a stop ("Home"), else its name in the Watch's language.
+    func title(_ s: Stop) -> String {
+        if let n = nicknames["stop:\(s.id)"], !n.isEmpty { return n }
+        return WatchNames.place(s.name, s.nameEnglish)
+    }
+
+    // MARK: Nearby
+
+    func start() {
+        switch manager.authorizationStatus {
+        case .notDetermined: manager.requestWhenInUseAuthorization()
+        case .denied, .restricted: problem = String(localized: "Allow location in Settings to see stops near you.")
+        default: manager.requestLocation()
+        }
+    }
+
+    func refreshNearby() { manager.requestLocation() }
+
+    nonisolated func locationManagerDidChangeAuthorization(_ m: CLLocationManager) {
+        let status = m.authorizationStatus
+        MainActor.assumeIsolated {
+            if status == .authorizedWhenInUse || status == .authorizedAlways { problem = nil; manager.requestLocation() }
+            else if status == .denied { problem = String(localized: "Allow location in Settings to see stops near you.") }
+        }
+    }
+
+    nonisolated func locationManager(_ m: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
+        guard let c = locations.last?.coordinate else { return }
+        MainActor.assumeIsolated {
+            location = c
+            Task { await loadNearby(c) }
+        }
+    }
+
+    nonisolated func locationManager(_ m: CLLocationManager, didFailWithError error: Error) {
+        MainActor.assumeIsolated { if location == nil { problem = String(localized: "Couldn't find where you are.") } }
+    }
+
+    private func loadNearby(_ c: CLLocationCoordinate2D) async {
+        loadingNearby = true
+        defer { loadingNearby = false }
+        do {
+            let found = try await oasa.closestStops(latitude: c.latitude, longitude: c.longitude, limit: 8)
+            nearby = found.sorted { distance(to: $0) ?? 0 < distance(to: $1) ?? 0 }
+            problem = nil
+            await loadLines(nearby + favourites)
+            nearby.removeAll { linesAt[$0.id]?.isEmpty == true }  // served by no line
+        } catch {
+            if nearby.isEmpty { problem = String(localized: "Couldn't reach OASA.") }
+        }
+    }
+
+    /// The lines at these stops, side by side (a Watch on its own connection is slow one after another).
+    func loadLines(_ stops: [Stop]) async {
+        await withTaskGroup(of: (String, [StopLine]?).self) { group in
+            for s in stops { group.addTask { [self] in (s.id, try? await self.lines(at: s)) } }
+            for await (id, l) in group { if let l { linesAt[id] = l } }
+        }
+    }
+
+    /// Metres from you, or nil without a fix.
+    func distance(to s: Stop) -> Double? {
+        location.map { Geo.distance($0.latitude, $0.longitude, s.latitude, s.longitude) }
+    }
+
+    // MARK: A stop's lines
+
+    /// The lines at a stop with their next arrivals, soonest first (lines with no bus on the way last).
+    nonisolated func lines(at stop: Stop) async throws -> [StopLine] {
+        try await OASAClient().stopLines(stopID: stop.id).sorted {
+            ($0.arrivalsMinutes.first ?? .max) < ($1.arrivalsMinutes.first ?? .max)
+        }
+    }
+}
+
+/// Greek or Latin names, as on the iPhone: OASA's Greek name in Greek, its English one (or a
+/// transliteration) otherwise.
+enum WatchNames {
+    static var greek: Bool { Locale.preferredLanguages.first?.hasPrefix("el") ?? false }
+
+    static func place(_ greekName: String, _ english: String?) -> String {
+        if greek { return greekName }
+        if let e = english, !e.isEmpty { return e }
+        return Translit.latin(greekName)
+    }
+}

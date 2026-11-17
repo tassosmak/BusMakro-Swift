@@ -1,0 +1,13 @@
+/* BusMakro for Apple Watch */
+"Favourites" = "Αγαπημένα";
+"Nearby" = "Κοντά σου";
+"Finding stops…" = "Αναζήτηση στάσεων…";
+"No lines stop here." = "Καμία γραμμή δεν σταματά εδώ.";
+"Couldn't reach OASA." = "Δεν ήταν δυνατή η σύνδεση με τον ΟΑΣΑ.";
+"Couldn't find where you are." = "Δεν βρέθηκε η τοποθεσία σου.";
+"Allow location in Settings to see stops near you." = "Επίτρεψε την τοποθεσία στις Ρυθμίσεις για να δεις στάσεις κοντά σου.";
+"Now" = "Τώρα";
+"No bus on its way" = "Κανένα λεωφορείο καθ' οδόν";
+"arriving now" = "φτάνει τώρα";
+"in %lld minutes" = "σε %lld λεπτά";
+"Line %@, %@" = "Γραμμή %1$@, %2$@";
