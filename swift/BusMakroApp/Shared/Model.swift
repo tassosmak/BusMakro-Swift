@@ -454,6 +454,9 @@ final class Model: NSObject, CLLocationManagerDelegate {
         pinned = nil
         // the buses already on the map from the stop stay put (they vanished and came back)
         vehicles = stopBuses.filter { $0.line == id }.map(\.vehicle)
+        // and the stop's list goes: left in, its frozen copies of the same buses (same ids) overwrote
+        // the line's fresh positions every second, so the buses didn't move until you reopened the line
+        stopBuses = []
         lineDetail = nil; lineMissing = false; official = [:]; lineLoading = true; routeChange = nil
         lineTab = .arrivals
         lineTask?.cancel()
