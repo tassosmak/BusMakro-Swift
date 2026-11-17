@@ -37,8 +37,13 @@ enum TripFare {
             }
             elapsed += Double(leg.minutes)
         }
+        // the daily cap: paying by bank card, a day's 90-minute tickets never cost more than the 24-hour
+        // ticket (OASA's Tap2Ride FAQ); airport fares aren't covered by it
+        if ticket * Double(tickets) > dayCap { return (dayCap, String(localized: "daily cap")) }
         return (ticket * Double(tickets), tickets == 1 ? String(localized: "90-min ticket") : String(localized: "\(tickets) tickets"))
     }
+
+    static let dayCap = 4.10        // the 24-hour ticket: the most a day of 90-minute tickets costs by card
 
     // Thessaloniki (OSETH, oseth.com.gr FAQ): €0.60 a ticket, 70 minutes of changes within the same
     // kind (bus to bus, metro to metro); bus and metro need a ticket each; X1, X2 (airport) and 50 €2.
