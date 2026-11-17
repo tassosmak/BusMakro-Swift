@@ -277,9 +277,10 @@ struct TripView: View {
                 } label: {
                     Label(LocalizedStringKey(title), systemImage: symbol)
                         .font(.scaled(12, .semibold))
+                        .lineLimit(1).fixedSize()
                         .padding(.horizontal, 11).frame(minHeight: 32)
-                        .foregroundStyle(on ? Color.accentColor : .secondary)
-                        .background(on ? Color.accentColor.opacity(0.16) : Color.subtleFill, in: Capsule())
+                        .foregroundStyle(on ? Color.white : Color.primary)
+                        .background(on ? Color.strongBlue : Color.subtleFill, in: Capsule())
                         .overlay(Capsule().stroke(Color.primary.opacity(on ? 0 : 0.12), lineWidth: 1))
                 }
                 .buttonStyle(.plain)
@@ -592,7 +593,9 @@ struct PlaceSearch: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            TextField("Stop, station, address or place", text: $text)
+            TextField("Stop, station, address or place", text: $text, axis: .vertical)
+                .lineLimit(1...3)
+                .submitLabel(.search)
                 .textFieldStyle(.plain).focused($focused)
                 .autocorrectionDisabled()  // place names aren't words: "Kifisia" became "Kiwis is"
                 .padding(.horizontal, 12).frame(minHeight: 40)

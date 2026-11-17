@@ -125,9 +125,9 @@ extension View {
     /// The big filled button (Continue): Liquid Glass's prominent style when that's on.
     @ViewBuilder func prominentButton() -> some View {
         if #available(iOS 26, macOS 26, *), Flags.on(.liquidGlass) {
-            buttonStyle(.glassProminent)
+            buttonStyle(.glassProminent).tint(.strongBlue)
         } else {
-            buttonStyle(.borderedProminent).buttonBorderShape(.roundedRectangle(radius: 14))
+            buttonStyle(.borderedProminent).buttonBorderShape(.roundedRectangle(radius: 14)).tint(.strongBlue)
         }
     }
     func panelGlass<S: Shape>(_ shape: S) -> some View { modifier(PanelGlass(shape: shape)) }
@@ -261,6 +261,10 @@ struct TipGlass: ViewModifier {
 /// (4.1–4.6:1 measured on the glass); in dark mode, the system colours (they're bright on dark).
 extension Color {
     static let liveText = Color(UIColor { $0.userInterfaceStyle == .dark ? .systemGreen : UIColor(red: 0.106, green: 0.498, blue: 0.227, alpha: 1) })   // #1B7F3A
+    /// Secondary text that passes 4.5:1 on white and on black (the system grey only nearly does).
+    static let quietText = Color(UIColor { $0.userInterfaceStyle == .dark ? UIColor(white: 0.74, alpha: 1) : UIColor(white: 0.36, alpha: 1) })
+    /// A blue with white text at 4.5:1 (the system blue is about 4:1).
+    static let strongBlue = Color(UIColor { $0.userInterfaceStyle == .dark ? UIColor(red: 0.04, green: 0.42, blue: 0.95, alpha: 1) : UIColor(red: 0.0, green: 0.40, blue: 0.92, alpha: 1) })
     static let laterText = Color(UIColor { $0.userInterfaceStyle == .dark ? .systemOrange : UIColor(red: 0.702, green: 0.361, blue: 0.0, alpha: 1) })  // #B35C00
 }
 

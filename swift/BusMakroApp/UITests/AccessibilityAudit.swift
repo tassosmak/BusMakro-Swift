@@ -7,7 +7,8 @@ final class AccessibilityAudit: XCTestCase {
 
     override func setUp() {
         continueAfterFailure = true
-        app.launchArguments += ["-onboarded", "YES"]
+        // an existing user, with no What's New sheet over the screens
+        app.launchArguments += ["-onboarded", "YES", "-noWhatsNew", "-featureFlags", "<dict/>"]  // the shipped flags (a Debug override on the simulator, like Liquid Glass, isn't what people get)
         app.launch()
         sleep(6)
     }

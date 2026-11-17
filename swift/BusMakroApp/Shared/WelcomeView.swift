@@ -31,7 +31,7 @@ struct WelcomeView: View {
                         Image(systemName: f.0).font(.scaled(26)).foregroundStyle(.tint).frame(width: 40)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(f.1).font(.scaled(15, .semibold))
-                            Text(f.2).font(.scaled(15)).foregroundStyle(.secondary)
+                            Text(f.2).font(.scaled(15)).foregroundStyle(Color.quietText)
                         }
                     }
                     .appearing(3 + i)

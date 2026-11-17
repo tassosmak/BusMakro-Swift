@@ -19,7 +19,14 @@ final class Model: NSObject, CLLocationManagerDelegate {
     var lines: [LineSummary] = []
     /// The open stop's and line's state, new for each one (the old one's refresh is stopped).
     var stopScreen = StopScreen() { willSet { stopScreen.task?.cancel() } }
-    var lineScreen = LineScreen() { willSet { lineScreen.task?.cancel() } }
+    var lineScreen = LineScreen() {
+        willSet {
+            lineScreen.task?.cancel()
+            // its timetable stays for next time (see LineScreen.Cached)
+            if let c = lineScreen.cached { timetableCache[c.timetable.line] = c }
+        }
+    }
+    @ObservationIgnored var timetableCache: [String: LineScreen.Cached] = [:]
     var favourites: [Stop] = Model.loadStops("favorites")
     var recents: [Stop] = Model.loadStops("recents")
     /// Favourite lines (ids such as "040"), in the order you added them.

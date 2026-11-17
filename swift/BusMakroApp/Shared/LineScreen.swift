@@ -34,6 +34,28 @@ final class LineScreen {
     @ObservationIgnored var task: Task<Void, Never>?
 
     init(stop: String? = nil) { self.stop = stop }
+
+    /// A line's timetable kept after its screen closes, so opening it again shows it at once.
+    struct Cached {
+        let timetable: (line: String, variants: [Timetable])
+        let days: [OASAClient.ScheduleDay], day: String?, weekday: Int
+        let runs: (line: String, runs: LineRuns)?
+        let at = Date()
+        let today = Model.weekdayToday
+
+        /// Still good: the same day, and under 3 hours old (cancelled trips can change in the day).
+        var fresh: Bool { today == Model.weekdayToday && Date().timeIntervalSince(at) < 3 * 3600 }
+
+        @MainActor func restore(into s: LineScreen) {
+            s.timetable = timetable; s.timetableDays = days; s.timetableDay = day; s.timetableWeekday = weekday
+            if s.runs == nil { s.runs = runs }
+        }
+    }
+
+    /// This screen's timetable, to keep (nil when none was loaded).
+    var cached: Cached? {
+        timetable.map { Cached(timetable: $0, days: timetableDays, day: timetableDay, weekday: timetableWeekday, runs: runs) }
+    }
 }
 
 extension Model {
@@ -42,7 +64,7 @@ extension Model {
     func openLine(_ id: String, at stop: Stop?) {
         // "X95" from a link or Siri is the line filed as "Χ95"
         let id = lines.first { Translit.lineKey($0.id) == Translit.lineKey(id) }?.id ?? id
-        let old = lineScreen
+        if let c = lineScreen.cached { timetableCache[c.timetable.line] = c }  // the line open now, kept first
         screen = .line(id, stop)
         pinned = nil
         // a fresh line state: nothing from the last line, or the stop it was opened from, is left
@@ -51,12 +73,9 @@ extension Model {
         // the buses already on the map from the stop stay put (they vanished and came back)
         fresh.vehicles = stopScreen.buses.filter { $0.line == id }.map(\.vehicle)
         fresh.loading = true
-        // the same line again: its timetable is still good (fetched once per line)
-        if old.timetable?.line == id {
-            fresh.timetable = old.timetable; fresh.timetableDays = old.timetableDays
-            fresh.timetableDay = old.timetableDay; fresh.timetableWeekday = old.timetableWeekday
-        }
-        if old.runs?.line == id { fresh.runs = old.runs }
+        // a line opened before: its timetable from the cache (fetched once per line, not on every
+        // visit), as long as it's from today and under 3 hours old
+        if let c = timetableCache[id], c.fresh { c.restore(into: fresh) }
         stopScreen = StopScreen()
         lineScreen = fresh
         renewRoutes()
@@ -125,7 +144,7 @@ extension Model {
     }
 
     /// Today, 1 Monday … 7 Sunday (in Athens).
-    static var weekdayToday: Int {
+    nonisolated static var weekdayToday: Int {
         var cal = Calendar(identifier: .gregorian); cal.timeZone = OASAClient.athens
         return (cal.component(.weekday, from: Date()) + 5) % 7 + 1
     }

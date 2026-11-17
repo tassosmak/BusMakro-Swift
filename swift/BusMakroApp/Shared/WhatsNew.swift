@@ -20,6 +20,7 @@ enum WhatsNew {
     /// Whether to show it now. A fresh install just marks this version as seen.
     static func shouldShow(onboarded: Bool) -> Bool {
         let d = UserDefaults.standard
+        if ProcessInfo.processInfo.arguments.contains("-noWhatsNew") { return false }
         guard onboarded else { d.set(version, forKey: seenKey); return false }
         guard d.string(forKey: seenKey) != version else { return false }
         guard notes[version] != nil else { d.set(version, forKey: seenKey); return false }
@@ -46,7 +47,7 @@ struct WhatsNewView: View {
                                     .accessibilityHidden(true)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(f.1).font(.scaled(15, .semibold))
-                                    Text(f.2).font(.scaled(15)).foregroundStyle(.secondary)
+                                    Text(f.2).font(.scaled(15)).foregroundStyle(Color.quietText)
                                 }
                             }
                             .accessibilityElement(children: .combine)
