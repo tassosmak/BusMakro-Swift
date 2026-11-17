@@ -13,9 +13,9 @@ struct BusMakroWatchApp: App {
             #if DEBUG
             if ProcessInfo.processInfo.arguments.contains("-complicationPreview") {
                 ComplicationPreview().task { model.start() }
-            } else { WatchRootView(model: model) }
+            } else { WatchMapHome(model: model) }
             #else
-            WatchRootView(model: model)
+            WatchMapHome(model: model)
             #endif
         }
     }
