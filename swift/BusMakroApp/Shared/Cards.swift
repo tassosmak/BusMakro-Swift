@@ -71,8 +71,8 @@ struct LineCard: View {
                 ((favourite ? Text(Image(systemName: "star.fill")).foregroundStyle(.yellow) + Text(" ") : Text(""))
                     + (alerted ? Text(Image(systemName: "exclamationmark.triangle.fill")).foregroundStyle(.orange) + Text(" ") : Text(""))
                     + Text(Names.place(line.name, line.nameEnglish)))
-                    .font(.scaled(13, .semibold)).lineLimit(typeSize.isAccessibilitySize ? 6 : 3)  // long route names wrap instead of being cut off
-                Text(next).font(.scaled(11)).foregroundStyle(.subtle).lineLimit(typeSize.isAccessibilitySize ? 5 : 2)  // "Scheduled · leaves the terminus 05:00 · in about 254 min" was cut
+                    .font(.scaled(13, .semibold))  // long route names wrap, never cut off
+                Text(next).font(.scaled(11)).foregroundStyle(.subtle)  // never cut off: "Scheduled · leaves the terminus 05:00 · in about 254 min" was cut
             }
             if !typeSize.isAccessibilitySize { Spacer(minLength: 8) }
             Text(eta)

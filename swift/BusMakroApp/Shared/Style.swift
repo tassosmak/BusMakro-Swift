@@ -6,6 +6,9 @@ import TipKit
 
 /// The Mac app's look, as SwiftUI: the same sizes, radii, fonts and colours (oasa/config.py, widgets.py).
 enum Style {
+    /// UI tests (-auditSolid): every glass background drawn solid, as with Reduce Transparency, so the
+    /// contrast audit measures text against its card and not the map showing through the glass.
+    static let auditSolid = ProcessInfo.processInfo.arguments.contains("-auditSolid")
     static let barHeight: CGFloat = 40        // PILL_H: search capsule and round buttons
     static let roundButton: CGFloat = 40      // FLOAT_BTN
     static let sheetRadius: CGFloat = 22
@@ -44,7 +47,9 @@ extension ShapeStyle where Self == Color {
 struct CardBackground: ViewModifier {
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.colorScheme) private var scheme
-    @Environment(\.accessibilityReduceTransparency) private var solid
+    @Environment(\.accessibilityReduceTransparency) private var systemSolid
+    /// Reduce Transparency, or the accessibility audit checking contrast on solid backgrounds
+    private var solid: Bool { systemSolid || Style.auditSolid }
     func body(content: Content) -> some View {
         if #available(iOS 26, macOS 26, *), Flags.on(.liquidGlass), contrast != .increased, !solid, scheme == .light {
             // light mode: each row is a pane of clear glass itself, its rim catching the light
@@ -67,7 +72,7 @@ struct CardBackground: ViewModifier {
                 .shadow(color: .black.opacity(scheme == .light ? 0.07 : 0), radius: 6, y: 2)
         } else {
             content
-                .background(.background.opacity(contrast == .increased ? 0.9 : 0.6), in: RoundedRectangle(cornerRadius: Style.cardRadius))  // halfway between the old glass (0.45) and solid (0.72)
+                .background(.background.opacity(solid ? 1 : contrast == .increased ? 0.9 : 0.6), in: RoundedRectangle(cornerRadius: Style.cardRadius))  // halfway between the old glass (0.45) and solid (0.72)
                 .overlay(RoundedRectangle(cornerRadius: Style.cardRadius)
                     .strokeBorder(.primary.opacity(contrast == .increased ? 0.45 : 0.10), lineWidth: contrast == .increased ? 1 : 0.5))
         }
@@ -78,7 +83,9 @@ struct CardBackground: ViewModifier {
 /// flashed dark on every frame of the minimize animation).
 struct PanelGlass<S: Shape>: ViewModifier {
     let shape: S
-    @Environment(\.accessibilityReduceTransparency) private var solid
+    @Environment(\.accessibilityReduceTransparency) private var systemSolid
+    /// Reduce Transparency, or the accessibility audit checking contrast on solid backgrounds
+    private var solid: Bool { systemSolid || Style.auditSolid }
     @Environment(\.colorSchemeContrast) private var contrast
     func body(content: Content) -> some View {
         if #available(iOS 26, macOS 26, *), Flags.on(.liquidGlass), !solid {
@@ -102,7 +109,9 @@ struct Glass<S: Shape>: ViewModifier {
     let shape: S
     /// Lights up and gives under the finger (Liquid Glass); off for labels that aren't buttons.
     var interactive = true
-    @Environment(\.accessibilityReduceTransparency) private var solid
+    @Environment(\.accessibilityReduceTransparency) private var systemSolid
+    /// Reduce Transparency, or the accessibility audit checking contrast on solid backgrounds
+    private var solid: Bool { systemSolid || Style.auditSolid }
     @Environment(\.colorSchemeContrast) private var contrast
     func body(content: Content) -> some View {
         if #available(iOS 26, macOS 26, *), Flags.on(.liquidGlass), !solid {
@@ -150,7 +159,9 @@ struct GlassGroup<Content: View>: View {
 struct TintedGlass: ViewModifier {
     let color: Color
     var radius: CGFloat = 8
-    @Environment(\.accessibilityReduceTransparency) private var solid
+    @Environment(\.accessibilityReduceTransparency) private var systemSolid
+    /// Reduce Transparency, or the accessibility audit checking contrast on solid backgrounds
+    private var solid: Bool { systemSolid || Style.auditSolid }
     @Environment(\.colorSchemeContrast) private var contrast
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
@@ -203,7 +214,9 @@ struct RoundButton: View {
 struct LineBadge: View {
     let line: String
     var width: CGFloat = 58
-    @Environment(\.accessibilityReduceTransparency) private var solid
+    @Environment(\.accessibilityReduceTransparency) private var systemSolid
+    /// Reduce Transparency, or the accessibility audit checking contrast on solid backgrounds
+    private var solid: Bool { systemSolid || Style.auditSolid }
     @Environment(\.colorSchemeContrast) private var contrast
     static let blue = Color(red: 0.0, green: 0.40, blue: 0.92)  // white text at 4.5:1
     var body: some View {

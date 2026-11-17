@@ -196,7 +196,7 @@ struct StationContent: View {
                         let to = Names.place(dir.to, rail.stations.values.first { $0.name == dir.to }?.nameEnglish)
                         HStack(spacing: 10) {
                             RailBadge(line: lid)
-                            Text("→ \(to)").font(.scaled(13, .semibold)).lineLimit(3)
+                            Text("→ \(to)").font(.scaled(13, .semibold))
                             Spacer()
                         }
                         .padding(10)
@@ -221,7 +221,7 @@ struct StationContent: View {
                         HStack(spacing: 10) {
                             RailBadge(line: lid)
                             Text("→ \(Names.place(dir.to, rail.stations.values.first { $0.name == dir.to }?.nameEnglish))")
-                                .font(.scaled(13, .semibold)).lineLimit(3)
+                                .font(.scaled(13, .semibold))
                             Spacer()
                             if let n = rail.every(id, line: lid, direction: dir.d, at: now) {
                                 Text("every ~\(n) min").font(.scaled(15, .bold, design: .rounded)).monospacedDigit()
@@ -257,19 +257,22 @@ struct StationContent: View {
 struct TrainCard: View {
     let line: String, to: String
     let departures: [Rail.Departure]
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        HStack(spacing: 10) {
+        // the largest text sizes: stacked, so the name and times get the whole width
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout(spacing: 10))
+        layout {
             RailBadge(line: line)
             VStack(alignment: .leading, spacing: 2) {
                 Text("→ \(Names.place(to, Rail.shared?.stations.values.first { $0.name == to }?.nameEnglish))")
-                    .font(.scaled(13, .semibold)).lineLimit(3)
+                    .font(.scaled(13, .semibold))
                 Text(departures.dropFirst().map { $0.at.formatted(date: .omitted, time: .shortened) }.joined(separator: " · "))
                     .font(.scaled(11)).foregroundStyle(.subtle)
             }
-            Spacer()
+            if !typeSize.isAccessibilitySize { Spacer() }
             if let first = departures.first {
-                VStack(alignment: .trailing, spacing: 0) {
+                VStack(alignment: typeSize.isAccessibilitySize ? .leading : .trailing, spacing: 0) {
                     Text(first.minutes == 0 ? String(localized: "Now") : String(localized: "\(first.minutes) min"))
                         .font(.scaled(17, .bold, design: .rounded)).monospacedDigit()
                     Text(first.at.formatted(date: .omitted, time: .shortened)).font(.scaled(10)).foregroundStyle(.subtle)

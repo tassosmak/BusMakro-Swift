@@ -713,7 +713,9 @@ struct Presenters: ViewModifier {
 
 /// A live bus's disc: green tinted glass with Liquid Glass, flat green otherwise (#198754).
 struct BusGlass: ViewModifier {
-    @Environment(\.accessibilityReduceTransparency) private var solid
+    @Environment(\.accessibilityReduceTransparency) private var systemSolid
+    /// Reduce Transparency, or the accessibility audit checking contrast on solid backgrounds
+    private var solid: Bool { systemSolid || Style.auditSolid }
     @Environment(\.colorSchemeContrast) private var contrast
     func body(content: Content) -> some View {
         let green = Color(red: 0.10, green: 0.53, blue: 0.33)

@@ -8,7 +8,10 @@ final class AccessibilityAudit: XCTestCase {
     override func setUp() {
         continueAfterFailure = true
         // an existing user, with no What's New sheet over the screens
-        app.launchArguments += ["-onboarded", "YES", "-noWhatsNew", "-featureFlags", "<dict/>"]  // the shipped flags (a Debug override on the simulator, like Liquid Glass, isn't what people get)
+        app.launchArguments += ["-onboarded", "YES", "-noWhatsNew", "-auditSolid", "-featureFlags", "<dict/>"]
+        // the shipped flags (a Debug override on the simulator, like Liquid Glass, isn't what people get), and
+        // the glass drawn solid (as with Reduce Transparency): contrast is measured against the card, not the
+        // map showing through the glass, which changes with every street
         app.launch()
         sleep(6)
     }

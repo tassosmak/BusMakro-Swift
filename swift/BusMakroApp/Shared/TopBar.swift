@@ -17,6 +17,8 @@ struct TopBar: View {
     /// takes the focus first, so a state tied to focus removed the button before its tap landed.
 
     private var expanded: Bool { searching || !text.isEmpty }
+    /// The capsule grows with the text size (capped, the audit found the field's text didn't follow it).
+    @ScaledMetric(relativeTo: .footnote) private var barHeight: CGFloat = Style.barHeight
 
     var body: some View {
         GlassGroup(spacing: 8) { HStack(alignment: .top, spacing: 8) {
@@ -25,7 +27,7 @@ struct TopBar: View {
                 // ☰ opens the side menu (where the magnifier was)
                 Button(action: onMenu) {
                     Image(systemName: "line.3.horizontal").font(.scaled(16, .medium))
-                        .foregroundStyle(.primary).frame(width: 28, height: Style.barHeight)
+                        .foregroundStyle(.primary).frame(width: 28, height: barHeight)
                         // a 44 pt target (28 was easy to miss): the extra reaches into the bar's edge and the gap
                         .padding(.leading, 8).padding(.trailing, 8).contentShape(Rectangle())
                 }.buttonStyle(.plain).accessibilityLabel("Menu")
@@ -40,7 +42,7 @@ struct TopBar: View {
                     .onChange(of: searching) { focused = searching }  // a result was chosen: close the keyboard; a Search link: open it
             }
             .padding(.leading, 8).padding(.trailing, 14)
-            .frame(height: Style.barHeight)
+            .frame(height: barHeight)
                 // the notices hang under the field, in the same glass (not while you search)
                 if !alerts.isEmpty && !expanded {
                     Divider().padding(.horizontal, 12)
@@ -48,7 +50,7 @@ struct TopBar: View {
                         .transition(.opacity)
                 }
             }
-            .glass(RoundedRectangle(cornerRadius: Style.barHeight / 2, style: .continuous))
+            .glass(RoundedRectangle(cornerRadius: barHeight / 2, style: .continuous))
             if expanded {
                 // ✕ ends the search: a full round button beside the field (a small ✕ inside the field
                 // lost its taps to the text field)
@@ -60,7 +62,6 @@ struct TopBar: View {
             }
         } }
         .animation(.easeInOut(duration: 0.28), value: expanded)
-        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)  // the bar is one fixed-height capsule over the map
     }
 }
 
@@ -76,7 +77,7 @@ struct RecentChips: View {
                     Button { onTap(i) } label: {
                         Label(name, systemImage: "clock.arrow.circlepath")
                             .font(.scaled(11, .semibold)).lineLimit(1)
-                            .padding(.horizontal, 10).frame(height: Style.chipHeight)
+                            .padding(.horizontal, 10).padding(.vertical, 4).frame(minHeight: Style.chipHeight)
                             .glass(Capsule())
                             .frame(minHeight: 44).contentShape(Rectangle())  // a finger-sized target around the slim chip
                     }
@@ -85,7 +86,6 @@ struct RecentChips: View {
                 }
             }
         }
-        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     }
 }
 
