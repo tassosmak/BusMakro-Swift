@@ -1,4 +1,4 @@
-# Architecture
+ # Architecture
 
 How BusMakro is put together: the two halves of the code, how state flows from the network to the
 screen, and where to look when changing something.
