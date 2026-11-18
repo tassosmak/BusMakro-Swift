@@ -172,6 +172,7 @@ struct WatchMapHome: View {
                 .contentShape(Self.cardShape)  // only the card opens the stop
             }
             .buttonStyle(.plain)
+            .doubleTapAction()  // double tap (pinch twice) opens the stop
             .accessibilityHint(Text("Opens the stop's buses"))
         } else {
             Text(favourites ? "Star stops in BusMakro on your iPhone and they show here."
@@ -262,6 +263,11 @@ struct RoundButton: View {
 }
 
 extension View {
+    /// The button double tap (index finger and thumb, twice) presses, on Watches that have it (watchOS 11 on).
+    @ViewBuilder func doubleTapAction() -> some View {
+        if #available(watchOS 11, *) { self.handGestureShortcut(.primaryAction) } else { self }
+    }
+
     /// Liquid Glass on watchOS 26 and later (the frosted material before it).
     @ViewBuilder func glass(in shape: some Shape) -> some View {
         if #available(watchOS 26, *) {

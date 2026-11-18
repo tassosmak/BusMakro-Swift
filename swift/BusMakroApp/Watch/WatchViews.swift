@@ -237,6 +237,7 @@ struct LinePage: View {
                             .padding(6).contentShape(Rectangle())  // 44 pt to hit
                     }
                     .buttonStyle(.plain)
+                    .doubleTapAction()  // double tap sets the alert
                     .accessibilityLabel(alertOn ? Text("Cancel the alert") : Text("Tap me 2 minutes before this bus"))
                 }
             }
