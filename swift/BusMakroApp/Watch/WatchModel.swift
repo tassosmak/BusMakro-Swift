@@ -25,6 +25,8 @@ final class WatchModel: NSObject, CLLocationManagerDelegate, WCSessionDelegate {
     var linesAt: [String: [StopLine]] = [:]
     /// When each stop's arrivals were fetched, so the minutes count down between refreshes.
     var fetchedAt: [String: Date] = [:]
+    /// The buses on their way to a stop (by stop ID), from the live feed, with their line: drawn on the map.
+    var busesTo: [String: [WatchBus]] = [:]
 
     private let manager = CLLocationManager()
     private let cloud = NSUbiquitousKeyValueStore.default
@@ -155,6 +157,22 @@ final class WatchModel: NSObject, CLLocationManagerDelegate, WCSessionDelegate {
         if let l = try? await lines(at: stop) { linesAt[stop.id] = l; fetchedAt[stop.id] = .now }
     }
 
+    /// Where the buses heading to this stop are now (its lines' live buses that OASA says are coming).
+    func loadBuses(_ stop: Stop) async {
+        guard let lines = linesAt[stop.id] else { return }
+        let found = await withTaskGroup(of: [WatchBus].self) { group in
+            for l in lines where !l.vehicles.isEmpty {
+                group.addTask {
+                    let live = (try? await TransitClient().live(line: l.line))?.vehicles ?? []
+                    return live.filter { l.vehicles.contains($0.id) }
+                        .map { WatchBus(id: $0.id, line: l.line, latitude: $0.latitude, longitude: $0.longitude) }
+                }
+            }
+            return await group.reduce(into: []) { $0 += $1 }
+        }
+        busesTo[stop.id] = found
+    }
+
     /// Minutes left now, from minutes said at the last fetch: OASA gives whole minutes, so without this
     /// the time stood still until the next refresh ("the buses never move").
     func minutesNow(_ m: Int, at stopID: String, now: Date = .now) -> Int {
@@ -195,4 +213,12 @@ enum WatchNames {
         if let e = english, !e.isEmpty { return e }
         return Translit.latin(greekName)
     }
+}
+
+/// A bus on the map: where it was last seen, and its line.
+struct WatchBus: Identifiable, Equatable, Sendable {
+    let id: String
+    let line: String
+    let latitude: Double
+    let longitude: Double
 }

@@ -27,6 +27,14 @@ struct WatchMapHome: View {
                 MapReader { proxy in
                 Map(position: $camera, interactionModes: [.pan]) {  // drag to look around; the Crown moves between stops
                     UserAnnotation()
+                    // the buses on their way to the chosen stop, with their line (as on the iPhone's map)
+                    if let s = selected {
+                        ForEach(model.busesTo[s.id] ?? []) { b in
+                            Annotation("", coordinate: CLLocationCoordinate2D(latitude: b.latitude, longitude: b.longitude)) {
+                                BusPin(line: b.line).accessibilityLabel(Text("Bus \(b.line)"))
+                            }
+                        }
+                    }
                     ForEach(Array(stops.enumerated()), id: \.element.id) { i, s in
                         Annotation("", coordinate: CLLocationCoordinate2D(latitude: s.latitude, longitude: s.longitude), anchor: .bottom) {
                             StopPin(selected: i == index, favourite: favourites)
@@ -98,6 +106,17 @@ struct WatchMapHome: View {
                 focus()
             }
             .onAppear { model.start(); focus() }
+            // the chosen stop's arrivals and buses, every 15 s while the map is on screen
+            .task(id: selected?.id) {
+                guard let s = selected else { return }
+                while !Task.isCancelled {
+                    if model.linesAt[s.id] == nil || (model.fetchedAt[s.id].map { Date.now.timeIntervalSince($0) > 10 } ?? true) { await model.refresh(s) }
+                    let had = model.busesTo[s.id]?.isEmpty == false
+                    await model.loadBuses(s)
+                    if !had, model.busesTo[s.id]?.isEmpty == false { focus() }  // first buses: bring the nearest into view
+                    try? await Task.sleep(for: .seconds(15))
+                }
+            }
             .navigationDestination(item: $open) { WatchStopView(model: model, stop: $0) }
             .sheet(isPresented: $showList) { WatchRootView(model: model) }
         }
@@ -160,10 +179,17 @@ struct WatchMapHome: View {
     private func focus() {
         guard let s = selected else { return }
         let c = CLLocationCoordinate2D(latitude: s.latitude, longitude: s.longitude)
+        // the nearest bus on its way too, when there is one (within ~3 km): the stop and it in view
+        let bus = (model.busesTo[s.id] ?? []).min { Geo.distance($0.latitude, $0.longitude, c.latitude, c.longitude) < Geo.distance($1.latitude, $1.longitude, c.latitude, c.longitude) }
+        // frame the stop (and the bus) between 30 % and 65 % down the screen: clear of the clock and buttons above and the card below
+        var lats = [c.latitude], lons = [c.longitude]
+        if let b = bus, Geo.distance(b.latitude, b.longitude, c.latitude, c.longitude) < 3000 { lats.append(b.latitude); lons.append(b.longitude) }
+        let pad = 0.0012
+        let latDelta = max(0.005, (lats.max()! - lats.min()! + pad * 2) / 0.35)
+        let lonDelta = max(latDelta, lons.max()! - lons.min()! + pad * 2)
+        let center = CLLocationCoordinate2D(latitude: lats.max()! + pad - latDelta * 0.2, longitude: (lons.max()! + lons.min()!) / 2)
         withAnimation(.easeInOut(duration: 0.5)) {
-            // a little south of the stop, so the pin sits above the card
-            camera = .region(MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: c.latitude - 0.0008, longitude: c.longitude),
-                                                span: MKCoordinateSpan(latitudeDelta: 0.005, longitudeDelta: 0.005)))
+            camera = .region(MKCoordinateRegion(center: center, span: MKCoordinateSpan(latitudeDelta: latDelta, longitudeDelta: lonDelta)))
         }
     }
 }
@@ -188,6 +214,20 @@ struct StopPin: View {
         .shadow(color: .black.opacity(0.35), radius: 2, y: 1)
         .padding(12).contentShape(Rectangle())  // a bigger target than the 20 pt sign
         .animation(.snappy, value: selected)
+    }
+}
+
+/// A bus on the map: its line number on a green capsule (the iPhone's live colour), white-edged.
+struct BusPin: View {
+    let line: String
+
+    var body: some View {
+        Text(line)
+            .font(.system(size: 11, weight: .bold, design: .rounded)).foregroundStyle(.white)
+            .padding(.horizontal, 5).padding(.vertical, 2)
+            .background(Color(red: 0.0, green: 0.55, blue: 0.25), in: Capsule())
+            .overlay(Capsule().stroke(.white, lineWidth: 1.5))
+            .shadow(color: .black.opacity(0.35), radius: 2, y: 1)
     }
 }
 
