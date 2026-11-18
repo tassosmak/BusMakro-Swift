@@ -86,6 +86,7 @@ struct WatchMapHome: View {
                         }
                         Spacer()
                     }
+                    .padding(.leading, -4)
                     Spacer()
                     card
                         // swipe the card up, as Find My's, for the whole list
@@ -100,7 +101,7 @@ struct WatchMapHome: View {
                         .accessibilityAction { showList = true }
                 }
                 .padding(.horizontal, 8)
-                .padding(.top, -6)  // the button centred on the clock
+                .padding(.top, 5)  // the button where Find My has its own, just under the clock
                 .ignoresSafeArea(edges: [.top, .bottom])  // the button up beside the clock, the card and its pull bar low, as Find My
             }
             .toolbar(.hidden, for: .navigationBar)
@@ -167,7 +168,7 @@ struct WatchMapHome: View {
                 }
                 .padding(.horizontal, 12).padding(.vertical, 10)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(.ultraThinMaterial, in: Self.cardShape)
+                .glass(in: Self.cardShape)
                 .contentShape(Self.cardShape)  // only the card opens the stop
             }
             .buttonStyle(.plain)
@@ -177,7 +178,7 @@ struct WatchMapHome: View {
                             : (model.problem ?? String(localized: "Finding stops…")))
                 .font(.footnote).multilineTextAlignment(.center)
                 .padding(10)
-                .background(.ultraThinMaterial, in: Self.cardShape)
+                .glass(in: Self.cardShape)
         }
     }
 
@@ -250,12 +251,23 @@ struct RoundButton: View {
 
     var body: some View {
         Button(action: action) {
-            Image(systemName: symbol).font(.system(size: 13, weight: .semibold))
-                .frame(width: 30, height: 30)  // small enough to sit inside the screen's rounded corner
-                .background(.ultraThinMaterial, in: Circle())
-                .padding(9).contentShape(Rectangle())  // still 48 pt to hit (36 was easy to miss)
+            Image(systemName: symbol).font(.system(size: 14, weight: .semibold))
+                .frame(width: 34, height: 34)  // Find My's size, inside the screen's rounded corner
+                .glass(in: Circle())
+                .padding(7).contentShape(Rectangle())  // 48 pt to hit (36 was easy to miss)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(Text(label))
+    }
+}
+
+extension View {
+    /// Liquid Glass on watchOS 26 and later (the frosted material before it).
+    @ViewBuilder func glass(in shape: some Shape) -> some View {
+        if #available(watchOS 26, *) {
+            self.glassEffect(.regular, in: shape)
+        } else {
+            self.background(.ultraThinMaterial, in: shape)
+        }
     }
 }
