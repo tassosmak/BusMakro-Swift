@@ -18,7 +18,7 @@ struct WatchRootView: View {
                     .listRowInsets(EdgeInsets())
                 if showFavourites {
                     if model.favourites.isEmpty {
-                        Text("Star stops in BusMakro on your iPhone and they show here.")
+                        Text("No favourites yet. Star stops in BusMakro on your iPhone and they show here.")
                             .font(.footnote).foregroundStyle(WatchFormat.subtle)
                     }
                     ForEach(model.favourites) { s in
@@ -45,9 +45,11 @@ struct WatchRootView: View {
     }
 
     private func row(_ s: Stop, favourite: Bool, closest: Bool) -> StopRow {
-        StopRow(title: model.title(s), metres: model.distance(to: s), favourite: favourite, closest: closest,
-                subtitle: [WatchNames.place(s.street, nil), String(localized: "Stop \(s.id)")].filter { !$0.isEmpty }.joined(separator: " · "),
-                next: model.linesAt[s.id]?.first)
+        // the bus the map's card shows: your favourite line's when one is coming, else the soonest
+        let next = model.ordered((model.linesAt[s.id] ?? []).filter { !$0.arrivalsMinutes.isEmpty }).first
+        return StopRow(title: model.title(s), metres: model.distance(to: s), favourite: favourite, closest: closest,
+                       next: next, minutes: next?.arrivalsMinutes.first.map { model.minutesNow($0, at: s.id) },
+                       saved: model.offline.contains(s.id))
     }
 }
 
@@ -79,48 +81,40 @@ struct TabSwitch: View {
     }
 }
 
-/// A stop, as the iPhone's stop card: the name (★ for a favourite) and "street · Stop 10361" on the
-/// left, the distance on the right (orange for the nearest) with the walk under it; then its next bus,
-/// the line's badge and the minutes in green, as on the iPhone's line cards.
+/// A stop in the list, as the map's card: the name (★ after it for a favourite) with the distance and
+/// walk under it; the bus coming first, its line and minutes (green, orange when saved), on the right.
 struct StopRow: View {
     let title: String
     let metres: Double?
     let favourite: Bool
     var closest = false
-    /// "street · Stop 10361": tells apart stops with the same name (five "SYNTAGMA"s round the square).
-    var subtitle = ""
-    /// The line coming soonest (nil while loading).
+    /// The line coming first (nil while loading) and its minutes now.
     var next: StopLine? = nil
+    var minutes: Int? = nil
+    var saved = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            // name, distance and walk; then "street · Stop 10361" across the whole card
-            HStack(alignment: .top, spacing: 4) {
-                if favourite { Image(systemName: "star.fill").font(.caption2).foregroundStyle(.yellow).accessibilityHidden(true) }
-                Text(title).font(.system(.footnote).weight(.semibold)).lineLimit(2)
-                Spacer(minLength: 2)
+        HStack(alignment: .center, spacing: 6) {
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 4) {
+                    Text(title).font(.system(.headline, design: .rounded)).lineLimit(2).minimumScaleFactor(0.8)
+                    if favourite { Image(systemName: "star.fill").font(.caption).foregroundStyle(.yellow).accessibilityLabel(Text("Favourite")) }
+                }
                 if let m = metres {
-                    VStack(alignment: .trailing, spacing: -1) {  // the distance, the walk under it (as on the iPhone)
-                        Text(WatchFormat.distance(m))
-                            .font(.system(.body, design: .rounded).weight(.semibold).monospacedDigit())
-                            .foregroundStyle(closest ? Color.orange : .primary)
-                        if m <= 2500 { Text("~\(max(1, Int((m / 80).rounded()))) min").font(.caption2).foregroundStyle(WatchFormat.subtle) }
-                    }
-                    .fixedSize()
+                    Text(m <= 2500 ? "\(WatchFormat.distance(m)) · ~\(max(1, Int((m / 80).rounded()))) min" : WatchFormat.distance(m))
+                        .font(.caption2.monospacedDigit())
+                        .foregroundStyle(closest ? Color.orange : WatchFormat.subtle)
                 }
+                if let n = next { LineBadge(line: n.line) }
             }
-            Text(subtitle).font(.caption2).foregroundStyle(WatchFormat.subtle).lineLimit(2)
-            if let n = next, let m = n.arrivalsMinutes.first {
-                HStack(spacing: 6) {
-                    LineBadge(line: n.line)
-                    Spacer(minLength: 2)
-                    Text(WatchFormat.minutes(m))
-                        .font(.system(.title2, design: .rounded).weight(.bold).monospacedDigit())  // grows with the text size
-                        .foregroundStyle(Color.green)
-                        .contentTransition(.numericText(countsDown: true))
-                }
-            } else if next != nil {
-                Text("No bus on its way").font(.caption2).foregroundStyle(WatchFormat.subtle)
+            .layoutPriority(1)
+            Spacer(minLength: 2)
+            if let m = minutes {
+                Text(WatchFormat.minutes(m))
+                    .font(.system(.title3, design: .rounded).weight(.bold).monospacedDigit())
+                    .lineLimit(1).fixedSize()
+                    .foregroundStyle(saved ? Color.orange : .green)
+                    .contentTransition(.numericText(countsDown: true))
             }
         }
         .padding(.vertical, 4)

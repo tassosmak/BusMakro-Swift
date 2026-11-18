@@ -131,6 +131,7 @@ struct WatchMapHome: View {
                 focus()
             }
             .onAppear { model.start(); focus() }
+            .onChange(of: model.location == nil) { if selected == nil { focus() } }
             // the chosen stop's arrivals and buses, every 15 s while the map is on screen
             .task(id: selected?.id) {
                 guard let s = selected else { return }
@@ -191,7 +192,7 @@ struct WatchMapHome: View {
             .doubleTapAction()  // double tap (pinch twice) opens the stop
             .accessibilityHint(Text("Opens the stop's buses"))
         } else {
-            Text(favourites ? "Star stops in BusMakro on your iPhone and they show here."
+            Text(favourites ? "No favourites yet. Star stops in BusMakro on your iPhone and they show here."
                             : (model.problem ?? String(localized: "Finding stops…")))
                 .font(.footnote).multilineTextAlignment(.center)
                 .padding(10)
@@ -216,7 +217,15 @@ struct WatchMapHome: View {
 
     /// The map glides to the selected stop, with you in view when you're close.
     private func focus() {
-        guard let s = selected else { return }
+        guard let s = selected else {
+            // nothing to show (no favourites yet): the map around you, not somewhere at random
+            if let u = model.location {
+                withAnimation(.easeInOut(duration: 0.6)) {
+                    camera = .region(MKCoordinateRegion(center: u, span: MKCoordinateSpan(latitudeDelta: 0.006, longitudeDelta: 0.006)))
+                }
+            }
+            return
+        }
         let c = CLLocationCoordinate2D(latitude: s.latitude, longitude: s.longitude)
         // the nearest bus on its way too, when there is one (within ~3 km): the stop and it in view
         let bus = (model.busesTo[s.id] ?? []).min { Geo.distance($0.latitude, $0.longitude, c.latitude, c.longitude) < Geo.distance($1.latitude, $1.longitude, c.latitude, c.longitude) }
