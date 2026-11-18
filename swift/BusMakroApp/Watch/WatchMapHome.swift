@@ -33,14 +33,6 @@ struct WatchMapHome: View {
                 MapReader { proxy in
                 Map(position: $camera, interactionModes: [.pan]) {  // drag to look around; the Crown moves between stops
                     UserAnnotation()
-                    // the buses on their way to the chosen stop, with their line (as on the iPhone's map)
-                    if let s = selected {
-                        ForEach(model.busesTo[s.id] ?? []) { b in
-                            Annotation("", coordinate: CLLocationCoordinate2D(latitude: b.latitude, longitude: b.longitude)) {
-                                BusPin(line: b.line).accessibilityLabel(Text("Bus \(b.line)"))
-                            }
-                        }
-                    }
                     // favourites last, so their pins sit on top of the others (as on the iPhone)
                     ForEach(pinOrder, id: \.element.id) { i, s in
                         Annotation("", coordinate: CLLocationCoordinate2D(latitude: s.latitude, longitude: s.longitude), anchor: .bottom) {
@@ -135,14 +127,11 @@ struct WatchMapHome: View {
             // "Open on Apple Watch" on the iPhone
             .onChange(of: model.pendingOpen) { _, s in if let s { model.pendingOpen = nil; open = s } }
             .onChange(of: model.location == nil) { if selected == nil { focus() } }
-            // the chosen stop's arrivals and buses, every 15 s while the map is on screen
+            // the chosen stop's arrivals, every 15 s while the map is on screen
             .task(id: selected?.id) {
                 guard let s = selected else { return }
                 while !Task.isCancelled {
                     if model.linesAt[s.id] == nil || (model.fetchedAt[s.id].map { Date.now.timeIntervalSince($0) > 10 } ?? true) { await model.refresh(s) }
-                    let had = model.busesTo[s.id]?.isEmpty == false
-                    await model.loadBuses(s)
-                    if !had, model.busesTo[s.id]?.isEmpty == false { focus() }  // first buses: bring the nearest into view
                     try? await Task.sleep(for: .seconds(15))
                 }
             }
@@ -230,11 +219,8 @@ struct WatchMapHome: View {
             return
         }
         let c = CLLocationCoordinate2D(latitude: s.latitude, longitude: s.longitude)
-        // the nearest bus on its way too, when there is one (within ~3 km): the stop and it in view
-        let bus = (model.busesTo[s.id] ?? []).min { Geo.distance($0.latitude, $0.longitude, c.latitude, c.longitude) < Geo.distance($1.latitude, $1.longitude, c.latitude, c.longitude) }
-        // frame the stop (and the bus) between 30 % and 65 % down the screen: clear of the clock and button above and the card below
-        var lats = [c.latitude], lons = [c.longitude]
-        if let b = bus, Geo.distance(b.latitude, b.longitude, c.latitude, c.longitude) < 3000 { lats.append(b.latitude); lons.append(b.longitude) }
+        // frame the stop between 30 % and 65 % down the screen: clear of the clock and button above and the card below
+        let lats = [c.latitude], lons = [c.longitude]
         let pad = 0.0012
         let latDelta = max(0.005, (lats.max()! - lats.min()! + pad * 2) / 0.35)
         let lonDelta = max(latDelta, (lons.max()! - lons.min()!) / 0.55 + pad * 2)  // clear of the round buttons at the sides
@@ -292,20 +278,6 @@ struct TripCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .glass(in: RoundedRectangle(cornerRadius: 18, style: .continuous))
         .accessibilityElement(children: .combine)
-    }
-}
-
-/// A bus on the map: its line number on a green capsule (the iPhone's live colour), white-edged.
-struct BusPin: View {
-    let line: String
-
-    var body: some View {
-        Text(line)
-            .font(.system(size: 10, weight: .bold, design: .rounded)).foregroundStyle(.white)
-            .padding(.horizontal, 4).padding(.vertical, 1)
-            .background(Color(red: 0.0, green: 0.55, blue: 0.25), in: Capsule())
-            .overlay(Capsule().stroke(.white, lineWidth: 1))
-            .shadow(color: .black.opacity(0.35), radius: 2, y: 1)
     }
 }
 

@@ -27,8 +27,6 @@ final class WatchModel: NSObject, CLLocationManagerDelegate, WCSessionDelegate {
     var linesAt: [String: [StopLine]] = [:]
     /// When each stop's arrivals were fetched, so the minutes count down between refreshes.
     var fetchedAt: [String: Date] = [:]
-    /// The buses on their way to a stop (by stop ID), from the live feed, with their line: drawn on the map.
-    var busesTo: [String: [WatchBus]] = [:]
 
     // from the iPhone (WatchPhone.swift)
     /// Stops you looked at lately on the iPhone.
@@ -276,32 +274,6 @@ final class WatchModel: NSObject, CLLocationManagerDelegate, WCSessionDelegate {
         UNUserNotificationCenter.current().add(r)  // same identifier: replaces the one before
     }
 
-    /// Where the buses heading to this stop are now (its lines' live buses that OASA says are coming).
-    func loadBuses(_ stop: Stop) async {
-        guard let lines = linesAt[stop.id] else { return }
-        // each line's soonest bus the live feed has, then only the three coming soonest: a Watch screen holds no more
-        let found = await withTaskGroup(of: (Int, WatchBus)?.self) { group in
-            for l in lines where !l.vehicles.isEmpty && !l.arrivalsMinutes.isEmpty {
-                group.addTask {
-                    let live = (try? await TransitClient().live(line: l.line))?.vehicles ?? []
-                    for (i, id) in l.vehicles.enumerated() {
-                        if let v = live.first(where: { $0.id == id }) {
-                            return (l.arrivalsMinutes.indices.contains(i) ? l.arrivalsMinutes[i] : .max,
-                                    WatchBus(id: v.id, line: l.line, latitude: v.latitude, longitude: v.longitude))
-                        }
-                    }
-                    return nil
-                }
-            }
-            var all: [(Int, WatchBus)] = []
-            for await f in group { if let f { all.append(f) } }
-            return all.sorted { $0.0 < $1.0 }.prefix(3).map(\.1)
-        }
-        if found != busesTo[stop.id] {
-            withAnimation(.easeInOut(duration: 1.2)) { busesTo[stop.id] = found }  // the buses glide to where they are now
-        }
-    }
-
     /// Minutes left now, from minutes said at the last fetch: OASA gives whole minutes, so without this
     /// the time stood still until the next refresh ("the buses never move").
     func minutesNow(_ m: Int, at stopID: String, now: Date = .now) -> Int {
@@ -348,13 +320,6 @@ enum WatchNames {
     }
 }
 
-/// A bus on the map: where it was last seen, and its line.
-struct WatchBus: Identifiable, Equatable, Sendable {
-    let id: String
-    let line: String
-    let latitude: Double
-    let longitude: Double
-}
 
 /// The last arrivals fetched at each stop, kept on the Watch for when there's no connection: shown
 /// counted down from when they were fetched (for up to an hour).
