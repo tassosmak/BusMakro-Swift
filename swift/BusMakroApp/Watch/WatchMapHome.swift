@@ -94,6 +94,7 @@ struct WatchMapHome: View {
                     }
                     .padding(.leading, -4)
                     Spacer()
+                    if let t = model.trip { TripCard(trip: t).transition(.move(edge: .bottom).combined(with: .opacity)) }
                     card
                         // swipe the card up, as Find My's, for the whole list
                         .simultaneousGesture(DragGesture(minimumDistance: 12).onEnded { if $0.translation.height < -20 { showList = true } })
@@ -130,7 +131,9 @@ struct WatchMapHome: View {
                 if index >= new.count { index = 0; crown = 0 }
                 focus()
             }
-            .onAppear { model.start(); focus() }
+            .onAppear { model.start(); focus(); if let s = model.pendingOpen { model.pendingOpen = nil; open = s } }
+            // "Open on Apple Watch" on the iPhone
+            .onChange(of: model.pendingOpen) { _, s in if let s { model.pendingOpen = nil; open = s } }
             .onChange(of: model.location == nil) { if selected == nil { focus() } }
             // the chosen stop's arrivals and buses, every 15 s while the map is on screen
             .task(id: selected?.id) {
@@ -267,6 +270,28 @@ struct StopPin: View {
         .opacity(selected ? 1 : 0.7)
         .padding(12).contentShape(Rectangle())  // a bigger target than the 20 pt sign
         .animation(.snappy, value: selected)
+    }
+}
+
+/// The trip followed on the iPhone: its current step ("Take the 040 towards …", "Get off at …"),
+/// above the stop card. The iPhone taps your wrist before each change.
+struct TripCard: View {
+    let trip: PhoneTrip
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: trip.symbol).font(.system(size: 16, weight: .semibold)).foregroundStyle(.cyan)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(trip.headline).font(.system(.footnote, design: .rounded).weight(.semibold)).lineLimit(2)
+                Text(trip.detail).font(.caption2).foregroundStyle(WatchFormat.subtle).lineLimit(1)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 12).padding(.vertical, 8)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glass(in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .accessibilityElement(children: .combine)
     }
 }
 

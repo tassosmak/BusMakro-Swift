@@ -30,6 +30,19 @@ final class WatchModel: NSObject, CLLocationManagerDelegate, WCSessionDelegate {
     /// The buses on their way to a stop (by stop ID), from the live feed, with their line: drawn on the map.
     var busesTo: [String: [WatchBus]] = [:]
 
+    // from the iPhone (WatchPhone.swift)
+    /// Stops you looked at lately on the iPhone.
+    var recents: [Stop] = []
+    /// Home and Work, and your saved trips (id, destination).
+    var places: [String: (name: String, lat: Double, lon: Double)] = [:]
+    var savedTrips: [(id: String, title: String)] = []
+    /// The bus alerts set on the iPhone: "stopID|line" → the bus.
+    var phoneAlerts: [String: String] = [:]
+    /// The trip followed on the iPhone, its current step.
+    var trip: PhoneTrip?
+    /// A stop the iPhone sent ("Open on Apple Watch"), to open now.
+    var pendingOpen: Stop?
+
     private let manager = CLLocationManager()
     private let cloud = NSUbiquitousKeyValueStore.default
     private let oasa = OASAClient()
@@ -71,6 +84,7 @@ final class WatchModel: NSObject, CLLocationManagerDelegate, WCSessionDelegate {
         }
         nicknames = phone?["nicknames"] as? [String: String] ?? cloud.dictionary(forKey: "nicknames") as? [String: String] ?? [:]
         favouriteLines = Set(phone?["favoriteLines"] as? [String] ?? cloud.array(forKey: City.athens.key("favoriteLines")) as? [String] ?? [])
+        readPhoneExtras()
         updateComplication()
         Task { await loadLines(favourites) }  // their next buses, without waiting for a location
     }
@@ -114,8 +128,22 @@ final class WatchModel: NSObject, CLLocationManagerDelegate, WCSessionDelegate {
     }
 
     private func take(_ context: [String: Any]) {
+        if context["op"] as? String == "open" {  // "Open on Apple Watch": not a new state, a stop to show
+            if let d = context["stop"] as? [String: Any] { pendingOpen = Self.stop(d) }
+            return
+        }
+        guard context["favorites"] != nil else { return }
         UserDefaults.standard.set(context, forKey: Self.phoneKey)
         readFavourites()
+    }
+
+    /// What the iPhone sent last, as kept.
+    var phone: [String: Any]? { UserDefaults.standard.dictionary(forKey: Self.phoneKey) }
+
+    static func stop(_ d: [String: Any]) -> Stop? {
+        guard let id = d["id"] as? String, let lat = d["lat"] as? Double, let lon = d["lon"] as? Double else { return nil }
+        return Stop(id: id, name: d["name"] as? String ?? "", nameEnglish: d["name_en"] as? String ?? "",
+                    street: d["street"] as? String ?? "", latitude: lat, longitude: lon)
     }
 
     // MARK: Nearby
@@ -171,20 +199,20 @@ final class WatchModel: NSObject, CLLocationManagerDelegate, WCSessionDelegate {
     /// The lines at these stops, side by side (a Watch on its own connection is slow one after another).
     func loadLines(_ stops: [Stop]) async {
         await withTaskGroup(of: (String, [StopLine]?).self) { group in
-            for s in stops { group.addTask { [self] in (s.id, try? await self.lines(at: s)) } }
+            for s in stops { group.addTask { [self] in (s.id, try? await self.fetch(s)) } }
             for await (id, l) in group {
                 if let l { linesAt[id] = l; fetchedAt[id] = .now; offline.remove(id); SavedArrivals.save(l, stopID: id) }
-                else if linesAt[id] == nil, let (l, at) = SavedArrivals.load(stopID: id) { linesAt[id] = l; fetchedAt[id] = at; offline.insert(id) }
+                else if linesAt[id] == nil, let (l, at) = saved(id) { linesAt[id] = l; fetchedAt[id] = at; offline.insert(id) }
             }
         }
     }
 
     /// One stop's arrivals again (the stop on screen, every 15 s): its card and line pages both read it.
     func refresh(_ stop: Stop) async {
-        if let l = try? await lines(at: stop) {
+        if let l = try? await fetch(stop) {
             linesAt[stop.id] = l; fetchedAt[stop.id] = .now; offline.remove(stop.id); rescheduleAlerts(stop)
             SavedArrivals.save(l, stopID: stop.id)
-        } else if let (l, at) = SavedArrivals.load(stopID: stop.id), fetchedAt[stop.id] == nil || offline.contains(stop.id) || Date.now.timeIntervalSince(fetchedAt[stop.id]!) > 60 {
+        } else if let (l, at) = saved(stop.id), fetchedAt[stop.id] == nil || offline.contains(stop.id) || Date.now.timeIntervalSince(fetchedAt[stop.id]!) > 60 {
             // no connection (neither the Watch's nor the iPhone's): the last times seen, counting down
             linesAt[stop.id] = l; fetchedAt[stop.id] = at; offline.insert(stop.id)
         }
@@ -199,14 +227,21 @@ final class WatchModel: NSObject, CLLocationManagerDelegate, WCSessionDelegate {
     private(set) var alerts: [String: String] = [:]
     static let alertLead = 2
 
-    func hasAlert(_ line: String, at stop: Stop) -> Bool { alerts["\(stop.id)|\(line)"] != nil }
+    func hasAlert(_ line: String, at stop: Stop) -> Bool { alerts["\(stop.id)|\(line)"] != nil || phoneAlerts["\(stop.id)|\(line)"] != nil }
 
     /// Set or clear the alert for this line's next bus at the stop.
     func toggleAlert(_ line: StopLine, at stop: Stop) async {
         let key = "\(stop.id)|\(line.line)"
-        if alerts[key] != nil {
+        if alerts[key] != nil || phoneAlerts[key] != nil {
+            if let bus = phoneAlerts[key] { tellPhone(["op": "alert", "on": false, "bus": bus, "line": line.line, "stop": stop.id]); phoneAlerts[key] = nil }
             alerts[key] = nil
             UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [key])
+            return
+        }
+        // the iPhone nearby: it follows the bus itself (its alert counts stops and reaches the Watch too)
+        if WCSession.default.isReachable, let bus = line.vehicles.first {
+            phoneAlerts[key] = bus
+            tellPhone(["op": "alert", "on": true, "bus": bus, "line": line.line, "stop": stop.id, "stopName": title(stop)])
             return
         }
         let ok = (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])) ?? false
@@ -297,7 +332,11 @@ final class WatchModel: NSObject, CLLocationManagerDelegate, WCSessionDelegate {
 /// Greek or Latin names, as on the iPhone: OASA's Greek name in Greek, its English one (or a
 /// transliteration) otherwise.
 enum WatchNames {
-    static var greek: Bool { Locale.preferredLanguages.first?.hasPrefix("el") ?? false }
+    /// The iPhone app's language when it sent one (so both show the same names), else the Watch's.
+    static var greek: Bool {
+        if let l = UserDefaults.standard.dictionary(forKey: "phoneFavourites")?["language"] as? String { return l.hasPrefix("el") }
+        return Locale.preferredLanguages.first?.hasPrefix("el") ?? false
+    }
 
     static func place(_ greekName: String, _ english: String?) -> String {
         if greek { return greekName }

@@ -35,6 +35,28 @@ struct WatchRootView: View {
                             row(s, favourite: model.favourites.contains { $0.id == s.id }, closest: s.id == model.nearby.first?.id)
                         }
                     }
+                    // the stops you looked at on the iPhone lately
+                    let recent = model.recents.filter { r in !model.nearby.contains { $0.id == r.id } }
+                    if !recent.isEmpty {
+                        Section("Recent on iPhone") {
+                            ForEach(recent) { s in NavigationLink(value: s) { row(s, favourite: false, closest: false) } }
+                        }
+                    }
+                }
+                // Home, Work and your saved trips: planned by the iPhone from where you are
+                if !model.places.isEmpty || !model.savedTrips.isEmpty {
+                    Section("Take Me") {
+                        ForEach(["home", "work"].filter { model.places[$0] != nil }, id: \.self) { k in
+                            NavigationLink { PlanPage(model: model, title: k == "home" ? String(localized: "Home") : String(localized: "Work"), place: k) } label: {
+                                Label(k == "home" ? "Home" : "Work", systemImage: k == "home" ? "house.fill" : "briefcase.fill")
+                            }
+                        }
+                        ForEach(model.savedTrips, id: \.id) { t in
+                            NavigationLink { PlanPage(model: model, title: t.title, trip: t.id) } label: {
+                                Label(t.title, systemImage: "star.fill").lineLimit(1)
+                            }
+                        }
+                    }
                 }
             }
             .navigationTitle("BusMakro")
@@ -50,6 +72,27 @@ struct WatchRootView: View {
         return StopRow(title: model.title(s), metres: model.distance(to: s), favourite: favourite, closest: closest,
                        next: next, minutes: next?.arrivalsMinutes.first.map { model.minutesNow($0, at: s.id) },
                        saved: model.offline.contains(s.id))
+    }
+}
+
+/// "Take me home": the iPhone's answer, from where you are now ("Leave in 4 min for the 040 at …").
+struct PlanPage: View {
+    let model: WatchModel
+    let title: String
+    var place: String? = nil
+    var trip: String? = nil
+    @State private var text: String?
+
+    var body: some View {
+        ScrollView {
+            if let text {
+                Text(text).font(.system(.body, design: .rounded)).frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                HStack { ProgressView().frame(width: 20); Text("Asking your iPhone…").foregroundStyle(WatchFormat.subtle) }
+            }
+        }
+        .navigationTitle(title)
+        .task { text = await model.plan(place: place, trip: trip) }
     }
 }
 
@@ -156,6 +199,12 @@ struct WatchStopView: View {
             }
         }
         .navigationTitle(model.title(stop))
+        // Handoff: the same stop on the iPhone (its BusMakro icon in the App Switcher)
+        .userActivity("com.tassosmak.busmakro.stop") { a in
+            a.title = model.title(stop)
+            a.userInfo = ["stop": stop.id]
+            a.isEligibleForHandoff = true
+        }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 NavigationLink { StopInfo(model: model, stop: stop) } label: { Image(systemName: "info") }
@@ -192,6 +241,31 @@ struct StopInfo: View {
                 if let m = model.distance(to: stop) {
                     Label("\(WatchFormat.distance(m)) · ~\(max(1, Int((m / 80).rounded()))) min", systemImage: "figure.walk")
                         .font(.footnote)
+                }
+                // favourites, here and on the iPhone
+                Button { model.toggleFavourite(stop) } label: {
+                    Label(model.isFavourite(stop) ? "Favourite" : "Add to Favourites",
+                          systemImage: model.isFavourite(stop) ? "star.fill" : "star")
+                        .foregroundStyle(model.isFavourite(stop) ? Color.yellow : .primary)
+                        .frame(maxWidth: .infinity, minHeight: 36, alignment: .leading)
+                }
+                .padding(.top, 4)
+                let lines = model.linesAt[stop.id] ?? []
+                if !lines.isEmpty {
+                    Text("Favourite lines").font(.footnote).foregroundStyle(WatchFormat.subtle).padding(.top, 4)
+                    ForEach(lines) { l in
+                        Button { model.toggleFavouriteLine(l.line) } label: {
+                            HStack {
+                                LineBadge(line: l.line)
+                                Spacer()
+                                Image(systemName: model.favouriteLines.contains(l.line) ? "star.fill" : "star")
+                                    .foregroundStyle(model.favouriteLines.contains(l.line) ? Color.yellow : WatchFormat.subtle)
+                            }
+                            .frame(minHeight: 36)
+                        }
+                        .accessibilityLabel(Text("Line \(l.line)"))
+                        .accessibilityValue(model.favouriteLines.contains(l.line) ? Text("Favourite") : Text(""))
+                    }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
