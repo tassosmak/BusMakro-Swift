@@ -105,6 +105,14 @@ final class WatchModel: NSObject, CLLocationManagerDelegate, WCSessionDelegate {
         Task { @MainActor in self.take(context) }
     }
 
+    // the iPhone's force sync: the same payload as a message (app open) or a queued transfer
+    nonisolated func session(_ session: WCSession, didReceiveMessage message: [String: Any]) {
+        Task { @MainActor in self.take(message) }
+    }
+    nonisolated func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any] = [:]) {
+        Task { @MainActor in self.take(userInfo) }
+    }
+
     private func take(_ context: [String: Any]) {
         UserDefaults.standard.set(context, forKey: Self.phoneKey)
         readFavourites()

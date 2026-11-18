@@ -37,6 +37,33 @@ final class WatchSync: NSObject, WCSessionDelegate {
         do { try s.updateApplicationContext(payload); lastSent = p } catch { print("Watch sync failed: \(error)") }
     }
 
+    /// Debug: everything again, every way there is, even unchanged: straight over when the Watch app is
+    /// open, as the application context (stamped, so it counts as new), and queued as a transfer.
+    /// Returns what happened, for the debug screen.
+    func forceSync() -> String {
+        guard WCSession.isSupported() else { return "WatchConnectivity isn't supported here" }
+        let s = WCSession.default
+        guard s.activationState == .activated else { s.activate(); return "Session wasn't active: activating, try again" }
+        guard s.isPaired else { return "No Apple Watch paired" }
+        guard s.isWatchAppInstalled else { return "BusMakro isn't installed on the Watch" }
+        var p = payload; p["sentAt"] = Date().timeIntervalSince1970
+        var done: [String] = []
+        do { try s.updateApplicationContext(p); lastSent = payload as NSDictionary; done.append("context") } catch { done.append("context failed: \(error.localizedDescription)") }
+        s.transferUserInfo(p); done.append("transfer queued")
+        if s.isReachable { s.sendMessage(p, replyHandler: nil, errorHandler: { print("Watch message failed: \($0)") }); done.append("message sent") }
+        let favs = (payload["favorites"] as? [Any])?.count ?? 0
+        return "\(favs) favourites: " + done.joined(separator: ", ")
+    }
+
+    /// For the debug screen: paired, installed, reachable.
+    var status: String {
+        guard WCSession.isSupported() else { return "Not supported" }
+        let s = WCSession.default
+        guard s.activationState == .activated else { return "Not active" }
+        return [s.isPaired ? "paired" : "not paired", s.isWatchAppInstalled ? "app installed" : "app not installed",
+                s.isReachable ? "reachable" : "not reachable"].joined(separator: " · ")
+    }
+
     func session(_ session: WCSession, activationDidCompleteWith state: WCSessionActivationState, error: Error?) {
         DispatchQueue.main.async { self.send() }
     }

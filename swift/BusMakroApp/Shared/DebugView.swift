@@ -24,6 +24,8 @@ struct DebugView: View {
                        at: CLLocationCoordinate2D(latitude: 37.9841, longitude: 23.7280))
     }
 
+    @State private var watchResult: String?
+
     var body: some View {
         NavigationStack {
             Form {
@@ -73,6 +75,11 @@ struct DebugView: View {
                     } label: {
                         LabeledContent("Feature Flags", value: Flags.shared.overrides.isEmpty ? "as shipped" : "\(Flags.shared.overrides.count) changed")
                     }
+                }
+                Section("Apple Watch") {
+                    LabeledContent("Status", value: WatchSync.shared.status)
+                    Button("Force sync favourites to the Watch") { watchResult = WatchSync.shared.forceSync() }
+                    if let watchResult { Text(watchResult).font(.footnote).foregroundStyle(.secondary) }
                 }
                 Section("Widgets") {
                     NavigationLink("Preview the Home Screen widgets") { WidgetPreview() }
