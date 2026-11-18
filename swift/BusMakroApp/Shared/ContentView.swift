@@ -64,6 +64,9 @@ struct ContentView: View {
             ZStack(alignment: .bottom) {
                 map.accessibilitySortPriority(-1)  // VoiceOver: the search, panel and buttons first, the map's pins last
                 NativeTabs(model: model, panel: panel)  // under the map buttons, which stay tappable
+                if Self.isWide(geo) {
+                    wideLayout(geo)
+                } else {
                 VStack(spacing: 8) {
                     topArea.overlay(alignment: .top) { zoomHintView }  // outside the bars' fade
                     Spacer()
@@ -76,6 +79,7 @@ struct ContentView: View {
                 .padding(.bottom, Style.panelInset) // the panel hugs the screen's bottom corners
                 .ignoresSafeArea(.container, edges: .bottom)  // measured from the screen edge, not the home indicator
                 .accessibilitySortPriority(1)
+                }
             }
             .accessibilityElement(children: .contain)
         }
@@ -167,6 +171,34 @@ struct ContentView: View {
         }
     }
 
+    /// A wide screen (the iPhone Duo unfolded, wider than tall and at least 700 pt): the iPad and Maps
+    /// layout instead of the phone's. On the iPhone layout the panel was a short box in the middle of the
+    /// bottom and the search bar ran the whole width into the clock.
+    static func isWide(_ geo: GeometryProxy) -> Bool { geo.size.width >= 700 && geo.size.width > geo.size.height }
+
+    /// The wide layout: a sidebar down the left (search, then the panel the whole height, always open)
+    /// and the map filling the rest, its buttons bottom right.
+    private func wideLayout(_ geo: GeometryProxy) -> some View {
+        let sidebar = min(420, geo.size.width * 0.38)
+        let full = geo.size.height + geo.safeAreaInsets.bottom - topHeight - 4 - Style.panelInset - 8
+        return HStack(alignment: .bottom, spacing: Style.panelInset) {
+            VStack(spacing: 8) {
+                topArea.overlay(alignment: .top) { zoomHintView }
+                PanelSlot(model: model, panel: panel, full: max(360, full))
+                    .onAppear { panel.height = max(360, full) }
+                    .onChange(of: full) { panel.height = max(360, full) }  // turned or resized: still the whole height
+            }
+            .frame(width: sidebar)
+            Spacer(minLength: 0)
+            mapButtons(expand: false).fixedSize()
+        }
+        .padding(.horizontal, Style.panelInset)
+        .padding(.top, 4)
+        .padding(.bottom, Style.panelInset)
+        .ignoresSafeArea(.container, edges: .bottom)
+        .accessibilitySortPriority(1)
+    }
+
     /// The search bar, the results that drop down from it, and the recent-stop chips. The bar slides
     /// away as the panel goes down to the strip (the Mac app's map focus); while searching it stays.
     private var topArea: some View {
@@ -223,15 +255,20 @@ struct ContentView: View {
     }
 
     /// Expand the map and Locate Me, on the right above the panel (hidden while searching).
-    private var mapButtons: some View {
+    private var mapButtons: some View { mapButtons(expand: true) }
+
+    /// `expand`: the expand-the-map button (not in the wide layout, whose sidebar is always open).
+    private func mapButtons(expand: Bool) -> some View {
         HStack {
             Spacer()
             GlassGroup { VStack(spacing: 10) {
+                if expand {
                 PanelReader(panel: panel) { p in
                 let folded = p.height <= 66
                 RoundButton(symbol: folded ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right",
                             help: "Expand the map") {
                     withAnimation(.spring(response: 0.36, dampingFraction: 1)) { p.height = p.height <= 66 ? 360 : 66 }
+                }
                 }
                 }
                 RoundButton(symbol: "location", help: "Locate Me") { locate() }
