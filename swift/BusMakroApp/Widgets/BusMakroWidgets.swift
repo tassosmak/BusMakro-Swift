@@ -24,9 +24,11 @@ struct BusLiveActivity: Widget {
     static func close(_ s: BusActivityAttributes.ContentState) -> Bool { s.arrived || s.stopsAway <= 2 }
 
     // (on an Apple Watch, iOS 18 shows it in the Smart Stack by itself, from the compact views below)
-    var body: some WidgetConfiguration {
+    var body: some WidgetConfiguration { Self.configuration().onWatchToo() }
+
+    static func configuration() -> some WidgetConfiguration {
         ActivityConfiguration(for: BusActivityAttributes.self) { ctx in
-            LockScreenView(ctx: ctx)
+            LockScreenOrWatch(ctx: ctx)
                 .activityBackgroundTint(.black)
                 .activitySystemActionForegroundColor(.white)
                 // a ride opens its line (your bus on the map); an alert opens the stop you're waiting at
@@ -79,6 +81,62 @@ struct BusLiveActivity: Widget {
             }
             .widgetURL(URL(string: ctx.attributes.riding ? "busmakro://line/\(ctx.attributes.line)" : "busmakro://stop/\(ctx.attributes.stopID)"))
         }
+    }
+}
+
+extension WidgetConfiguration {
+    /// Its own Apple Watch layout in the Smart Stack (iOS 18 on; before it the Watch draws the
+    /// Dynamic Island's compact views).
+    func onWatchToo() -> some WidgetConfiguration {
+        if #available(iOS 18.0, *) { return supplementalActivityFamilies([.small]) }
+        return self
+    }
+}
+
+/// The Lock Screen's card, or on an Apple Watch (the .small family) the Watch's.
+private struct LockScreenOrWatch: View {
+    let ctx: ActivityViewContext<BusActivityAttributes>
+    var body: some View {
+        if #available(iOS 18.0, *) { FamilySwitch(ctx: ctx) } else { LockScreenView(ctx: ctx) }
+    }
+}
+
+@available(iOS 18.0, *)
+private struct FamilySwitch: View {
+    let ctx: ActivityViewContext<BusActivityAttributes>
+    @Environment(\.activityFamily) private var family
+    var body: some View {
+        if family == .small { WatchActivityView(ctx: ctx) } else { LockScreenView(ctx: ctx) }
+    }
+}
+
+/// On the Watch's Smart Stack: the line's badge and the stop on top, the minutes big below, orange
+/// in the last stops (as the island), and how far the bus still is.
+private struct WatchActivityView: View {
+    let ctx: ActivityViewContext<BusActivityAttributes>
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 6) {
+                Text(ctx.attributes.line)
+                    .font(.system(size: 14, weight: .heavy, design: .rounded)).foregroundStyle(.white)
+                    .padding(.horizontal, 6).padding(.vertical, 1)
+                    .background(Color(red: 0.0, green: 0.36, blue: 0.85), in: RoundedRectangle(cornerRadius: 6))
+                Text(ctx.attributes.riding ? String(localized: "Get off at \(ctx.attributes.stopName)") : ctx.attributes.stopName)
+                    .font(.system(size: 13, weight: .semibold)).lineLimit(1)
+            }
+            HStack(alignment: .firstTextBaseline) {
+                Countdown(state: ctx.state, stale: ctx.isStale)
+                    .font(.system(size: 34, weight: .heavy, design: .rounded))
+                    .foregroundStyle(BusLiveActivity.close(ctx.state) || ctx.state.leaveNow ? Color.orange : .green)
+                Spacer(minLength: 4)
+                if !ctx.state.arrived {
+                    Text(ctx.state.stopsAway == 1 ? String(localized: "1 stop") : String(localized: "\(ctx.state.stopsAway) stops"))
+                        .font(.system(size: 13, weight: .semibold)).foregroundStyle(.secondary)
+                }
+            }
+        }
+        .padding(.horizontal, 4)
+        .accessibilityElement(children: .combine)
     }
 }
 
