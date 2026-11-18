@@ -7,6 +7,8 @@ struct ComplicationStop: Codable, Equatable {
     let id: String
     /// Its nickname or name, as the app shows it.
     let title: String
+    /// You're near it (within about 600 m): the Smart Stack raises the widget higher then.
+    var near: Bool? = nil
 
     static let group = "group.com.tassosmak.busmakro"
     private static let key = "complicationStop"

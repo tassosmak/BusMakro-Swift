@@ -68,8 +68,13 @@ final class WatchModel: NSObject, CLLocationManagerDelegate, WCSessionDelegate {
 
     /// The complications follow your first favourite stop, or the nearest when you have none.
     func updateComplication() {
-        let stop = favourites.first ?? nearby.first
-        if ComplicationStop.save(stop.map { ComplicationStop(id: $0.id, title: title($0)) }) {
+        // the favourite you're at (the Smart Stack's pick, through the day), else your first one,
+        // else the nearest stop
+        let atFavourite = favourites.compactMap { s in distance(to: s).map { (s, $0) } }
+            .filter { $0.1 < 600 }.min { $0.1 < $1.1 }?.0
+        let stop = atFavourite ?? favourites.first ?? nearby.first
+        let near = stop.flatMap { distance(to: $0) }.map { $0 < 600 }
+        if ComplicationStop.save(stop.map { ComplicationStop(id: $0.id, title: title($0), near: near) }) {
             WidgetCenter.shared.reloadAllTimelines()
         }
     }

@@ -11,6 +11,8 @@ struct NextBusEntry: TimelineEntry {
     /// The line coming soonest, with when its next buses arrive.
     var line: String?
     var arrivals: [Date] = []
+    /// How much the Smart Stack should want it now: a bus soon at a stop you're at, most.
+    var relevance: TimelineEntryRelevance? = nil
 
     /// Whole minutes to the next bus at this entry's time (0 = now), or nil with no bus on its way.
     var minutes: Int? { arrivals.first.map { max(0, Int(($0.timeIntervalSince(date) / 60).rounded(.down))) } }
@@ -48,7 +50,12 @@ struct NextBusProvider: TimelineProvider {
         let arrivals = next.arrivalsMinutes.map { now.addingTimeInterval(Double($0) * 60) }
         return (0..<15).map { i in
             let t = now.addingTimeInterval(Double(i) * 60)
-            return NextBusEntry(date: t, stop: stop.title, line: next.line, arrivals: arrivals.filter { $0 > t.addingTimeInterval(-30) })
+            let left = arrivals.filter { $0 > t.addingTimeInterval(-30) }
+            let m = left.first.map { $0.timeIntervalSince(t) / 60 } ?? 99
+            // a bus within 20 minutes counts; much more at a stop you're standing near
+            let score: Float = m > 20 ? 0 : Float(20 - m) / 20 * ((stop.near ?? false) ? 100 : 30)
+            return NextBusEntry(date: t, stop: stop.title, line: next.line, arrivals: left,
+                                relevance: TimelineEntryRelevance(score: score, duration: 60))
         }
     }
 }
