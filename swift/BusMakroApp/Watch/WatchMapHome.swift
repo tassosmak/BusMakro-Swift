@@ -18,6 +18,10 @@ struct WatchMapHome: View {
     @State private var panned = false
     /// Where focus() last put the map: a camera change ending there is ours, not your finger's.
     @State private var placed: CLLocationCoordinate2D?
+    /// The next change of `index` keeps the map where it is (the list moved under the same stop).
+    @State private var keepCamera = false
+    /// The last region focus() asked for: the same again is left alone (no needless glide).
+    @State private var lastRegion: MKCoordinateRegion?
 
     private var favourites: Bool { tab == "favourites" }
     private var stops: [Stop] { favourites ? model.favourites : model.nearby }
@@ -114,10 +118,16 @@ struct WatchMapHome: View {
                 let i = Int(v.rounded())
                 if i != index, stops.indices.contains(i) { withAnimation(.snappy) { index = i } }
             }
-            .onChange(of: index) { focus() }
-            .onChange(of: stops.map(\.id)) {
-                if panned { panned = false; index = 0; crown = 0; return }  // stay where you panned to
-                if index >= stops.count { index = 0; crown = 0 }
+            .onChange(of: index) { if keepCamera { keepCamera = false } else { focus() } }
+            .onChange(of: stops.map(\.id)) { old, new in
+                if panned { panned = false; keepCamera = index != 0; index = 0; crown = 0; return }  // stay where you panned to
+                // the list came again (a fresh location, a reload): stay on the stop you were on, without
+                // moving the map, when it's still there (it jumped back to the first one each time)
+                if old.indices.contains(index), let i = new.firstIndex(of: old[index]) {
+                    if i != index { keepCamera = true; index = i; crown = Double(i) }
+                    return
+                }
+                if index >= new.count { index = 0; crown = 0 }
                 focus()
             }
             .onAppear { model.start(); focus() }
@@ -158,8 +168,11 @@ struct WatchMapHome: View {
                             LineBadge(line: n.line)
                         } else if model.linesAt[s.id] != nil {
                             Text("No bus on its way").font(.caption2).foregroundStyle(WatchFormat.subtle).lineLimit(1)
+                        } else {
+                            LineBadge(line: "000").redacted(reason: .placeholder)  // loading: a badge's room, so nothing jumps
                         }
                     }
+                    .animation(.snappy, value: cardLine(s)?.line)
                     Spacer(minLength: 2)
                     if let m = cardLine(s)?.arrivalsMinutes.first {
                         Text(WatchFormat.minutes(model.minutesNow(m, at: s.id)))
@@ -170,7 +183,7 @@ struct WatchMapHome: View {
                     }
                 }
                 .padding(.horizontal, 12).padding(.vertical, 10)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(maxWidth: .infinity, minHeight: 66, alignment: .leading)  // the same height loading or loaded
                 .glass(in: Self.cardShape)
                 .contentShape(Self.cardShape)  // only the card opens the stop
             }
@@ -214,10 +227,13 @@ struct WatchMapHome: View {
         let latDelta = max(0.005, (lats.max()! - lats.min()! + pad * 2) / 0.35)
         let lonDelta = max(latDelta, (lons.max()! - lons.min()!) / 0.55 + pad * 2)  // clear of the round buttons at the sides
         let center = CLLocationCoordinate2D(latitude: lats.max()! + pad - latDelta * 0.2, longitude: (lons.max()! + lons.min()!) / 2)
+        let region = MKCoordinateRegion(center: center, span: MKCoordinateSpan(latitudeDelta: latDelta, longitudeDelta: lonDelta))
+        // nearly where it is already (the bus moved a little): leave it, a small glide reads as a shake
+        if let r = lastRegion, Geo.distance(r.center.latitude, r.center.longitude, center.latitude, center.longitude) < 40,
+           abs(r.span.latitudeDelta - latDelta) / latDelta < 0.15 { return }
+        lastRegion = region
         placed = center
-        withAnimation(.easeInOut(duration: 0.5)) {
-            camera = .region(MKCoordinateRegion(center: center, span: MKCoordinateSpan(latitudeDelta: latDelta, longitudeDelta: lonDelta)))
-        }
+        withAnimation(.easeInOut(duration: 0.6)) { camera = .region(region) }
     }
 }
 

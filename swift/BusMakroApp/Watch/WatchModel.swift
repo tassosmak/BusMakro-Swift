@@ -4,6 +4,7 @@ import Foundation
 import Observation
 import UserNotifications
 import WatchConnectivity
+import SwiftUI
 import WidgetKit
 
 /// The Watch app's state: where you are, the stops near you, and your favourite stops.
@@ -148,7 +149,8 @@ final class WatchModel: NSObject, CLLocationManagerDelegate, WCSessionDelegate {
         do {
             let found = try await oasa.closestStops(latitude: c.latitude, longitude: c.longitude, limit: 8)
             // nearest the point looked at first (you, or where you panned the map)
-            nearby = found.sorted { Geo.distance(c.latitude, c.longitude, $0.latitude, $0.longitude) < Geo.distance(c.latitude, c.longitude, $1.latitude, $1.longitude) }
+            let sorted = found.sorted { Geo.distance(c.latitude, c.longitude, $0.latitude, $0.longitude) < Geo.distance(c.latitude, c.longitude, $1.latitude, $1.longitude) }
+            if sorted.map(\.id) != nearby.map(\.id) { nearby = sorted }  // the same stops: don't stir the map
             problem = nil
             await loadLines(nearby + favourites)
             nearby.removeAll { linesAt[$0.id]?.isEmpty == true }  // served by no line
@@ -249,7 +251,9 @@ final class WatchModel: NSObject, CLLocationManagerDelegate, WCSessionDelegate {
             for await f in group { if let f { all.append(f) } }
             return all.sorted { $0.0 < $1.0 }.prefix(3).map(\.1)
         }
-        busesTo[stop.id] = found
+        if found != busesTo[stop.id] {
+            withAnimation(.easeInOut(duration: 1.2)) { busesTo[stop.id] = found }  // the buses glide to where they are now
+        }
     }
 
     /// Minutes left now, from minutes said at the last fetch: OASA gives whole minutes, so without this
