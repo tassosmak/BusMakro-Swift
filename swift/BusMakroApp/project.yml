@@ -38,6 +38,7 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)  # XcodeGen wrote a fixed 1.0 here, whatever the version
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleLocalizations: [en, el]
+        NSUserActivityTypes: [com.tassosmak.busmakro.stop]  # Handoff from the Watch: the stop it shows
         CFBundleAllowMixedLocalizations: true
         NSLocationWhenInUseUsageDescription: BusMakro uses your location to show the stops near you, and to keep tracking your bus after you lock the phone while a bus alert is on.
         ITSAppUsesNonExemptEncryption: false  # only HTTPS (exempt): no export documents needed

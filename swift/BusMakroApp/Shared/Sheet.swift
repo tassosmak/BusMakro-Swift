@@ -272,6 +272,14 @@ struct Sheet: View {
                     .buttonStyle(.plain)
                     .accessibilityLabel(Text("Share This Stop"))
                     }
+                    #if os(iOS)
+                    if WatchSync.shared.watchReady {
+                        // the stop on your wrist, before you put the phone away
+                        Button { WatchSync.shared.open(onWatch: s) } label: { headerIcon("applewatch", tint: .secondary) }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(Text("Open on Apple Watch"))
+                    }
+                    #endif
                     infoButton
                 }
             }

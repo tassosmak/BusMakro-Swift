@@ -89,6 +89,9 @@ struct ContentView: View {
         .modifier(Presenters(model: model, showDebug: $showDebug))
         .onChange(of: model.stopIndex == nil) { if let r = visibleRegion { regionStops = model.stops(in: r) } }
         .task {
+            #if os(iOS)
+            WatchSync.shared.model = model  // the alerts and the followed trip, for the Watch
+            #endif
             if let link = links.pending { links.pending = nil; Task { await model.follow(link) } }  // launched from a quick action
             #if DEBUG
             if CommandLine.arguments.contains("-testLiveActivity") { DebugView.testActivity() }  // the simulator, without tapping through Debug
@@ -644,6 +647,8 @@ struct LinkHandling: ViewModifier {
     func body(content: Content) -> some View {
         content
             .onOpenURL { url in if let link = AppLink(url: url) { links.pending = link } }
+            // Handoff from the Watch: the stop it was showing
+            .onContinueUserActivity("com.tassosmak.busmakro.stop") { a in if let id = a.userInfo?["stop"] as? String { links.pending = .stop(id) } }
             .onContinueUserActivity(CSSearchableItemActionType) { a in if let link = SpotlightStops.link(a) { links.pending = link } }
             // a shared https://tassosmak.github.io/b/… link can come as a web-browsing activity, not a URL
             .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { a in if let url = a.webpageURL, let link = AppLink(url: url) { links.pending = link } }

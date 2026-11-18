@@ -48,6 +48,10 @@
 	<string>BusMakro uses your location to show the stops near you, and to keep tracking your bus after you lock the phone while a bus alert is on.</string>
 	<key>NSSupportsLiveActivities</key>
 	<true/>
+	<key>NSUserActivityTypes</key>
+	<array>
+		<string>com.tassosmak.busmakro.stop</string>
+	</array>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>location</string>

@@ -18,6 +18,14 @@ enum ArrivalCache {
         if let d = try? JSONEncoder().encode(all) { UserDefaults.standard.set(d, forKey: key) }
     }
 
+    /// The stops seen in the last `maxAge` seconds, for the Watch: stop → when, and each line's minutes.
+    static func export(maxAge: TimeInterval) -> [String: Any] {
+        all.filter { Date.now.timeIntervalSince($0.value.at) < maxAge }.prefix(30).reduce(into: [String: Any]()) { out, kv in
+            out[kv.key] = ["at": kv.value.at.timeIntervalSince1970,
+                           "lines": kv.value.lines.map { ["line": $0.line, "name": $0.name, "name_en": $0.nameEnglish, "minutes": $0.minutes] }]
+        }
+    }
+
     /// A stop's last arrivals and when they were seen.
     static func load(stop: String) -> (at: Date, lines: [StopLine])? {
         guard let e = all[stop] else { return nil }
