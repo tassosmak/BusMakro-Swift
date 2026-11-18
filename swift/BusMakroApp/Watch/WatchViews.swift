@@ -115,7 +115,7 @@ struct StopRow: View {
                     LineBadge(line: n.line)
                     Spacer(minLength: 2)
                     Text(WatchFormat.minutes(m))
-                        .font(.system(size: 22, weight: .bold, design: .rounded).monospacedDigit())
+                        .font(.system(.title2, design: .rounded).weight(.bold).monospacedDigit())  // grows with the text size
                         .foregroundStyle(Color.green)
                         .contentTransition(.numericText(countsDown: true))
                 }

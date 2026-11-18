@@ -42,6 +42,7 @@ struct WatchMapHome: View {
                             StopPin(selected: i == index, favourite: favourites)
                                 .accessibilityLabel(Text(model.title(s)))
                                 .accessibilityAddTraits(i == index ? [.isButton, .isSelected] : .isButton)
+                                .accessibilityAction { withAnimation(.snappy) { index = i }; crown = Double(i) }  // VoiceOver picks it
                         }
                     }
                 }
@@ -160,7 +161,7 @@ struct WatchMapHome: View {
                     Spacer(minLength: 2)
                     if let m = model.linesAt[s.id]?.first?.arrivalsMinutes.first {
                         Text(WatchFormat.minutes(model.minutesNow(m, at: s.id)))
-                            .font(.system(size: 22, weight: .bold, design: .rounded).monospacedDigit())
+                            .font(.system(.title2, design: .rounded).weight(.bold).monospacedDigit())  // grows with the text size
                             .lineLimit(1).fixedSize()
                             .foregroundStyle(model.offline.contains(s.id) ? Color.orange : .green)  // orange: saved, not live
                             .contentTransition(.numericText(countsDown: true))
