@@ -108,31 +108,30 @@ struct WatchMapHome: View {
     @ViewBuilder private var card: some View {
         if let s = selected {
             Button { open = s } label: {
-                // the name across the whole card (beside the distance it was cut to "ΣΠΙΤ Ι Κ…" on a small
-                // Watch), then "street · Stop N" on the left and the distance and walk on the right
+                // two rows that fit a 40 mm Watch (about 134 pt across): the name with the distance, then
+                // "street · Stop N" with the walk ("~1 min walk" beside the stop number cut it to "Sto…")
                 VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 3) {
+                    HStack(alignment: .firstTextBaseline, spacing: 4) {
                         if model.favourites.contains(where: { $0.id == s.id }) {
                             Image(systemName: "star.fill").font(.caption2).foregroundStyle(.yellow).accessibilityHidden(true)
                         }
                         Text(model.title(s)).font(.system(.footnote).weight(.semibold))
-                            .lineLimit(1).minimumScaleFactor(0.8)
-                    }
-                    HStack(alignment: .lastTextBaseline, spacing: 6) {
-                        Text([WatchNames.place(s.street, nil), String(localized: "Stop \(s.id)")].filter { !$0.isEmpty }.joined(separator: " · "))
-                            .font(.caption2).foregroundStyle(WatchFormat.subtle)
-                            .lineLimit(2).minimumScaleFactor(0.85)
+                            .lineLimit(1).minimumScaleFactor(0.75)
                         Spacer(minLength: 2)
                         if let m = model.distance(to: s) {
-                            VStack(alignment: .trailing, spacing: 0) {
-                                Text(WatchFormat.distance(m))
-                                    .font(.system(size: 17, weight: .semibold, design: .rounded).monospacedDigit())
-                                    .foregroundStyle(index == 0 && !favourites ? Color.orange : .primary)
-                                if m <= 2500 {
-                                    Text("~\(max(1, Int((m / 80).rounded()))) min walk").font(.caption2).foregroundStyle(WatchFormat.subtle)
-                                }
-                            }
-                            .fixedSize()
+                            Text(WatchFormat.distance(m))
+                                .font(.system(size: 17, weight: .semibold, design: .rounded).monospacedDigit())
+                                .foregroundStyle(index == 0 && !favourites ? Color.orange : .primary)
+                                .fixedSize()
+                        }
+                    }
+                    HStack(alignment: .firstTextBaseline, spacing: 4) {
+                        Text([WatchNames.place(s.street, nil), String(localized: "Stop \(s.id)")].filter { !$0.isEmpty }.joined(separator: " · "))
+                            .font(.caption2).foregroundStyle(WatchFormat.subtle)
+                            .lineLimit(1).minimumScaleFactor(0.8)
+                        Spacer(minLength: 2)
+                        if let m = model.distance(to: s), m <= 2500 {
+                            Text("~\(max(1, Int((m / 80).rounded()))) min").font(.caption2).foregroundStyle(WatchFormat.subtle).fixedSize()
                         }
                     }
                 }
