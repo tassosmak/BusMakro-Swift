@@ -18,7 +18,7 @@ struct BusMakroApp: App {
         Movement.feedGliding = Flags.on(.feedGliding)
         CloudSync.shared.start()  // favourites on all your devices (iCloud)
         #if os(iOS)
-        WatchSync.shared.start()  // and straight to your Apple Watch
+        if Flags.on(.appleWatch) { WatchSync.shared.start() }  // and straight to your Apple Watch
         #endif
         if Flags.on(.tips) { try? Tips.configure([.displayFrequency(.immediate)]) }
         RatingPrompt.noteUse()

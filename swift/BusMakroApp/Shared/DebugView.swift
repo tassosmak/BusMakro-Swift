@@ -76,10 +76,12 @@ struct DebugView: View {
                         LabeledContent("Feature Flags", value: Flags.shared.overrides.isEmpty ? "as shipped" : "\(Flags.shared.overrides.count) changed")
                     }
                 }
-                Section("Apple Watch") {
-                    LabeledContent("Status", value: WatchSync.shared.status)
-                    Button("Force sync favourites to the Watch") { watchResult = WatchSync.shared.forceSync() }
-                    if let watchResult { Text(watchResult).font(.footnote).foregroundStyle(.secondary) }
+                if Flags.on(.appleWatch) {
+                    Section("Apple Watch") {
+                        LabeledContent("Status", value: WatchSync.shared.status)
+                        Button("Force sync favourites to the Watch") { watchResult = WatchSync.shared.forceSync() }
+                        if let watchResult { Text(watchResult).font(.footnote).foregroundStyle(.secondary) }
+                    }
                 }
                 Section("Widgets") {
                     NavigationLink("Preview the Home Screen widgets") { WidgetPreview() }

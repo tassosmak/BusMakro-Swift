@@ -648,7 +648,7 @@ struct LinkHandling: ViewModifier {
         content
             .onOpenURL { url in if let link = AppLink(url: url) { links.pending = link } }
             // Handoff from the Watch: the stop it was showing
-            .onContinueUserActivity("com.tassosmak.busmakro.stop") { a in if let id = a.userInfo?["stop"] as? String { links.pending = .stop(id) } }
+            .onContinueUserActivity("com.tassosmak.busmakro.stop") { a in if Flags.on(.appleWatch), let id = a.userInfo?["stop"] as? String { links.pending = .stop(id) } }
             .onContinueUserActivity(CSSearchableItemActionType) { a in if let link = SpotlightStops.link(a) { links.pending = link } }
             // a shared https://tassosmak.github.io/b/… link can come as a web-browsing activity, not a URL
             .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { a in if let url = a.webpageURL, let link = AppLink(url: url) { links.pending = link } }

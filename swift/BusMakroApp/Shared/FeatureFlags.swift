@@ -43,6 +43,7 @@ enum Flag: String, CaseIterable, Identifiable {
     case placeInfo
     case railFrequencies
     case thessaloniki
+    case appleWatch
 
     var id: String { rawValue }
 
@@ -76,6 +77,7 @@ enum Flag: String, CaseIterable, Identifiable {
         case .placeInfo: "Stop and station info"
         case .railFrequencies: "Metro: how often, not times"
         case .thessaloniki: "Thessaloniki (experiment)"
+        case .appleWatch: "Apple Watch"
         case .feedGliding: "Buses glide on the live feed"
         case .missedRuns: "Cancelled runs in the timetable"
         case .suburban: "Suburban railway (Proastiakos)"
@@ -109,6 +111,7 @@ enum Flag: String, CaseIterable, Identifiable {
         case .missedRuns: "Today's timetable strikes out the departures no bus ran (athens-transit-rt saw none on them), once 15 minutes have passed, and only between runs it did see, so a gap in the feed isn't taken for cancellations."
         case .suburban: "The Proastiakos on the map: lines A1-A4 along their tracks and their stations (OpenStreetMap), and Hellenic Train's trains live (athens-transit-rt), with where each is going, its next station and its delay. A Suburban Railway switch in the map's layers."
         case .citybus: "Another Greek city's buses instead of Athens's (Patras, Heraklion, Larissa… pick it in Debug → Map): stops, live arrivals with bus positions, line routes and timetables from citybus.gr. Experiment: their API isn't public. Takes effect at the next launch."
+        case .appleWatch: "BusMakro on the Watch kept in step with the iPhone: favourites, recents, Home and Work, saved trips, bus alerts and the followed trip sent over; the Watch's stars, alerts, arrivals and Take Me answered; Open on Apple Watch on a stop; Handoff from the Watch; the Apple Watch section in Debug. Off: the iPhone doesn't talk to the Watch (its app still works on its own). Takes effect at the next launch."
         case .railFrequencies: "When STASY's timetable has run out, stations show how often trains run (every ~N min) instead of exact times from the last timetable."
         case .placeInfo: "ⓘ beside a stop's or station's name: its number, lines, and accessibility (wheelchair access, shelter, bench, lifts, step-free entrances) from OpenStreetMap."
         case .followTrip: "Follow a planned trip step by step on the Lock Screen and Dynamic Island, with a buzz before each stop to get off at."
@@ -127,7 +130,7 @@ enum Flag: String, CaseIterable, Identifiable {
         case .serviceAlerts, .noticeNotifications, .swipeToHide, .routeChanges: .notices
         case .circularLines, .weekdayTabs, .lastBus, .railFrequencies, .missedRuns: .lines
         case .stationExits, .placeInfo, .mapStopNames, .shareStop, .recents: .stops
-        case .liquidGlass, .nativeTabBar, .tapHandleToExpand, .tips, .ratingPrompt, .reportProblem, .thessaloniki, .feedGliding, .suburban, .citybus: .app
+        case .liquidGlass, .nativeTabBar, .tapHandleToExpand, .tips, .ratingPrompt, .reportProblem, .thessaloniki, .appleWatch, .feedGliding, .suburban, .citybus: .app
         }
     }
 
