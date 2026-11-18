@@ -146,7 +146,11 @@ struct WatchStopView: View {
                     Text("No lines stop here.").foregroundStyle(WatchFormat.subtle)
                 } else {
                     TabView {
-                        ForEach(coming) { LinePage(line: $0, minutes: { model.minutesNow($0, at: stop.id) }) }
+                        ForEach(coming) { l in
+                            LinePage(line: l, minutes: { model.minutesNow($0, at: stop.id) },
+                                     alertOn: model.hasAlert(l.line, at: stop),
+                                     toggleAlert: { Task { await model.toggleAlert(l, at: stop) } })
+                        }
                         if !idle.isEmpty { IdlePage(lines: idle) }
                     }
                     .tabViewStyle(.verticalPage)
@@ -207,6 +211,9 @@ struct LinePage: View {
     let line: StopLine
     /// Minutes left now (counted down from the last fetch).
     var minutes: (Int) -> Int = { $0 }
+    /// The bell: a tap on your wrist 2 minutes before this bus.
+    var alertOn = false
+    var toggleAlert: (() -> Void)? = nil
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 30)) { _ in page }
@@ -219,6 +226,19 @@ struct LinePage: View {
                 LineBadge(line: line.line, large: true)
                 Text(WatchNames.place(line.name, line.nameEnglish))
                     .font(.caption2).foregroundStyle(WatchFormat.subtle).lineLimit(2)
+                Spacer(minLength: 0)
+                if let toggleAlert {
+                    Button(action: toggleAlert) {
+                        Image(systemName: alertOn ? "bell.fill" : "bell")
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(alertOn ? Color.orange : .white)
+                            .frame(width: 32, height: 32)
+                            .glass(in: Circle())
+                            .padding(6).contentShape(Rectangle())  // 44 pt to hit
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(alertOn ? Text("Cancel the alert") : Text("Tap me 2 minutes before this bus"))
+                }
             }
             Spacer(minLength: 0)
             Text(WatchFormat.minutes(m))
@@ -238,6 +258,7 @@ struct LinePage: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("Line \(line.line), \(WatchNames.place(line.name, line.nameEnglish))"))
         .accessibilityValue(WatchFormat.spoken(line))
+        .accessibilityAction(named: alertOn ? Text("Cancel the alert") : Text("Tap me 2 minutes before")) { toggleAlert?() }
     }
 }
 

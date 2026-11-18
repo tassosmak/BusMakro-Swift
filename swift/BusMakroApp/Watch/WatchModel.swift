@@ -2,6 +2,7 @@ import BusMakroKit
 import CoreLocation
 import Foundation
 import Observation
+import UserNotifications
 import WatchConnectivity
 import WidgetKit
 
@@ -154,7 +155,52 @@ final class WatchModel: NSObject, CLLocationManagerDelegate, WCSessionDelegate {
 
     /// One stop's arrivals again (the stop on screen, every 15 s): its card and line pages both read it.
     func refresh(_ stop: Stop) async {
-        if let l = try? await lines(at: stop) { linesAt[stop.id] = l; fetchedAt[stop.id] = .now }
+        if let l = try? await lines(at: stop) { linesAt[stop.id] = l; fetchedAt[stop.id] = .now; rescheduleAlerts(stop) }
+    }
+
+    // MARK: "Tap me when the bus is close"
+
+    /// The alerts set, "stopID|line" → the stop's name: a tap on your wrist 2 minutes before the bus.
+    private(set) var alerts: [String: String] = [:]
+    static let alertLead = 2
+
+    func hasAlert(_ line: String, at stop: Stop) -> Bool { alerts["\(stop.id)|\(line)"] != nil }
+
+    /// Set or clear the alert for this line's next bus at the stop.
+    func toggleAlert(_ line: StopLine, at stop: Stop) async {
+        let key = "\(stop.id)|\(line.line)"
+        if alerts[key] != nil {
+            alerts[key] = nil
+            UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [key])
+            return
+        }
+        let ok = (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])) ?? false
+        guard ok else { problem = String(localized: "Allow notifications for BusMakro in the Watch app on your iPhone."); return }
+        alerts[key] = title(stop)
+        schedule(line, stopID: stop.id, key: key)
+    }
+
+    /// Each fetch moves the alert to the bus's new time (a notification at the old one would be off).
+    private func rescheduleAlerts(_ stop: Stop) {
+        for l in linesAt[stop.id] ?? [] {
+            let key = "\(stop.id)|\(l.line)"
+            guard alerts[key] != nil else { continue }
+            if l.arrivalsMinutes.isEmpty { alerts[key] = nil; continue }  // no bus now: nothing to tap for
+            schedule(l, stopID: stop.id, key: key)
+            if (l.arrivalsMinutes.first ?? 0) <= Self.alertLead { alerts[key] = nil }  // it fires now: done
+        }
+    }
+
+    private func schedule(_ l: StopLine, stopID: String, key: String) {
+        guard let m = l.arrivalsMinutes.first, let name = alerts[key] else { return }
+        let c = UNMutableNotificationContent()
+        c.title = String(localized: "\(l.line) is coming")
+        c.body = m <= Self.alertLead ? String(localized: "At \(name) now") : String(localized: "At \(name) in \(Self.alertLead) minutes")
+        c.sound = .default
+        c.interruptionLevel = .timeSensitive
+        let secs = max(1, Double(m - Self.alertLead) * 60)
+        let r = UNNotificationRequest(identifier: key, content: c, trigger: UNTimeIntervalNotificationTrigger(timeInterval: secs, repeats: false))
+        UNUserNotificationCenter.current().add(r)  // same identifier: replaces the one before
     }
 
     /// Where the buses heading to this stop are now (its lines' live buses that OASA says are coming).
