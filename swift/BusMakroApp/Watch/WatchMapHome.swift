@@ -85,14 +85,20 @@ struct WatchMapHome: View {
                             withAnimation(.snappy) { tab = favourites ? "nearby" : "favourites"; index = 0; crown = 0 }
                         }
                         Spacer()
-                        RoundButton(symbol: "list.bullet", label: "List") { showList = true }
                     }
                     Spacer()
                     card
+                    // the pull bar, as Find My: drag it up (or tap it) for the whole list
+                    Capsule().fill(.white.opacity(0.55)).frame(width: 36, height: 5)
+                        .frame(maxWidth: .infinity, minHeight: 18)
+                        .contentShape(Rectangle())
+                        .gesture(DragGesture(minimumDistance: 8).onEnded { if $0.translation.height < -10 { showList = true } })
+                        .onTapGesture { showList = true }
+                        .accessibilityElement().accessibilityLabel(Text("All stops")).accessibilityAddTraits(.isButton)
+                        .accessibilityAction { showList = true }
                 }
-                .padding(.horizontal, 2)
-                .padding(.bottom, 2)
-                .ignoresSafeArea(edges: .bottom)  // the card down at the screen's bottom edge, inside its curve
+                .padding(.horizontal, 8)
+                .ignoresSafeArea(edges: .bottom)  // the card and its pull bar low, as Find My
             }
             .toolbar(.hidden, for: .navigationBar)
             .focusable()
@@ -130,43 +136,34 @@ struct WatchMapHome: View {
     @ViewBuilder private var card: some View {
         if let s = selected {
             Button { open = s } label: {
-                // two rows that fit a 40 mm Watch (about 134 pt across): the name with the distance, then
-                // "street · Stop N" with the walk ("~1 min walk" beside the stop number cut it to "Sto…")
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(alignment: .firstTextBaseline, spacing: 4) {
-                        if model.favourites.contains(where: { $0.id == s.id }) {
-                            Image(systemName: "star.fill").font(.caption2).foregroundStyle(.yellow).accessibilityHidden(true)
+                // Find My's card: the name (★ after it for a favourite), and below it the bus coming first;
+                // its minutes on the right where Find My has the directions button
+                HStack(alignment: .center, spacing: 6) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        HStack(spacing: 4) {
+                            Text(model.title(s)).font(.system(.headline, design: .rounded))
+                                .lineLimit(1).minimumScaleFactor(0.7)
+                            if model.favourites.contains(where: { $0.id == s.id }) {
+                                Image(systemName: "star.fill").font(.caption).foregroundStyle(.yellow).accessibilityLabel(Text("Favourite"))
+                            }
                         }
-                        Text(model.title(s)).font(.system(.footnote).weight(.semibold))
-                            .lineLimit(1).minimumScaleFactor(0.75)
-                        Spacer(minLength: 2)
-                        if let m = model.distance(to: s) {
-                            Text(WatchFormat.distance(m))
-                                .font(.system(size: 17, weight: .semibold, design: .rounded).monospacedDigit())
-                                .foregroundStyle(index == 0 && !favourites ? Color.orange : .primary)
-                                .fixedSize()
-                        }
-                    }
-                    // the bus coming first (its line and the minutes, green as live times are), the walk on the right
-                    HStack(alignment: .center, spacing: 5) {
-                        if let n = model.linesAt[s.id]?.first, let m = n.arrivalsMinutes.first {
+                        if let n = model.linesAt[s.id]?.first, !n.arrivalsMinutes.isEmpty {
                             LineBadge(line: n.line)
-                            Text(WatchFormat.minutes(model.minutesNow(m, at: s.id)))
-                                .font(.system(size: 17, weight: .bold, design: .rounded).monospacedDigit())
-                                .lineLimit(1).fixedSize()
-                                .foregroundStyle(Color.green)
-                                .contentTransition(.numericText(countsDown: true))
                         } else if model.linesAt[s.id] != nil {
                             Text("No bus on its way").font(.caption2).foregroundStyle(WatchFormat.subtle).lineLimit(1)
                         }
-                        Spacer(minLength: 2)
-                        if let m = model.distance(to: s), m <= 2500 {
-                            Text("~\(max(1, Int((m / 80).rounded()))) min").font(.caption2).foregroundStyle(WatchFormat.subtle).fixedSize()
-                        }
+                    }
+                    Spacer(minLength: 2)
+                    if let m = model.linesAt[s.id]?.first?.arrivalsMinutes.first {
+                        Text(WatchFormat.minutes(model.minutesNow(m, at: s.id)))
+                            .font(.system(size: 22, weight: .bold, design: .rounded).monospacedDigit())
+                            .lineLimit(1).fixedSize()
+                            .foregroundStyle(Color.green)
+                            .contentTransition(.numericText(countsDown: true))
                     }
                 }
-                .padding(.horizontal, 14).padding(.top, 9).padding(.bottom, 14)  // clear of the curved bottom corners
-                .frame(maxWidth: .infinity, minHeight: 64, alignment: .leading)
+                .padding(.horizontal, 12).padding(.vertical, 10)
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .background(.ultraThinMaterial, in: Self.cardShape)
                 .contentShape(Self.cardShape)  // only the card opens the stop
             }
@@ -177,14 +174,12 @@ struct WatchMapHome: View {
                             : (model.problem ?? String(localized: "Finding stops…")))
                 .font(.footnote).multilineTextAlignment(.center)
                 .padding(10)
-                .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                .background(.ultraThinMaterial, in: Self.cardShape)
         }
     }
 
-    /// The card's shape: gently rounded on top, and on the bottom the screen's own corner curve (about
-    /// 40 pt across the Watch sizes), so it hugs the display instead of running under its corners.
-    static let cardShape = UnevenRoundedRectangle(topLeadingRadius: 22, bottomLeadingRadius: 40,
-                                                  bottomTrailingRadius: 40, topTrailingRadius: 22, style: .continuous)
+    /// The card's shape: a floating rounded card, as Find My's.
+    static let cardShape = RoundedRectangle(cornerRadius: 22, style: .continuous)
 
     /// The map glides to the selected stop, with you in view when you're close.
     private func focus() {
@@ -192,7 +187,7 @@ struct WatchMapHome: View {
         let c = CLLocationCoordinate2D(latitude: s.latitude, longitude: s.longitude)
         // the nearest bus on its way too, when there is one (within ~3 km): the stop and it in view
         let bus = (model.busesTo[s.id] ?? []).min { Geo.distance($0.latitude, $0.longitude, c.latitude, c.longitude) < Geo.distance($1.latitude, $1.longitude, c.latitude, c.longitude) }
-        // frame the stop (and the bus) between 30 % and 65 % down the screen: clear of the clock and buttons above and the card below
+        // frame the stop (and the bus) between 30 % and 65 % down the screen: clear of the clock and button above and the card below
         var lats = [c.latitude], lons = [c.longitude]
         if let b = bus, Geo.distance(b.latitude, b.longitude, c.latitude, c.longitude) < 3000 { lats.append(b.latitude); lons.append(b.longitude) }
         let pad = 0.0012
