@@ -20,3 +20,4 @@
 "List" = "Λίστα";
 "Opens the stop's buses" = "Ανοίγει τα λεωφορεία της στάσης";
 "%lld minutes' walk" = "%lld λεπτά με τα πόδια";
+"~%lld min walk" = "~%lld λεπ. με τα πόδια";

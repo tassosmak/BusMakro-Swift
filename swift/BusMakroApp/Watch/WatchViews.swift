@@ -146,7 +146,7 @@ struct WatchStopView: View {
                     Text("No lines stop here.").foregroundStyle(WatchFormat.subtle)
                 } else {
                     TabView {
-                        ForEach(coming) { LinePage(line: $0) }
+                        ForEach(coming) { LinePage(line: $0, minutes: { model.minutesNow($0, at: stop.id) }) }
                         if !idle.isEmpty { IdlePage(lines: idle) }
                     }
                     .tabViewStyle(.verticalPage)
@@ -159,14 +159,13 @@ struct WatchStopView: View {
         }
         .navigationTitle(model.title(stop))
         .onAppear { if lines == nil { lines = model.linesAt[stop.id] } }  // what the list already fetched, at once
+        .onChange(of: model.linesAt[stop.id]) { _, l in if let l { withAnimation(.snappy) { lines = l }; failed = false } }
         .task {
+            // the stop's arrivals every 15 s, into the model (the map's card shows the same)
             while !Task.isCancelled {
-                do {
-                    let fresh = try await model.lines(at: stop)
-                    withAnimation(.snappy) { lines = fresh }
-                    failed = false
-                } catch { failed = lines == nil }
-                try? await Task.sleep(for: .seconds(20))
+                await model.refresh(stop)
+                if model.linesAt[stop.id] == nil { failed = true }
+                try? await Task.sleep(for: .seconds(15))
             }
         }
     }
@@ -176,10 +175,16 @@ struct WatchStopView: View {
 /// background is tinted green, orange when the bus is about to come.
 struct LinePage: View {
     let line: StopLine
+    /// Minutes left now (counted down from the last fetch).
+    var minutes: (Int) -> Int = { $0 }
 
     var body: some View {
-        let m = line.arrivalsMinutes.first ?? 0
-        VStack(alignment: .leading, spacing: 2) {
+        TimelineView(.periodic(from: .now, by: 30)) { _ in page }
+    }
+
+    private var page: some View {
+        let m = minutes(line.arrivalsMinutes.first ?? 0)
+        return VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 6) {
                 LineBadge(line: line.line, large: true)
                 Text(WatchNames.place(line.name, line.nameEnglish))
@@ -193,7 +198,7 @@ struct LinePage: View {
                 .contentTransition(.numericText(countsDown: true))
             Spacer(minLength: 0)
             if line.arrivalsMinutes.count > 1 {
-                Text(String(localized: "then \(line.arrivalsMinutes.dropFirst().prefix(2).map { "\($0)′" }.joined(separator: " · "))"))
+                Text(String(localized: "then \(line.arrivalsMinutes.dropFirst().prefix(2).map { "\(minutes($0))′" }.joined(separator: " · "))"))
                     .font(.system(.footnote, design: .rounded)).foregroundStyle(WatchFormat.subtle)
             }
         }

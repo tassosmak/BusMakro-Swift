@@ -14,6 +14,8 @@ struct WatchMapHome: View {
     @State private var camera: MapCameraPosition = .automatic
     @State private var showList = false
     @State private var open: Stop?
+    /// The stops changed because you panned the map: pick the one nearest the middle, don't move the map.
+    @State private var panned = false
 
     private var favourites: Bool { tab == "favourites" }
     private var stops: [Stop] { favourites ? model.favourites : model.nearby }
@@ -23,7 +25,7 @@ struct WatchMapHome: View {
         NavigationStack {
             ZStack {
                 MapReader { proxy in
-                Map(position: $camera, interactionModes: []) {  // the Crown moves between stops, not the zoom
+                Map(position: $camera, interactionModes: [.pan]) {  // drag to look around; the Crown moves between stops
                     UserAnnotation()
                     ForEach(Array(stops.enumerated()), id: \.element.id) { i, s in
                         Annotation("", coordinate: CLLocationCoordinate2D(latitude: s.latitude, longitude: s.longitude), anchor: .bottom) {
@@ -34,13 +36,19 @@ struct WatchMapHome: View {
                     }
                 }
                 .mapStyle(.standard(pointsOfInterest: .excludingAll))
+                // dragged somewhere else: the stops there (Nearby only; favourites stay yours)
+                .onMapCameraChange(frequency: .onEnd) { ctx in
+                    guard !favourites, let s = selected else { return }
+                    let c = ctx.region.center
+                    if Geo.distance(c.latitude, c.longitude, s.latitude, s.longitude) > 250 { panned = true; model.lookAround(c) }
+                }
                 // tap a sign to pick it: watchOS doesn't hand taps to a map's annotations, so the map takes
                 // the tap and the nearest sign to it (within a finger's width) is chosen
                 .onTapGesture { point in
                     let hits = stops.enumerated().compactMap { i, s -> (Int, CGFloat)? in
                         guard let p = proxy.convert(CLLocationCoordinate2D(latitude: s.latitude, longitude: s.longitude), to: .local) else { return nil }
                         let d = hypot(p.x - point.x, p.y - 10 - point.y)  // the sign stands above its point
-                        return d < 24 ? (i, d) : nil
+                        return d < 36 ? (i, d) : nil  // a fingertip's reach (24 pt was hard to hit)
                     }
                     if let i = hits.min(by: { $0.1 < $1.1 })?.0 { withAnimation(.snappy) { index = i }; crown = Double(i) }
                 }
@@ -76,13 +84,6 @@ struct WatchMapHome: View {
                 .ignoresSafeArea(edges: .bottom)  // the card down at the screen's bottom edge, inside its curve
             }
             .toolbar(.hidden, for: .navigationBar)
-            // a swipe up or down does what the Crown does: the next or previous stop
-            .gesture(DragGesture(minimumDistance: 20).onEnded { g in
-                guard abs(g.translation.height) > abs(g.translation.width) else { return }
-                let i = min(max(0, index + (g.translation.height < 0 ? 1 : -1)), max(0, stops.count - 1))
-                withAnimation(.snappy) { index = i }
-                crown = Double(i)
-            })
             .focusable()
             .digitalCrownRotation($crown, from: 0, through: Double(max(0, stops.count - 1)), by: 1,
                                   sensitivity: .low, isContinuous: false, isHapticFeedbackEnabled: true)
@@ -91,48 +92,48 @@ struct WatchMapHome: View {
                 if i != index, stops.indices.contains(i) { withAnimation(.snappy) { index = i } }
             }
             .onChange(of: index) { focus() }
-            .onChange(of: stops.map(\.id)) { if index >= stops.count { index = 0; crown = 0 }; focus() }
+            .onChange(of: stops.map(\.id)) {
+                if panned { panned = false; index = 0; crown = 0; return }  // stay where you panned to
+                if index >= stops.count { index = 0; crown = 0 }
+                focus()
+            }
             .onAppear { model.start(); focus() }
             .navigationDestination(item: $open) { WatchStopView(model: model, stop: $0) }
             .sheet(isPresented: $showList) { WatchRootView(model: model) }
         }
     }
 
-    /// The bottom card: the stop, its distance and walk, and its next bus. Tap for its line pages.
+    /// The bottom card, the iPhone's stop card: the name (★ for a favourite) and "street · Stop 10361" on
+    /// the left, the distance on the right (orange for the nearest) with the walk under it. Tap for its buses.
     @ViewBuilder private var card: some View {
         if let s = selected {
             Button { open = s } label: {
-                VStack(alignment: .leading, spacing: 3) {
-                    HStack(alignment: .firstTextBaseline) {
-                        Text(model.title(s)).font(.system(.footnote).weight(.semibold)).lineLimit(1)
-                        Spacer(minLength: 2)
-                        if let m = model.distance(to: s) {
-                            // the walk there, as "🚶 3′" in orange (the distance said less)
-                            HStack(spacing: 2) {
-                                Image(systemName: "figure.walk").font(.system(size: 12, weight: .semibold))
-                                Text("\(max(1, Int((m / 80).rounded())))′").font(.system(.footnote, design: .rounded).weight(.bold).monospacedDigit())
+                HStack(alignment: .center, spacing: 8) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        HStack(spacing: 3) {
+                            if model.favourites.contains(where: { $0.id == s.id }) {
+                                Image(systemName: "star.fill").font(.caption2).foregroundStyle(.yellow).accessibilityHidden(true)
                             }
-                            .foregroundStyle(.orange)
-                            .accessibilityElement(children: .ignore)
-                            .accessibilityLabel(Text("\(max(1, Int((m / 80).rounded()))) minutes' walk"))
+                            Text(model.title(s)).font(.system(.footnote).weight(.semibold)).lineLimit(2)
                         }
+                        Text([WatchNames.place(s.street, nil), String(localized: "Stop \(s.id)")].filter { !$0.isEmpty }.joined(separator: " · "))
+                            .font(.caption2).foregroundStyle(WatchFormat.subtle).lineLimit(2)
                     }
-                    if let n = model.linesAt[s.id]?.first, let m = n.arrivalsMinutes.first {
-                        HStack(spacing: 6) {
-                            LineBadge(line: n.line, large: true)
-                            Spacer(minLength: 2)
-                            Text(WatchFormat.minutes(m))
-                                .font(.system(size: 24, weight: .bold, design: .rounded).monospacedDigit())
-                                .foregroundStyle(.green)
-                                .contentTransition(.numericText(countsDown: true))
+                    Spacer(minLength: 4)
+                    if let m = model.distance(to: s) {
+                        VStack(alignment: .trailing, spacing: 1) {
+                            Text(WatchFormat.distance(m))
+                                .font(.system(size: 20, weight: .semibold, design: .rounded).monospacedDigit())
+                                .foregroundStyle(index == 0 && !favourites ? Color.orange : .primary)
+                            if m <= 2500 {
+                                Text("~\(max(1, Int((m / 80).rounded()))) min walk").font(.caption2).foregroundStyle(WatchFormat.subtle)
+                            }
                         }
-                    } else if model.linesAt[s.id] != nil {
-                        Text("No bus on its way").font(.caption2).foregroundStyle(WatchFormat.subtle)
-                    } else {
-                        ProgressView().frame(height: 22)
+                        .fixedSize()
                     }
                 }
-                .padding(.horizontal, 14).padding(.top, 9).padding(.bottom, 16)  // clear of the curved bottom corners
+                .padding(.horizontal, 14).padding(.top, 10).padding(.bottom, 16)  // clear of the curved bottom corners
+                .frame(maxWidth: .infinity, minHeight: 64, alignment: .leading)
                 .background(.ultraThinMaterial, in: Self.cardShape)
                 .contentShape(Self.cardShape)  // only the card opens the stop
             }
@@ -182,7 +183,7 @@ struct StopPin: View {
             Rectangle().fill(tint).frame(width: 2, height: selected ? 7 : 4)
         }
         .shadow(color: .black.opacity(0.35), radius: 2, y: 1)
-        .padding(8).contentShape(Rectangle())  // a bigger target than the 20 pt sign
+        .padding(12).contentShape(Rectangle())  // a bigger target than the 20 pt sign
         .animation(.snappy, value: selected)
     }
 }
@@ -196,8 +197,9 @@ struct RoundButton: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: symbol).font(.system(size: 15, weight: .semibold))
-                .frame(width: 36, height: 36)
+                .frame(width: 38, height: 38)
                 .background(.ultraThinMaterial, in: Circle())
+                .padding(5).contentShape(Rectangle())  // 48 pt to hit (36 was easy to miss)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(Text(label))

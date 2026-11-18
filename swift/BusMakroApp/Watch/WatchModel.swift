@@ -23,6 +23,8 @@ final class WatchModel: NSObject, CLLocationManagerDelegate, WCSessionDelegate {
     /// Each listed stop's lines (soonest first), fetched with the list: its next bus shows in the row,
     /// and stops no line serves any more (OASA still lists some) drop out.
     var linesAt: [String: [StopLine]] = [:]
+    /// When each stop's arrivals were fetched, so the minutes count down between refreshes.
+    var fetchedAt: [String: Date] = [:]
 
     private let manager = CLLocationManager()
     private let cloud = NSUbiquitousKeyValueStore.default
@@ -115,6 +117,7 @@ final class WatchModel: NSObject, CLLocationManagerDelegate, WCSessionDelegate {
         guard let c = locations.last?.coordinate else { return }
         MainActor.assumeIsolated {
             location = c
+            lastLookAt = c
             Task { await loadNearby(c) }
         }
     }
@@ -128,7 +131,8 @@ final class WatchModel: NSObject, CLLocationManagerDelegate, WCSessionDelegate {
         defer { loadingNearby = false }
         do {
             let found = try await oasa.closestStops(latitude: c.latitude, longitude: c.longitude, limit: 8)
-            nearby = found.sorted { distance(to: $0) ?? 0 < distance(to: $1) ?? 0 }
+            // nearest the point looked at first (you, or where you panned the map)
+            nearby = found.sorted { Geo.distance(c.latitude, c.longitude, $0.latitude, $0.longitude) < Geo.distance(c.latitude, c.longitude, $1.latitude, $1.longitude) }
             problem = nil
             await loadLines(nearby + favourites)
             nearby.removeAll { linesAt[$0.id]?.isEmpty == true }  // served by no line
@@ -142,9 +146,29 @@ final class WatchModel: NSObject, CLLocationManagerDelegate, WCSessionDelegate {
     func loadLines(_ stops: [Stop]) async {
         await withTaskGroup(of: (String, [StopLine]?).self) { group in
             for s in stops { group.addTask { [self] in (s.id, try? await self.lines(at: s)) } }
-            for await (id, l) in group { if let l { linesAt[id] = l } }
+            for await (id, l) in group { if let l { linesAt[id] = l; fetchedAt[id] = .now } }
         }
     }
+
+    /// One stop's arrivals again (the stop on screen, every 15 s): its card and line pages both read it.
+    func refresh(_ stop: Stop) async {
+        if let l = try? await lines(at: stop) { linesAt[stop.id] = l; fetchedAt[stop.id] = .now }
+    }
+
+    /// Minutes left now, from minutes said at the last fetch: OASA gives whole minutes, so without this
+    /// the time stood still until the next refresh ("the buses never move").
+    func minutesNow(_ m: Int, at stopID: String, now: Date = .now) -> Int {
+        guard let t = fetchedAt[stopID] else { return m }
+        return max(0, m - Int(now.timeIntervalSince(t) / 60))
+    }
+
+    /// The stops around a point you panned the map to (not only around you).
+    func lookAround(_ c: CLLocationCoordinate2D) {
+        if let o = lastLookAt, Geo.distance(o.latitude, o.longitude, c.latitude, c.longitude) < 300 { return }
+        lastLookAt = c
+        Task { await loadNearby(c) }
+    }
+    @ObservationIgnored private var lastLookAt: CLLocationCoordinate2D?
 
     /// Metres from you, or nil without a fix.
     func distance(to s: Stop) -> Double? {
