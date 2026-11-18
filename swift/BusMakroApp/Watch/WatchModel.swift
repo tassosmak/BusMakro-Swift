@@ -160,15 +160,23 @@ final class WatchModel: NSObject, CLLocationManagerDelegate, WCSessionDelegate {
     /// Where the buses heading to this stop are now (its lines' live buses that OASA says are coming).
     func loadBuses(_ stop: Stop) async {
         guard let lines = linesAt[stop.id] else { return }
-        let found = await withTaskGroup(of: [WatchBus].self) { group in
-            for l in lines where !l.vehicles.isEmpty {
+        // each line's soonest bus the live feed has, then only the three coming soonest: a Watch screen holds no more
+        let found = await withTaskGroup(of: (Int, WatchBus)?.self) { group in
+            for l in lines where !l.vehicles.isEmpty && !l.arrivalsMinutes.isEmpty {
                 group.addTask {
                     let live = (try? await TransitClient().live(line: l.line))?.vehicles ?? []
-                    return live.filter { l.vehicles.contains($0.id) }
-                        .map { WatchBus(id: $0.id, line: l.line, latitude: $0.latitude, longitude: $0.longitude) }
+                    for (i, id) in l.vehicles.enumerated() {
+                        if let v = live.first(where: { $0.id == id }) {
+                            return (l.arrivalsMinutes.indices.contains(i) ? l.arrivalsMinutes[i] : .max,
+                                    WatchBus(id: v.id, line: l.line, latitude: v.latitude, longitude: v.longitude))
+                        }
+                    }
+                    return nil
                 }
             }
-            return await group.reduce(into: []) { $0 += $1 }
+            var all: [(Int, WatchBus)] = []
+            for await f in group { if let f { all.append(f) } }
+            return all.sorted { $0.0 < $1.0 }.prefix(3).map(\.1)
         }
         busesTo[stop.id] = found
     }

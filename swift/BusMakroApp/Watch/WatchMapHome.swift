@@ -16,6 +16,8 @@ struct WatchMapHome: View {
     @State private var open: Stop?
     /// The stops changed because you panned the map: pick the one nearest the middle, don't move the map.
     @State private var panned = false
+    /// Where focus() last put the map: a camera change ending there is ours, not your finger's.
+    @State private var placed: CLLocationCoordinate2D?
 
     private var favourites: Bool { tab == "favourites" }
     private var stops: [Stop] { favourites ? model.favourites : model.nearby }
@@ -48,6 +50,7 @@ struct WatchMapHome: View {
                 .onMapCameraChange(frequency: .onEnd) { ctx in
                     guard !favourites, let s = selected else { return }
                     let c = ctx.region.center
+                    if let p = placed, Geo.distance(c.latitude, c.longitude, p.latitude, p.longitude) < 60 { return }
                     if Geo.distance(c.latitude, c.longitude, s.latitude, s.longitude) > 250 { panned = true; model.lookAround(c) }
                 }
                 // tap a sign to pick it: watchOS doesn't hand taps to a map's annotations, so the map takes
@@ -186,8 +189,9 @@ struct WatchMapHome: View {
         if let b = bus, Geo.distance(b.latitude, b.longitude, c.latitude, c.longitude) < 3000 { lats.append(b.latitude); lons.append(b.longitude) }
         let pad = 0.0012
         let latDelta = max(0.005, (lats.max()! - lats.min()! + pad * 2) / 0.35)
-        let lonDelta = max(latDelta, lons.max()! - lons.min()! + pad * 2)
+        let lonDelta = max(latDelta, (lons.max()! - lons.min()!) / 0.55 + pad * 2)  // clear of the round buttons at the sides
         let center = CLLocationCoordinate2D(latitude: lats.max()! + pad - latDelta * 0.2, longitude: (lons.max()! + lons.min()!) / 2)
+        placed = center
         withAnimation(.easeInOut(duration: 0.5)) {
             camera = .region(MKCoordinateRegion(center: center, span: MKCoordinateSpan(latitudeDelta: latDelta, longitudeDelta: lonDelta)))
         }
@@ -202,7 +206,7 @@ struct StopPin: View {
 
     var body: some View {
         let tint = selected ? Color.orange : favourite ? Color(red: 0.91, green: 0.27, blue: 0.49) : Color(red: 0.09, green: 0.47, blue: 1.0)
-        let size: CGFloat = selected ? 28 : 20
+        let size: CGFloat = selected ? 28 : 16  // the others small, so the chosen stop and its buses stand out
         VStack(spacing: 0) {
             Image(systemName: "bus.fill")
                 .font(.system(size: size * 0.48, weight: .semibold)).foregroundStyle(.white)
@@ -212,6 +216,7 @@ struct StopPin: View {
             Rectangle().fill(tint).frame(width: 2, height: selected ? 7 : 4)
         }
         .shadow(color: .black.opacity(0.35), radius: 2, y: 1)
+        .opacity(selected ? 1 : 0.7)
         .padding(12).contentShape(Rectangle())  // a bigger target than the 20 pt sign
         .animation(.snappy, value: selected)
     }
@@ -223,10 +228,10 @@ struct BusPin: View {
 
     var body: some View {
         Text(line)
-            .font(.system(size: 11, weight: .bold, design: .rounded)).foregroundStyle(.white)
-            .padding(.horizontal, 5).padding(.vertical, 2)
+            .font(.system(size: 10, weight: .bold, design: .rounded)).foregroundStyle(.white)
+            .padding(.horizontal, 4).padding(.vertical, 1)
             .background(Color(red: 0.0, green: 0.55, blue: 0.25), in: Capsule())
-            .overlay(Capsule().stroke(.white, lineWidth: 1.5))
+            .overlay(Capsule().stroke(.white, lineWidth: 1))
             .shadow(color: .black.opacity(0.35), radius: 2, y: 1)
     }
 }
