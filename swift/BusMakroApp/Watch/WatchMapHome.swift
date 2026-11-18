@@ -100,7 +100,8 @@ struct WatchMapHome: View {
                         .accessibilityAction { showList = true }
                 }
                 .padding(.horizontal, 8)
-                .ignoresSafeArea(edges: .bottom)  // the card and its pull bar low, as Find My
+                .padding(.top, -5)  // the button centred on the clock
+                .ignoresSafeArea(edges: [.top, .bottom])  // the button up beside the clock, the card and its pull bar low, as Find My
             }
             .toolbar(.hidden, for: .navigationBar)
             .focusable()
