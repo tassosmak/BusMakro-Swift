@@ -88,9 +88,11 @@ struct WatchMapHome: View {
                     }
                     Spacer()
                     card
+                        // swipe the card up, as Find My's, for the whole list
+                        .simultaneousGesture(DragGesture(minimumDistance: 12).onEnded { if $0.translation.height < -20 { showList = true } })
                     // the pull bar, as Find My: drag it up (or tap it) for the whole list
                     Capsule().fill(.white.opacity(0.55)).frame(width: 36, height: 5)
-                        .frame(maxWidth: .infinity, minHeight: 18)
+                        .frame(maxWidth: .infinity, minHeight: 22)
                         .contentShape(Rectangle())
                         .gesture(DragGesture(minimumDistance: 8).onEnded { if $0.translation.height < -10 { showList = true } })
                         .onTapGesture { showList = true }
