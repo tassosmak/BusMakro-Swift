@@ -37,9 +37,10 @@ struct WatchMapHome: View {
                             }
                         }
                     }
-                    ForEach(Array(stops.enumerated()), id: \.element.id) { i, s in
+                    // favourites last, so their pins sit on top of the others (as on the iPhone)
+                    ForEach(pinOrder, id: \.element.id) { i, s in
                         Annotation("", coordinate: CLLocationCoordinate2D(latitude: s.latitude, longitude: s.longitude), anchor: .bottom) {
-                            StopPin(selected: i == index, favourite: favourites)
+                            StopPin(selected: i == index, favourite: model.favourites.contains { $0.id == s.id })
                                 .accessibilityLabel(Text(model.title(s)))
                                 .accessibilityAddTraits(i == index ? [.isButton, .isSelected] : .isButton)
                                 .accessibilityAction { withAnimation(.snappy) { index = i }; crown = Double(i) }  // VoiceOver picks it
@@ -148,20 +149,21 @@ struct WatchMapHome: View {
                         HStack(spacing: 4) {
                             Text(model.title(s)).font(.system(.headline, design: .rounded))
                                 .lineLimit(1).minimumScaleFactor(0.7)
+                                .layoutPriority(1)  // the name before the minutes
                             if model.favourites.contains(where: { $0.id == s.id }) {
                                 Image(systemName: "star.fill").font(.caption).foregroundStyle(.yellow).accessibilityLabel(Text("Favourite"))
                             }
                         }
-                        if let n = model.linesAt[s.id]?.first, !n.arrivalsMinutes.isEmpty {
+                        if let n = cardLine(s) {
                             LineBadge(line: n.line)
                         } else if model.linesAt[s.id] != nil {
                             Text("No bus on its way").font(.caption2).foregroundStyle(WatchFormat.subtle).lineLimit(1)
                         }
                     }
                     Spacer(minLength: 2)
-                    if let m = model.linesAt[s.id]?.first?.arrivalsMinutes.first {
+                    if let m = cardLine(s)?.arrivalsMinutes.first {
                         Text(WatchFormat.minutes(model.minutesNow(m, at: s.id)))
-                            .font(.system(.title2, design: .rounded).weight(.bold).monospacedDigit())  // grows with the text size
+                            .font(.system(.title3, design: .rounded).weight(.bold).monospacedDigit())  // grows with the text size, but leaves the name room
                             .lineLimit(1).fixedSize()
                             .foregroundStyle(model.offline.contains(s.id) ? Color.orange : .green)  // orange: saved, not live
                             .contentTransition(.numericText(countsDown: true))
@@ -182,6 +184,18 @@ struct WatchMapHome: View {
                 .padding(10)
                 .glass(in: Self.cardShape)
         }
+    }
+
+    /// The stops with their place in the list, favourites last (drawn last, on top).
+    private var pinOrder: [(offset: Int, element: Stop)] {
+        let all = Array(stops.enumerated())
+        let fav = Set(model.favourites.map(\.id))
+        return all.filter { !fav.contains($0.element.id) } + all.filter { fav.contains($0.element.id) }
+    }
+
+    /// The bus the card shows: your favourite line's when one is coming, else the soonest.
+    private func cardLine(_ s: Stop) -> StopLine? {
+        model.ordered((model.linesAt[s.id] ?? []).filter { !$0.arrivalsMinutes.isEmpty }).first
     }
 
     /// The card's shape: a floating rounded card, as Find My's.

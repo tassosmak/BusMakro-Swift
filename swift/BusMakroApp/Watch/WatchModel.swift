@@ -50,6 +50,13 @@ final class WatchModel: NSObject, CLLocationManagerDelegate, WCSessionDelegate {
 
     /// What the iPhone last sent over WatchConnectivity (kept, so it's there at the next launch too).
     private static let phoneKey = "phoneFavourites"
+    /// Your favourite lines (from the iPhone): first at a stop, with a ★, as on the iPhone.
+    var favouriteLines: Set<String> = []
+
+    /// A stop's lines with your favourite ones first (each group soonest first, as it came).
+    func ordered(_ lines: [StopLine]) -> [StopLine] {
+        lines.filter { favouriteLines.contains($0.line) } + lines.filter { !favouriteLines.contains($0.line) }
+    }
 
     /// Favourites from the iPhone: what it sent straight over (WatchConnectivity) when there is any,
     /// else its iCloud copy.
@@ -62,6 +69,7 @@ final class WatchModel: NSObject, CLLocationManagerDelegate, WCSessionDelegate {
                         street: d["street"] as? String ?? "", latitude: lat, longitude: lon)
         }
         nicknames = phone?["nicknames"] as? [String: String] ?? cloud.dictionary(forKey: "nicknames") as? [String: String] ?? [:]
+        favouriteLines = Set(phone?["favoriteLines"] as? [String] ?? cloud.array(forKey: City.athens.key("favoriteLines")) as? [String] ?? [])
         updateComplication()
         Task { await loadLines(favourites) }  // their next buses, without waiting for a location
     }

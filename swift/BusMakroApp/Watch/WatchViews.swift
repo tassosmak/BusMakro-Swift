@@ -140,14 +140,14 @@ struct WatchStopView: View {
     var body: some View {
         Group {
             if let lines {
-                let coming = lines.filter { !$0.arrivalsMinutes.isEmpty }
+                let coming = model.ordered(lines.filter { !$0.arrivalsMinutes.isEmpty })  // favourite lines first
                 let idle = lines.filter { $0.arrivalsMinutes.isEmpty }
                 if lines.isEmpty {
                     Text("No lines stop here.").foregroundStyle(WatchFormat.subtle)
                 } else {
                     TabView {
                         ForEach(coming) { l in
-                            LinePage(line: l, minutes: { model.minutesNow($0, at: stop.id) }, saved: model.offline.contains(stop.id),
+                            LinePage(line: l, favourite: model.favouriteLines.contains(l.line), minutes: { model.minutesNow($0, at: stop.id) }, saved: model.offline.contains(stop.id),
                                      alertOn: model.hasAlert(l.line, at: stop),
                                      toggleAlert: { Task { await model.toggleAlert(l, at: stop) } })
                         }
@@ -209,6 +209,8 @@ struct StopInfo: View {
 /// background is tinted green, orange when the bus is about to come.
 struct LinePage: View {
     let line: StopLine
+    /// One of your favourite lines: a ★ by its badge.
+    var favourite = false
     /// Minutes left now (counted down from the last fetch).
     var minutes: (Int) -> Int = { $0 }
     /// No connection: the last times seen, counted down (orange, as the iPhone's not-live times).
@@ -226,6 +228,7 @@ struct LinePage: View {
         return VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 6) {
                 LineBadge(line: line.line, large: true)
+                if favourite { Image(systemName: "star.fill").font(.caption2).foregroundStyle(.yellow).accessibilityHidden(true) }
                 Text(WatchNames.place(line.name, line.nameEnglish))
                     .font(.caption2).foregroundStyle(WatchFormat.subtle).lineLimit(2)
                 Spacer(minLength: 0)
@@ -306,8 +309,8 @@ struct LineBadge: View {
 }
 
 enum WatchFormat {
-    /// "7′", or "Now" at a minute or less.
-    static func minutes(_ m: Int) -> String { m <= 1 ? String(localized: "Now") : "\(m)′" }
+    /// "7′", or "Due" at a minute or less.
+    static func minutes(_ m: Int) -> String { m <= 1 ? String(localized: "Due") : "\(m)′" }
 
     /// Live times are green, as on the iPhone (orange there means a timetable time; the Watch shows only live ones).
     static func tint(_ m: Int) -> Color { .green }

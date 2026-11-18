@@ -1,4 +1,5 @@
 #if os(iOS)
+import BusMakroKit
 import Foundation
 import WatchConnectivity
 
@@ -24,7 +25,8 @@ final class WatchSync: NSObject, WCSessionDelegate {
     /// What the Watch needs: the stops as the iPhone keeps them, and the nicknames.
     private var payload: [String: Any] {
         ["favorites": UserDefaults.standard.array(forKey: "favorites") ?? [],
-         "nicknames": UserDefaults.standard.dictionary(forKey: "nicknames") ?? [:]]
+         "nicknames": UserDefaults.standard.dictionary(forKey: "nicknames") ?? [:],
+         "favoriteLines": UserDefaults.standard.stringArray(forKey: City.athens.key("favoriteLines")) ?? []]
     }
 
     func send() {
