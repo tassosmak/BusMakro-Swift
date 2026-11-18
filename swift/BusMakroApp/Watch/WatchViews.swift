@@ -158,6 +158,12 @@ struct WatchStopView: View {
             }
         }
         .navigationTitle(model.title(stop))
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                NavigationLink { StopInfo(model: model, stop: stop) } label: { Image(systemName: "info") }
+                    .accessibilityLabel(Text("Stop details"))
+            }
+        }
         .onAppear { if lines == nil { lines = model.linesAt[stop.id] } }  // what the list already fetched, at once
         .onChange(of: model.linesAt[stop.id]) { _, l in if let l { withAnimation(.snappy) { lines = l }; failed = false } }
         .task {
@@ -167,6 +173,30 @@ struct WatchStopView: View {
                 if model.linesAt[stop.id] == nil { failed = true }
                 try? await Task.sleep(for: .seconds(15))
             }
+        }
+    }
+}
+
+/// A stop's details (behind the ⓘ): its street and stop number, which the map's card leaves out.
+struct StopInfo: View {
+    let model: WatchModel
+    let stop: Stop
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(model.title(stop)).font(.headline)
+                let street = WatchNames.place(stop.street, nil)
+                if !street.isEmpty {
+                    Label(street, systemImage: "signpost.right").font(.footnote)
+                }
+                Label(String(localized: "Stop \(stop.id)"), systemImage: "number").font(.footnote)
+                if let m = model.distance(to: stop) {
+                    Label("\(WatchFormat.distance(m)) · ~\(max(1, Int((m / 80).rounded()))) min", systemImage: "figure.walk")
+                        .font(.footnote)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 }
@@ -241,6 +271,7 @@ struct LineBadge: View {
     var body: some View {
         Text(line)
             .font(.system(large ? .body : .footnote, design: .rounded).bold())
+            .lineLimit(1).fixedSize()  // never broken over two lines ("X9 / 5")
             .foregroundStyle(.white)
             .padding(.horizontal, large ? 8 : 6).padding(.vertical, 2)
             .background(Color(red: 0.0, green: 0.36, blue: 0.85), in: RoundedRectangle(cornerRadius: large ? 8 : 6))

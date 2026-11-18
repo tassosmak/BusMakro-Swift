@@ -147,10 +147,18 @@ struct WatchMapHome: View {
                                 .fixedSize()
                         }
                     }
-                    HStack(alignment: .firstTextBaseline, spacing: 4) {
-                        Text([WatchNames.place(s.street, nil), String(localized: "Stop \(s.id)")].filter { !$0.isEmpty }.joined(separator: " · "))
-                            .font(.caption2).foregroundStyle(WatchFormat.subtle)
-                            .lineLimit(1).minimumScaleFactor(0.8)
+                    // the bus coming first (its line and the minutes, green as live times are), the walk on the right
+                    HStack(alignment: .center, spacing: 5) {
+                        if let n = model.linesAt[s.id]?.first, let m = n.arrivalsMinutes.first {
+                            LineBadge(line: n.line)
+                            Text(WatchFormat.minutes(model.minutesNow(m, at: s.id)))
+                                .font(.system(size: 17, weight: .bold, design: .rounded).monospacedDigit())
+                                .lineLimit(1).fixedSize()
+                                .foregroundStyle(Color.green)
+                                .contentTransition(.numericText(countsDown: true))
+                        } else if model.linesAt[s.id] != nil {
+                            Text("No bus on its way").font(.caption2).foregroundStyle(WatchFormat.subtle).lineLimit(1)
+                        }
                         Spacer(minLength: 2)
                         if let m = model.distance(to: s), m <= 2500 {
                             Text("~\(max(1, Int((m / 80).rounded()))) min").font(.caption2).foregroundStyle(WatchFormat.subtle).fixedSize()
