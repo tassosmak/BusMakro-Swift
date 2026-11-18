@@ -147,7 +147,7 @@ struct WatchStopView: View {
                 } else {
                     TabView {
                         ForEach(coming) { l in
-                            LinePage(line: l, minutes: { model.minutesNow($0, at: stop.id) },
+                            LinePage(line: l, minutes: { model.minutesNow($0, at: stop.id) }, saved: model.offline.contains(stop.id),
                                      alertOn: model.hasAlert(l.line, at: stop),
                                      toggleAlert: { Task { await model.toggleAlert(l, at: stop) } })
                         }
@@ -211,6 +211,8 @@ struct LinePage: View {
     let line: StopLine
     /// Minutes left now (counted down from the last fetch).
     var minutes: (Int) -> Int = { $0 }
+    /// No connection: the last times seen, counted down (orange, as the iPhone's not-live times).
+    var saved = false
     /// The bell: a tap on your wrist 2 minutes before this bus.
     var alertOn = false
     var toggleAlert: (() -> Void)? = nil
@@ -245,10 +247,13 @@ struct LinePage: View {
             Text(WatchFormat.minutes(m))
                 .font(.system(size: 76, weight: .heavy, design: .rounded).monospacedDigit())
                 .minimumScaleFactor(0.5).lineLimit(1)
-                .foregroundStyle(WatchFormat.tint(m))
+                .foregroundStyle(saved ? Color.orange : WatchFormat.tint(m))
                 .contentTransition(.numericText(countsDown: true))
             Spacer(minLength: 0)
-            if line.arrivalsMinutes.count > 1 {
+            if saved {
+                Label("No connection", systemImage: "wifi.slash")
+                    .font(.system(.footnote, design: .rounded)).foregroundStyle(WatchFormat.subtle)
+            } else if line.arrivalsMinutes.count > 1 {
                 Text(String(localized: "then \(line.arrivalsMinutes.dropFirst().prefix(2).map { "\(minutes($0))′" }.joined(separator: " · "))"))
                     .font(.system(.footnote, design: .rounded)).foregroundStyle(WatchFormat.subtle)
             }
@@ -258,7 +263,7 @@ struct LinePage: View {
         .containerBackground((m <= 1 ? Color.green.opacity(0.35) : Color.white.opacity(0.10)).gradient, for: .tabView)  // neutral like the iPhone's cards; green when due, its due highlight
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("Line \(line.line), \(WatchNames.place(line.name, line.nameEnglish))"))
-        .accessibilityValue(WatchFormat.spoken(line))
+        .accessibilityValue(saved ? Text(WatchFormat.spoken(line)) + Text(", ") + Text("No connection") : Text(WatchFormat.spoken(line)))
         .accessibilityAction(named: alertOn ? Text("Cancel the alert") : Text("Tap me 2 minutes before")) { toggleAlert?() }
     }
 }

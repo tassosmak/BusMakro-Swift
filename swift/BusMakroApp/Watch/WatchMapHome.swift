@@ -162,7 +162,7 @@ struct WatchMapHome: View {
                         Text(WatchFormat.minutes(model.minutesNow(m, at: s.id)))
                             .font(.system(size: 22, weight: .bold, design: .rounded).monospacedDigit())
                             .lineLimit(1).fixedSize()
-                            .foregroundStyle(Color.green)
+                            .foregroundStyle(model.offline.contains(s.id) ? Color.orange : .green)  // orange: saved, not live
                             .contentTransition(.numericText(countsDown: true))
                     }
                 }

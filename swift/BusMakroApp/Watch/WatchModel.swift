@@ -154,14 +154,26 @@ final class WatchModel: NSObject, CLLocationManagerDelegate, WCSessionDelegate {
     func loadLines(_ stops: [Stop]) async {
         await withTaskGroup(of: (String, [StopLine]?).self) { group in
             for s in stops { group.addTask { [self] in (s.id, try? await self.lines(at: s)) } }
-            for await (id, l) in group { if let l { linesAt[id] = l; fetchedAt[id] = .now } }
+            for await (id, l) in group {
+                if let l { linesAt[id] = l; fetchedAt[id] = .now; offline.remove(id); SavedArrivals.save(l, stopID: id) }
+                else if linesAt[id] == nil, let (l, at) = SavedArrivals.load(stopID: id) { linesAt[id] = l; fetchedAt[id] = at; offline.insert(id) }
+            }
         }
     }
 
     /// One stop's arrivals again (the stop on screen, every 15 s): its card and line pages both read it.
     func refresh(_ stop: Stop) async {
-        if let l = try? await lines(at: stop) { linesAt[stop.id] = l; fetchedAt[stop.id] = .now; rescheduleAlerts(stop) }
+        if let l = try? await lines(at: stop) {
+            linesAt[stop.id] = l; fetchedAt[stop.id] = .now; offline.remove(stop.id); rescheduleAlerts(stop)
+            SavedArrivals.save(l, stopID: stop.id)
+        } else if let (l, at) = SavedArrivals.load(stopID: stop.id), fetchedAt[stop.id] == nil || offline.contains(stop.id) || Date.now.timeIntervalSince(fetchedAt[stop.id]!) > 60 {
+            // no connection (neither the Watch's nor the iPhone's): the last times seen, counting down
+            linesAt[stop.id] = l; fetchedAt[stop.id] = at; offline.insert(stop.id)
+        }
     }
+
+    /// Stops showing saved times (no connection), not live ones: drawn orange, "No connection" under them.
+    private(set) var offline: Set<String> = []
 
     // MARK: "Tap me when the bus is close"
 
@@ -280,4 +292,31 @@ struct WatchBus: Identifiable, Equatable, Sendable {
     let line: String
     let latitude: Double
     let longitude: Double
+}
+
+/// The last arrivals fetched at each stop, kept on the Watch for when there's no connection: shown
+/// counted down from when they were fetched (for up to an hour).
+enum SavedArrivals {
+    private struct Line: Codable { let line, name, nameEnglish, lineCode: String; let minutes: [Int] }
+    private struct Entry: Codable { let at: Date; let lines: [Line] }
+    private static var file: URL { URL.cachesDirectory.appendingPathComponent("savedArrivals.json") }
+    private static func all() -> [String: Entry] {
+        (try? Data(contentsOf: file)).flatMap { try? JSONDecoder().decode([String: Entry].self, from: $0) } ?? [:]
+    }
+
+    static func save(_ lines: [StopLine], stopID: String) {
+        var a = all().filter { Date.now.timeIntervalSince($0.value.at) < 3600 }
+        a[stopID] = Entry(at: .now, lines: lines.map { Line(line: $0.line, name: $0.name, nameEnglish: $0.nameEnglish, lineCode: $0.lineCode, minutes: $0.arrivalsMinutes) })
+        if let d = try? JSONEncoder().encode(a) { try? d.write(to: file, options: .atomic) }
+    }
+
+    /// The saved lines and when they were fetched, nil when there are none or they're over an hour old.
+    static func load(stopID: String) -> ([StopLine], Date)? {
+        guard let e = all()[stopID], Date.now.timeIntervalSince(e.at) < 3600 else { return nil }
+        let gone = Int(Date.now.timeIntervalSince(e.at) / 60)
+        let lines = e.lines.map { StopLine(line: $0.line, name: $0.name, nameEnglish: $0.nameEnglish, lineCode: $0.lineCode,
+                                           routeCodes: [], arrivalsMinutes: $0.minutes.filter { $0 > gone }, vehicles: []) }
+            .sorted { ($0.arrivalsMinutes.first ?? .max) < ($1.arrivalsMinutes.first ?? .max) }
+        return (lines, e.at)
+    }
 }
