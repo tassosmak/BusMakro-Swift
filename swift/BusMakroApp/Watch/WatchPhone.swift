@@ -38,12 +38,19 @@ extension WatchModel {
     func tellPhone(_ m: [String: Any]) {
         let s = WCSession.default
         guard s.activationState == .activated else { return }
-        if s.isReachable { s.sendMessage(m, replyHandler: nil) { _ in s.transferUserInfo(m) } } else { s.transferUserInfo(m) }
+        // a message wakes BusMakro on the iPhone in the background (a queued transfer waits for it to open):
+        // tried first whatever isReachable says, the queue only if it fails
+        s.sendMessage(m, replyHandler: nil) { _ in s.transferUserInfo(m) }
+    }
+
+    /// At launch: everything from the iPhone now (the application context can take minutes to arrive).
+    func helloPhone() async {
+        if let r = await askPhone(["op": "hello"], timeout: 10), r["favorites"] != nil { take(r) }
     }
 
     /// Ask the iPhone and wait for its answer (nil if it doesn't answer within `timeout` seconds).
     nonisolated func askPhone(_ m: [String: Any], timeout: Double = 8) async -> [String: Any]? {
-        guard WCSession.default.activationState == .activated, WCSession.default.isReachable else { return nil }
+        guard WCSession.default.activationState == .activated else { return nil }  // not isReachable: the message itself wakes the iPhone app
         return await withCheckedContinuation { (c: CheckedContinuation<[String: Any]?, Never>) in
             let once = Once(c)
             WCSession.default.sendMessage(m, replyHandler: { once.resume($0) }, errorHandler: { _ in once.resume(nil) })
@@ -75,7 +82,7 @@ extension WatchModel {
     /// A stop's lines, soonest first: the iPhone fetches them when it's reachable (the Watch's radio
     /// stays off; idle lines get the timetable's next bus too); otherwise the Watch asks OASA itself.
     nonisolated func fetch(_ stop: Stop) async throws -> [StopLine] {
-        if let r = await askPhone(["op": "fetch", "stop": stop.id], timeout: 6), r["ok"] as? Bool == true,
+        if WCSession.default.isReachable, let r = await askPhone(["op": "fetch", "stop": stop.id], timeout: 4), r["ok"] as? Bool == true,
            let raw = r["lines"] as? [[String: Any]] {
             let lines = raw.compactMap { d -> StopLine? in
                 guard let line = d["line"] as? String else { return nil }
@@ -119,7 +126,7 @@ extension WatchModel {
         var m: [String: Any] = ["op": "plan", "lat": u.latitude, "lon": u.longitude]
         if let place { m["place"] = place }
         if let trip { m["trip"] = trip }
-        guard let r = await askPhone(m, timeout: 15), let t = r["text"] as? String else {
+        guard let r = await askPhone(m, timeout: 30), let t = r["text"] as? String else {
             return String(localized: "Your iPhone plans the trip: keep it nearby, with BusMakro installed.")
         }
         return t

@@ -19,7 +19,7 @@ import WatchConnectivity
 /// - a stop's arrivals (the iPhone fetches them, which saves the Watch's battery);
 /// - a trip to Home, Work or a saved trip, planned from where the Watch is.
 @MainActor
-final class WatchSync: NSObject, @preconcurrency WCSessionDelegate {
+final class WatchSync: NSObject, WCSessionDelegate {
     static let shared = WatchSync()
     private var lastSent: NSDictionary?
     /// The app's state (alerts, the followed trip), set when the main view appears.
@@ -77,6 +77,8 @@ final class WatchSync: NSObject, @preconcurrency WCSessionDelegate {
         let p = payload as NSDictionary
         guard p != lastSent else { return }  // UserDefaults changes for many reasons: send only when ours did
         do { try s.updateApplicationContext(payload); lastSent = p } catch { print("Watch sync failed: \(error)") }
+        // the Watch app open now: straight to it as well (the context arrives when watchOS chooses)
+        if s.isReachable { s.sendMessage(payload, replyHandler: nil, errorHandler: nil) }
     }
 
     /// "Open on Watch": the stop opens in BusMakro on the Watch (now if it's open, else at its next launch).
@@ -122,14 +124,20 @@ final class WatchSync: NSObject, @preconcurrency WCSessionDelegate {
 
     // MARK: From the Watch
 
-    func session(_ session: WCSession, didReceiveMessage message: [String: Any], replyHandler: @escaping ([String: Any]) -> Void) {
-        Task { replyHandler(await handle(message)) }
+    // WatchConnectivity calls these on its own queue: each hops to the main actor (the class is @MainActor;
+    // answering there straight from the delegate crashed the app, woken in the background, so the Watch
+    // never got its reply: "Your iPhone plans the trip…")
+    nonisolated func session(_ session: WCSession, didReceiveMessage message: [String: Any], replyHandler: @escaping ([String: Any]) -> Void) {
+        let m = message
+        Task { @MainActor in replyHandler(await self.handle(m)) }
     }
-    func session(_ session: WCSession, didReceiveMessage message: [String: Any]) {
-        Task { _ = await handle(message) }
+    nonisolated func session(_ session: WCSession, didReceiveMessage message: [String: Any]) {
+        let m = message
+        Task { @MainActor in _ = await self.handle(m) }
     }
-    func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any] = [:]) {
-        Task { _ = await handle(userInfo) }
+    nonisolated func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any] = [:]) {
+        let m = userInfo
+        Task { @MainActor in _ = await self.handle(m) }
     }
 
     private func handle(_ m: [String: Any]) async -> [String: Any] {
@@ -161,6 +169,8 @@ final class WatchSync: NSObject, @preconcurrency WCSessionDelegate {
             return ["ok": true, "lines": out]
         case "plan":
             return ["text": await plan(m)]
+        case "hello":
+            return payload  // the Watch just opened: everything now, not when iOS gets round to the context
         default: break
         }
         send()
@@ -178,7 +188,8 @@ final class WatchSync: NSObject, @preconcurrency WCSessionDelegate {
         guard let index = StopIndex.cached() else { return String(localized: "Open BusMakro on your iPhone once first, so it can learn the stops.") }
         let planner = TripPlanner(index: index, rail: Rail.shared)
         let from = TripPlanner.Place(name: String(localized: "My Location"), lat: lat, lon: lon)
-        let trips = await Model.refine(planner.plan(from: from, to: to, limit: 3))
+        let rough = await Task.detached { planner.plan(from: from, to: to, limit: 3) }.value  // off the main thread
+        let trips = await Model.refine(rough)
         guard let best = trips.first else { return String(localized: "No trip found to \(name).") }
         let arrive = Date().addingTimeInterval(Double(best.minutes) * 60).formatted(date: .omitted, time: .shortened)
         guard let i = best.legs.firstIndex(where: { $0.mode != .walk }) else { return String(localized: "Walk: about \(best.minutes) min, there by \(arrive).") }
@@ -193,10 +204,14 @@ final class WatchSync: NSObject, @preconcurrency WCSessionDelegate {
                     street: d["street"] as? String ?? "", latitude: lat, longitude: lon)
     }
 
-    func session(_ session: WCSession, activationDidCompleteWith state: WCSessionActivationState, error: Error?) { send() }
-    func sessionDidBecomeInactive(_ session: WCSession) {}
-    func sessionDidDeactivate(_ session: WCSession) { session.activate() }  // a new Watch paired: talk to it
-    func sessionWatchStateDidChange(_ session: WCSession) { lastSent = nil; send() }
+    nonisolated func session(_ session: WCSession, activationDidCompleteWith state: WCSessionActivationState, error: Error?) {
+        Task { @MainActor in self.send() }
+    }
+    nonisolated func sessionDidBecomeInactive(_ session: WCSession) {}
+    nonisolated func sessionDidDeactivate(_ session: WCSession) { session.activate() }  // a new Watch paired: talk to it
+    nonisolated func sessionWatchStateDidChange(_ session: WCSession) { Task { @MainActor in self.lastSent = nil; self.send() } }
+    // the Watch app opened: what changed since, straight over
+    nonisolated func sessionReachabilityDidChange(_ session: WCSession) { Task { @MainActor in if session.isReachable { self.lastSent = nil; self.send() } } }
 }
 
 extension Model {

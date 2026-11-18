@@ -112,7 +112,10 @@ final class WatchModel: NSObject, CLLocationManagerDelegate, WCSessionDelegate {
 
     nonisolated func session(_ session: WCSession, activationDidCompleteWith state: WCSessionActivationState, error: Error?) {
         let context = session.receivedApplicationContext  // what came while the app wasn't running
-        if !context.isEmpty { Task { @MainActor in self.take(context) } }
+        Task { @MainActor in
+            if !context.isEmpty { self.take(context) }
+            await self.helloPhone()  // then the latest, straight from the iPhone
+        }
     }
 
     nonisolated func session(_ session: WCSession, didReceiveApplicationContext context: [String: Any]) {
@@ -127,7 +130,7 @@ final class WatchModel: NSObject, CLLocationManagerDelegate, WCSessionDelegate {
         Task { @MainActor in self.take(userInfo) }
     }
 
-    private func take(_ context: [String: Any]) {
+    func take(_ context: [String: Any]) {
         if context["op"] as? String == "open" {  // "Open on Apple Watch": not a new state, a stop to show
             if let d = context["stop"] as? [String: Any] { pendingOpen = Self.stop(d) }
             return
@@ -239,7 +242,7 @@ final class WatchModel: NSObject, CLLocationManagerDelegate, WCSessionDelegate {
             return
         }
         // the iPhone nearby: it follows the bus itself (its alert counts stops and reaches the Watch too)
-        if WCSession.default.isReachable, let bus = line.vehicles.first {
+        if WCSession.default.activationState == .activated, WCSession.default.isCompanionAppInstalled, let bus = line.vehicles.first {
             phoneAlerts[key] = bus
             tellPhone(["op": "alert", "on": true, "bus": bus, "line": line.line, "stop": stop.id, "stopName": title(stop)])
             return
