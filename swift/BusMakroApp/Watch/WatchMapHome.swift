@@ -100,7 +100,7 @@ struct WatchMapHome: View {
                         .accessibilityAction { showList = true }
                 }
                 .padding(.horizontal, 8)
-                .padding(.top, -5)  // the button centred on the clock
+                .padding(.top, -6)  // the button centred on the clock
                 .ignoresSafeArea(edges: [.top, .bottom])  // the button up beside the clock, the card and its pull bar low, as Find My
             }
             .toolbar(.hidden, for: .navigationBar)
@@ -250,10 +250,10 @@ struct RoundButton: View {
 
     var body: some View {
         Button(action: action) {
-            Image(systemName: symbol).font(.system(size: 15, weight: .semibold))
-                .frame(width: 38, height: 38)
+            Image(systemName: symbol).font(.system(size: 13, weight: .semibold))
+                .frame(width: 30, height: 30)  // small enough to sit inside the screen's rounded corner
                 .background(.ultraThinMaterial, in: Circle())
-                .padding(5).contentShape(Rectangle())  // 48 pt to hit (36 was easy to miss)
+                .padding(9).contentShape(Rectangle())  // still 48 pt to hit (36 was easy to miss)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(Text(label))
