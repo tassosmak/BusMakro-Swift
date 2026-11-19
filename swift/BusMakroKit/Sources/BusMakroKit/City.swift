@@ -60,9 +60,15 @@ public enum City: String, Sendable {
     public func stopLines(_ stopID: String) async throws -> [StopLine] {
         switch self {
         case .athens: try await OASAClient().stopLines(stopID: stopID)
-        case .thessaloniki: try await ThessClient().stopLines(stopID: stopID)
+        case .thessaloniki: try await Self.thessStopLines(stopID)
         case .citybus: try await CityBusClient.shared.stopLines(stopID: stopID, names: [:])
         }
+    }
+
+    /// Thessaloniki's arrivals: OSETH's own (its website's live data) first, staseis-rt if that fails.
+    public static func thessStopLines(_ stopID: String, names: [String: LineSummary] = [:]) async throws -> [StopLine] {
+        if let l = try? await OSETHLive.shared.stopLines(stopID: stopID), !l.isEmpty { return l }
+        return try await ThessClient().stopLines(stopID: stopID, names: names)
     }
 
     public func contains(_ lat: Double, _ lon: Double) -> Bool { Geo.distance(lat, lon, center.lat, center.lon) < 45_000 }

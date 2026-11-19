@@ -161,7 +161,7 @@ final class Model: NSObject, CLLocationManagerDelegate {
     nonisolated static func stopLines(_ stopID: String, names: [String: LineSummary] = [:]) async throws -> [StopLine] {
         switch City.current {
         case .athens: try await OASAClient().stopLines(stopID: stopID)
-        case .thessaloniki: try await ThessClient().stopLines(stopID: stopID, names: names)
+        case .thessaloniki: try await City.thessStopLines(stopID, names: names)
         case .citybus: try await CityBusClient.shared.stopLines(stopID: stopID, names: names)
         }
     }

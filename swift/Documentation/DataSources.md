@@ -37,7 +37,8 @@ back to OASA's own route and positions (`OASABackup`).
 | Source | What | Code |
 |---|---|---|
 | **OSETH's open GTFS** (data.gov.gr, dataset `42c9a7da-…`) | Lines, routes and shapes, stops, timetables: the newest release (about every two weeks) found through data.gov.gr's CKAN API, downloaded once (~9 MB) and built on the phone into a file per line; looked for again daily. A release whose dates have passed gives the timetable by the same weekday | `OSETHData` |
-| **staseis-rt for Thessaloniki** | Live buses and arrivals with delays (from OASTH's telematics, which needs a key we don't have); the fixed data only as a fallback when OSETH's can't be had | `TransitClient`, `ThessClient` |
+| **OSETH's live data** (`oseth.com.gr/{el\|en}/telematics-api`) | Live arrivals at a stop (each trip's minutes and bus) and each line's buses: what OSETH's passenger pages and the OSETH Bus app show. No key, but not a documented API: asked gently (a stop reused for 10 s, the route list for a day, a BusMakro User-Agent) | `OSETHLive` |
+| **staseis-rt for Thessaloniki** | The fallback when OSETH's live data or its GTFS can't be had | `TransitClient`, `ThessClient` |
 | **OSETH** (oseth.com.gr) | Service notices (announcement pages, Greek and English); fares from its FAQ | `OSETHNotices`, `TripFare.thessaloniki` |
 | **OpenStreetMap** | Metro lines 1 and 2 (tracks and stations), entrances, lifts, stop accessibility | `tools/thess_metro.py`, `tools/station_exits.py --thessaloniki` |
 | **THEMA announcements** | Metro hours and frequency (no timetable is published) | `ThessMetro` |

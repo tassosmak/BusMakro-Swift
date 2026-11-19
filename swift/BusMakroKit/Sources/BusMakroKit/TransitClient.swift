@@ -52,6 +52,8 @@ public struct TransitClient: Sendable {
         if City.current.isCityBus { return await CityBusClient.shared.live(line: line) }
         // another city: its feed alone (OASA is Athens)
         if !City.current.isAthens {
+            // Thessaloniki: OSETH's own live buses first (its website's data), staseis-rt if that fails
+            if City.current == .thessaloniki, let l = try? await OSETHLive.shared.live(line: line) { return l }
             let live = try await get(Self.live.appendingPathComponent("v1/lines").appendingPathComponent(line), as: LineLive.self)
             return LineLive(line: line, vehicles: OASAClient.once(live.vehicles))
         }
