@@ -167,6 +167,8 @@ struct ContentView: View {
             // first fix only: centre on you and list the stops around you (later fixes don't move the map)
             guard let c = model.userLocation, model.screen == .home, !model.centredOnUser else { return }
             model.centredOnUser = true
+            // the first launch: the city you're in (Thessaloniki), once; the screen comes up anew for it
+            CitySwitch.shared.pick(for: c)
             // far from the city shown (Thessaloniki tried from Athens): stay on the city, its stops listed
             guard City.current.contains(c.latitude, c.longitude) else { return }
             withAnimation { camera = .region(MKCoordinateRegion(center: c, span: MKCoordinateSpan(latitudeDelta: 0.008, longitudeDelta: 0.008))) }

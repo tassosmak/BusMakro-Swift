@@ -674,8 +674,8 @@ struct PlaceSearch: View {
 final class PlaceCompleter: NSObject, MKLocalSearchCompleterDelegate {
     var results: [MKLocalSearchCompletion] = []
     private let completer = MKLocalSearchCompleter()
-    static let athens = MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: City.current.center.lat, longitude: City.current.center.lon),
-                                           span: MKCoordinateSpan(latitudeDelta: 0.5, longitudeDelta: 0.5))
+    static var athens: MKCoordinateRegion { MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: City.current.center.lat, longitude: City.current.center.lon),
+                                           span: MKCoordinateSpan(latitudeDelta: 0.5, longitudeDelta: 0.5)) }  // the city shown's
 
     override init() {
         super.init()

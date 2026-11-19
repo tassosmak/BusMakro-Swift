@@ -30,6 +30,9 @@ final class CloudSync {
         }
     }
 
+    /// The city switched: its own lists, brought together with iCloud's.
+    func cityChanged() { for k in keys { merge(k) } }
+
     private func stamp(_ k: String) -> String { k + "#t" }
 
     /// One key at launch: the newer side wins (a device that never synced takes the cloud's).

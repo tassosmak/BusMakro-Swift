@@ -157,7 +157,7 @@ final class Model: NSObject, CLLocationManagerDelegate {
         }
     }
 
-    /// A stop's lines and next buses, from the city's source (OASA in Athens, staseis-rt elsewhere).
+    /// A stop's lines and next buses, from the city's source (OASA in Athens, staseis-rt in Thessaloniki, citybus.gr elsewhere).
     nonisolated static func stopLines(_ stopID: String, names: [String: LineSummary] = [:]) async throws -> [StopLine] {
         switch City.current {
         case .athens: try await OASAClient().stopLines(stopID: stopID)

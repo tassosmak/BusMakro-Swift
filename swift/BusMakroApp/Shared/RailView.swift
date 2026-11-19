@@ -9,7 +9,7 @@ import SwiftUI
 extension Rail {
     /// The newest timetable the phone has: the one shipped with the app (Rail.json, from
     /// tools/build_rail.py), or a later one downloaded by `refresh()`.
-    static let shared: Rail? = {
+    static var shared: Rail? { CityMemo.value("rail") {  // per city: a switch of city loads the new one's
         // Thessaloniki: its metro's lines and stations (tools/thess_metro.py), no timetable
         guard City.current.isAthens else {
             guard City.current == .thessaloniki else { return nil }  // citybus.gr cities: buses only
@@ -21,7 +21,7 @@ extension Rail {
         let saved = (try? Data(contentsOf: savedURL)).flatMap { try? Rail.load($0) }
         guard let saved, newer(saved, than: shipped) else { return shipped }
         return saved
-    }()
+    } }
 
     /// Rebuilt from STASY's feed every week by a GitHub Action and published with the website.
     private static let remote = URL(string: "https://tassosmak.github.io/BusMakro-Swift/rail.json")!
@@ -295,14 +295,14 @@ struct TrainCard: View {
 /// feed has no shapes, and straight lines between tram stops cut across buildings and parks.
 /// The metro stays straight between stations (it runs underground).
 enum RailShapes {
-    static let all: [String: [CLLocationCoordinate2D]] = {
+    static var all: [String: [CLLocationCoordinate2D]] { CityMemo.value("railShapes") {  // per city: a switch of city loads the new one's
         // Thessaloniki: its metro's tracks, from the same file as its stations
         if City.current == .thessaloniki { return Dictionary(Suburban.load("ThessMetro").map { ($0.id, $0.coordinates) }, uniquingKeysWith: { a, _ in a }) }
         guard let url = Bundle.main.url(forResource: "RailShapes", withExtension: "json"),
               let data = try? Data(contentsOf: url),
               let raw = try? JSONDecoder().decode([String: [[Double]]].self, from: data) else { return [:] }
         return raw.mapValues { $0.compactMap { $0.count == 2 ? CLLocationCoordinate2D(latitude: $0[0], longitude: $0[1]) : nil } }
-    }()
+    } }
 }
 
 /// The metro and tram lines on the map: trams along their tracks, the metro straight between stations.

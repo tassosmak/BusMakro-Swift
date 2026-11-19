@@ -14,7 +14,7 @@ struct BusMakroApp: App {
     init() {
         // first, before anything loads: which city's buses (an experiment, Debug only)
         CityBus.slug = UserDefaults.standard.string(forKey: "citybusCity") ?? "patra"
-        City.current = Flags.on(.citybus) ? .citybus : Flags.on(.thessaloniki) ? .thessaloniki : .athens
+        City.current = CitySwitch.chosen  // Athens, or the city you chose (Settings) or were in at the first launch
         Movement.feedGliding = Flags.on(.feedGliding)
         CloudSync.shared.start()  // favourites on all your devices (iCloud)
         #if os(iOS)
@@ -32,6 +32,7 @@ struct BusMakroApp: App {
     var body: some Scene {
         WindowGroup {
             ContentView()
+                .id(CitySwitch.shared.city)  // another city: the whole screen (and its Model) anew for it
                 // the accessibility audit (UI tests): no animations, so it never measures a row mid-fade
                 .transaction { if Style.auditSolid { $0.disablesAnimations = true } }
         }  // follows Text Size all the way, Accessibility sizes included (the map's buttons cap their own)

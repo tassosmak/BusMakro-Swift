@@ -22,6 +22,15 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
+                if CitySwitch.shared.choices.count > 1 {
+                    Section {
+                        Picker("City", selection: Binding(get: { CitySwitch.shared.city }, set: { c in dismiss(); CitySwitch.shared.switchTo(c) })) {
+                            ForEach(CitySwitch.shared.choices, id: \.self) { c in Text(c.title).tag(c) }
+                        }
+                    } footer: {
+                        Text("Its own favourites, recent stops and saved trips. Chosen by itself the first time, from where you are.")
+                    }
+                }
                 Section("General") {
                     // iPhone apps follow iOS's own per-app language setting
                     Button("Language") { openSettings() }
@@ -80,7 +89,7 @@ struct SettingsView: View {
                 } footer: {
                     Text(City.current.isCityBus ? "Stops, lines, live arrivals, bus positions and timetables from citybus.gr (an experiment, Debug builds only). BusMakro is an independent app, not affiliated with citybus.gr or the city's bus company." : City.current.isAthens
                          ? "Arrivals, routes and timetables from OASA's telematics; metro and tram timetables from STASY (data.gov.gr); live bus positions via the open-source athens-transit-rt project. BusMakro is an independent app, not affiliated with OASA or STASY."
-                         : "Arrivals, routes, timetables and live buses from OASTH via the open-source staseis-rt project; notices and fares from OSETH; metro stations, tracks and accessibility © OpenStreetMap contributors. BusMakro is an independent app, not affiliated with OASTH, OSETH or THEMA.")
+                         : "Lines, routes, stops and timetables from OSETH's open data (data.gov.gr); live buses and arrivals from OASTH via the open-source staseis-rt project; notices and fares from OSETH; metro stations, tracks and accessibility © OpenStreetMap contributors. BusMakro is an independent app, not affiliated with OASTH, OSETH or THEMA.")
                 }
             }
             .sheet(item: $picking) { k in

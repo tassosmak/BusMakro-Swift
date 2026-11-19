@@ -33,7 +33,7 @@ struct SideMenu: View {
                         .clipShape(RoundedRectangle(cornerRadius: Style.controlRadius, style: .continuous))
                     VStack(alignment: .leading, spacing: 2) {
                         Text("BusMakro").font(.scaled(22, .bold, design: .rounded))
-                        Text("Athens buses, live").font(.scaled(13)).foregroundStyle(.secondary)
+                        Text(City.current == .thessaloniki ? "Thessaloniki buses, live" : "Athens buses, live").font(.scaled(13)).foregroundStyle(.secondary)
                         Text(version).font(.scaled(11)).foregroundStyle(.subtle)
                     }
                 }
@@ -68,7 +68,7 @@ struct SideMenu: View {
                 Spacer()
                 Text(City.current.isCityBus ? "Data: citybus.gr (experiment). Unofficial app." : City.current.isAthens
                      ? "Data: OASA and STASY; live positions via athens-transit-rt. Unofficial app, not affiliated with OASA or STASY."
-                     : "Data: OASTH via staseis-rt; metro and accessibility © OpenStreetMap contributors. Unofficial app, not affiliated with OASTH or THEMA.")
+                     : "Data: lines, stops and timetables from OSETH (data.gov.gr); live buses from OASTH via staseis-rt; metro and accessibility © OpenStreetMap contributors. Unofficial app, not affiliated with OASTH, OSETH or THEMA.")
                     .font(.scaled(11)).foregroundStyle(.tertiary).padding(.bottom, 30)
             }
             .padding(.horizontal, 22)

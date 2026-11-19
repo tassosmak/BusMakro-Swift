@@ -7,10 +7,19 @@ enum ArrivalCache {
     struct Line: Codable { let line, name, nameEnglish: String; let minutes: [Int] }
     struct Entry: Codable { let at: Date; let lines: [Line] }
     private static var key: String { City.current.key("arrivalCache") }
-    private static var all: [String: Entry] = {
-        guard let d = UserDefaults.standard.data(forKey: key) else { return [:] }
-        return (try? JSONDecoder().decode([String: Entry].self, from: d)) ?? [:]
-    }()
+    /// This city's stops (read again when the city switches).
+    private static var all: [String: Entry] {
+        get {
+            if loadedFor != City.current {
+                loaded = UserDefaults.standard.data(forKey: key).flatMap { try? JSONDecoder().decode([String: Entry].self, from: $0) } ?? [:]
+                loadedFor = City.current
+            }
+            return loaded
+        }
+        set { loaded = newValue; loadedFor = City.current }
+    }
+    nonisolated(unsafe) private static var loaded: [String: Entry] = [:]
+    nonisolated(unsafe) private static var loadedFor: City?
 
     static func save(stop: String, _ lines: [StopLine]) {
         // an answer without a single time doesn't replace one that had times (it says nothing new, and

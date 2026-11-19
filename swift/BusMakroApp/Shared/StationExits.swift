@@ -21,11 +21,11 @@ struct StationExit: Decodable, Hashable, Identifiable {
 
     enum CodingKeys: String, CodingKey { case name, nameEnglish = "name_en", lat, lon, stepFree = "step_free" }
 
-    static let all: [String: [StationExit]] = {
+    static var all: [String: [StationExit]] { CityMemo.value("stationExits") {  // per city: a switch of city loads the new one's
         guard let url = Bundle.main.url(forResource: (City.current == .thessaloniki ? "Thess" : City.current.isAthens ? "" : "None") + "StationExits", withExtension: "json"),
               let data = try? Data(contentsOf: url) else { return [:] }
         return (try? JSONDecoder().decode([String: [StationExit]].self, from: data)) ?? [:]
-    }()
+    } }
 
     static func at(_ station: String) -> [StationExit] { Flags.on(.stationExits) ? all[station] ?? [] : [] }
 }
@@ -125,11 +125,11 @@ struct StationLift: Decodable, Hashable, Identifiable {
 
     enum CodingKeys: String, CodingKey { case name, nameEnglish = "name_en", lat, lon, level }
 
-    static let all: [String: [StationLift]] = {
+    static var all: [String: [StationLift]] { CityMemo.value("stationLifts") {  // per city: a switch of city loads the new one's
         guard let url = Bundle.main.url(forResource: (City.current == .thessaloniki ? "Thess" : City.current.isAthens ? "" : "None") + "StationLifts", withExtension: "json"),
               let data = try? Data(contentsOf: url) else { return [:] }
         return (try? JSONDecoder().decode([String: [StationLift]].self, from: data)) ?? [:]
-    }()
+    } }
 
     static func at(_ station: String) -> [StationLift] { Flags.on(.stationExits) ? all[station] ?? [] : [] }
 
@@ -161,11 +161,11 @@ struct StopAccess {
         }
     }
 
-    private static let file: File? = {
+    private static var file: File? { CityMemo.value("stopAccess") {  // per city: a switch of city loads the new one's
         guard let url = Bundle.main.url(forResource: (City.current == .thessaloniki ? "Thess" : City.current.isAthens ? "" : "None") + "StopAccess", withExtension: "json"),
               let data = try? Data(contentsOf: url) else { return nil }
         return try? JSONDecoder().decode(File.self, from: data)
-    }()
+    } }
 
     /// By the stop's number, else the OpenStreetMap stop within 20 m of it.
     static func of(_ stop: Stop) -> StopAccess {
