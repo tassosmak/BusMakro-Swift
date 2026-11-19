@@ -1,8 +1,8 @@
 import Foundation
 
 /// A line's static data (`static/v1/lines/{id}.json`): its route variants and their stops.
-public struct LineDetail: Sendable, Decodable {
-    public struct Variant: Sendable, Decodable, Identifiable {
+public struct LineDetail: Sendable, Codable {
+    public struct Variant: Sendable, Codable, Identifiable {
         public var id: String { "" }
         public let headsign: String
         /// The route on the roads, as [latitude, longitude] pairs.
@@ -13,7 +13,7 @@ public struct LineDetail: Sendable, Decodable {
             self.headsign = headsign; self.shape = shape; self.stops = stops
         }
     }
-    public struct StopInfo: Sendable, Decodable, Hashable {
+    public struct StopInfo: Sendable, Codable, Hashable {
         public let name: String
         public let lat: Double
         public let lon: Double
@@ -167,6 +167,8 @@ extension TransitClient {
     /// From athens-transit-rt's static data, or OASA's own when that fails or lacks the line (Χ25).
     public func detail(line: String) async throws -> LineDetail {
         if City.current.isCityBus { return try await CityBusClient.shared.detail(line: line) }
+        // Thessaloniki: the route, stops and shape from OSETH's GTFS (staseis-rt as the fallback)
+        if City.current == .thessaloniki, let d = await OSETHData.shared.detail(line: line) { return d }
         // saved on the phone for a day: a line opens at once the second time (routes rarely change)
         let saved = City.current.caches.appendingPathComponent("lines", isDirectory: true)
         let file = saved.appendingPathComponent("\(line.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? line).json")

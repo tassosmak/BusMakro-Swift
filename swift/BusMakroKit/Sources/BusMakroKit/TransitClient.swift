@@ -24,6 +24,8 @@ public struct TransitClient: Sendable {
     /// OASA's list alone when the static one can't be had.
     public func lines() async throws -> [LineSummary] {
         if City.current.isCityBus { return try await CityBusClient.shared.lines() }
+        // Thessaloniki: OSETH's own open data (data.gov.gr) first, staseis-rt if it can't be had
+        if City.current == .thessaloniki, let l = await OSETHData.shared.lines(), !l.isEmpty { return l }
         struct Wrapper: Decodable { let lines: [LineSummary] }
         async let main = try? get(Self.staticBase.appendingPathComponent("lines.json"), as: Wrapper.self).lines
         async let backup = City.current.isAthens ? try? OASAClient().lineList() : nil

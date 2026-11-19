@@ -1,8 +1,8 @@
 import Foundation
 
 /// Which city's buses the app shows. Athens is the app; Thessaloniki is an experiment behind a
-/// Debug feature flag, from the staseis-rt instance for Thessaloniki (same author and data format
-/// as the Athens live feed: OASTH telematics, OSETH, and OASTH's GTFS).
+/// Debug feature flag: its lines, routes, stops and timetables from OSETH's open GTFS on data.gov.gr
+/// (OSETHData), its live buses and arrivals from the staseis-rt instance for Thessaloniki.
 public enum City: String, Sendable {
     case athens, thessaloniki
     /// Another Greek city's urban buses from citybus.gr (which one: CityBus.slug). An experiment.
@@ -62,8 +62,8 @@ public enum City: String, Sendable {
     }
 }
 
-/// Thessaloniki's stops and timetables, from the staseis-rt instance (its arrivals are worked out
-/// there from the live buses and the timetable, with delays).
+/// Thessaloniki's arrivals, from the staseis-rt instance (worked out there from OASTH's live buses and
+/// the timetable, with delays); its timetables from OSETH's open GTFS (OSETHData), staseis-rt as the fallback.
 public struct ThessClient: Sendable {
     let session: URLSession
     public init(session: URLSession = .shared) { self.session = session }
@@ -141,6 +141,8 @@ public struct ThessClient: Sendable {
 
     /// A line's timetable on a day (today by default), as one Timetable: departures each way.
     public func timetable(line: String, on day: Date = Date()) async throws -> [Timetable] {
+        // OSETH's own GTFS first (its dates past, the same weekday from it); staseis-rt if it can't be had
+        if let t = await OSETHData.shared.timetable(line: line, on: day), !t.isEmpty { return t }
         let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd"; f.timeZone = OASAClient.athens
         let a = try JSONDecoder().decode(ScheduleAnswer.self,
                                          from: try await get("v1/lines/\(line)/schedule", query: [URLQueryItem(name: "date", value: f.string(from: day))]))
