@@ -13,6 +13,8 @@ final class StopScreen {
     var buses: [(vehicle: Vehicle, line: String)] = []
     /// Lines whose next bus OASA predicts isn't on the live map: it may never come (a "ghost").
     var unseen: Set<String> = []
+    /// How many refreshes in a row each line's next bus has been missing from the feed.
+    @ObservationIgnored var missingStreak: [String: Int] = [:]
     /// "Was this right?": the bus that just came, while you were waiting here (asked once).
     var askAbout: (line: String, vehicle: String, shown: Int?)?
     /// The buses due here at the last refresh (vehicle → line), and what each said when you opened the stop.
@@ -117,13 +119,22 @@ extension Model {
                     // nil: the feed couldn't be had (then nothing is said about ghosts)
                     guard let live = (try? await transit.live(line: l.line))?.vehicles else { return ([], nil) }
                     let found = live.filter { l.vehicles.contains($0.id) }.map { ($0, l.line) }
-                    // the soonest bus OASA predicts, nowhere on a feed that has the line's other buses
-                    let ghost = !live.isEmpty && !live.contains { $0.id == l.vehicles.first } && (l.arrivalsMinutes.first ?? 0) > 2
+                    // the soonest bus OASA predicts missing from the feed, counted only when it should be on
+                    // the road by now (due in 3 to 15 minutes: further off it may not have left its
+                    // terminus) and the feed does have another of the buses OASA predicts here (so the
+                    // two name buses the same way; for many lines they don't, and it showed everywhere)
+                    let m = l.arrivalsMinutes.first ?? 0
+                    let comparable = l.vehicles.dropFirst().contains { v in live.contains { $0.id == v } }
+                    let ghost = comparable && (3...15).contains(m) && !live.contains { $0.id == l.vehicles.first }
                     return (found, ghost ? l.line : nil)
                 }
             }
             for await (found, ghost) in group { out += found; if let ghost { unseen.insert(ghost) } }
         }
+        // only after two refreshes in a row (one gap in the feed isn't a ghost)
+        let s = stopScreen
+        for l in lines { s.missingStreak[l.line] = unseen.contains(l.line) ? (s.missingStreak[l.line] ?? 0) + 1 : 0 }
+        unseen = unseen.filter { (s.missingStreak[$0] ?? 0) >= 2 }
         if case .stop = screen {
             stopScreen.buses = out
             stopScreen.unseen = unseen
