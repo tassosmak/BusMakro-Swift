@@ -13,6 +13,10 @@ enum ArrivalCache {
     }()
 
     static func save(stop: String, _ lines: [StopLine]) {
+        // an answer without a single time doesn't replace one that had times (it says nothing new, and
+        // offline it would leave the stop blank)
+        if lines.allSatisfy(\.arrivalsMinutes.isEmpty), let old = all[stop], old.lines.contains(where: { !$0.minutes.isEmpty }),
+           Date.now.timeIntervalSince(old.at) < 3600 { return }
         all[stop] = Entry(at: .now, lines: lines.map { Line(line: $0.line, name: $0.name, nameEnglish: $0.nameEnglish, minutes: $0.arrivalsMinutes) })
         if all.count > 60, let oldest = all.min(by: { $0.value.at < $1.value.at })?.key { all[oldest] = nil }
         if let d = try? JSONEncoder().encode(all) { UserDefaults.standard.set(d, forKey: key) }

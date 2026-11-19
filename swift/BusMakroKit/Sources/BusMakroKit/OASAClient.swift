@@ -111,6 +111,12 @@ public struct OASAClient: Sendable {
         }
     }
 
+    /// No connection (as opposed to OASA answering badly).
+    static func offline(_ e: URLError) -> Bool {
+        [.notConnectedToInternet, .networkConnectionLost, .timedOut, .cannotConnectToHost, .cannotFindHost,
+         .dataNotAllowed, .internationalRoamingOff, .dnsLookupFailed].contains(e.code)
+    }
+
     /// Every line at a stop with its next official arrivals, soonest first (as get_stop_lines in the Mac app).
     public func stopLines(stopID: String) async throws -> [StopLine] {
         // which lines stop here changes rarely: asked once an hour, not every 15 s
@@ -119,7 +125,13 @@ public struct OASAClient: Sendable {
             if Self.rows(r).isEmpty { throw URLError(.zeroByteResource) }  // a null answer isn't kept
             return r
         }
-        let arrivals = (try? await stopArrivals(stopID: stopID)) ?? []  // lines are worth showing without times
+        // lines are worth showing without times when OASA's arrivals call fails, but not when there's no
+        // connection: then the lines came from the hour's cache, and an answer with no times at all was
+        // saved over the stop's last seen times, so offline the stop came up blank
+        let arrivals: [(route: String, vehicle: String, minutes: Int)]
+        do { arrivals = try await stopArrivals(stopID: stopID) }
+        catch let e as URLError where Self.offline(e) { throw e }
+        catch { arrivals = [] }
         var routes = Self.rows((try? await routesCall) ?? [Any]())
         if routes.isEmpty {  // OASA sometimes answers null for a stop that has lines: ask once more
             try? await Task.sleep(for: .milliseconds(800))
