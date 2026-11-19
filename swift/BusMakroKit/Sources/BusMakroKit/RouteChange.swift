@@ -23,6 +23,10 @@ public struct RouteChange: Sendable, Equatable {
 
     /// OASA's route codes for today's temporary routes (shown as "temporary" in the direction picker).
     public var temporaryRoutes: Set<String> = []
+    /// The usual routes the temporary ones replace, on the roads (drawn faded under today's on the map).
+    public var usualShapes: [[[Double]]] = []
+    /// Where the usual stops not served now are: stop id → [latitude, longitude] (crossed out on the map).
+    public var notServedAt: [String: [Double]] = [:]
 
     /// Whether OASA's name for a route marks it as temporary. OASA adds "[ΠΡΟΣΩΡΙΝΗ ΛΟΓΩ ΕΡΓΩΝ]" (or
     /// "Προσωρινή…") to a diversion; its regular short and extended trips say "[ΕΩΣ …]" or "[ΑΠΟ …]"
@@ -37,11 +41,12 @@ public struct RouteChange: Sendable, Equatable {
     /// most like: the usual stops it skips, and the stops only it serves.
     public static func between(usual: LineDetail, now: LineDetail, temporary: Set<String>) -> RouteChange? {
         let usualStops = Set(usual.variants.values.flatMap(\.stops))
-        var missing: [String] = [], added = Set<String>(), temp = Set<String>()
+        var missing: [String] = [], added = Set<String>(), temp = Set<String>(), shapes: [[[Double]]] = []
         for (code, v) in now.variants where temporary.contains(code) {
             let mine = Set(v.stops)
             guard let u = usual.variants.values.max(by: { Set($0.stops).intersection(mine).count < Set($1.stops).intersection(mine).count }) else { continue }
             temp.insert(code)
+            if !shapes.contains(u.shape) { shapes.append(u.shape) }
             for id in u.stops where !mine.contains(id) && !missing.contains(id) { missing.append(id) }
             added.formUnion(mine.subtracting(usualStops))
         }
@@ -51,6 +56,8 @@ public struct RouteChange: Sendable, Equatable {
         guard !temp.isEmpty, missing.count + added.count >= threshold else { return nil }
         var c = RouteChange(notServed: missing.map { ($0, usual.stops[$0]?.name ?? $0) }, temporary: added)
         c.temporaryRoutes = temp
+        c.usualShapes = shapes
+        c.notServedAt = Dictionary(uniqueKeysWithValues: missing.compactMap { id in usual.stops[id].map { (id, [$0.lat, $0.lon]) } })
         return c
     }
 }

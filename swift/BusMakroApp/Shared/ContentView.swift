@@ -379,6 +379,23 @@ struct ContentView: View {
                 Marker(droppedName, systemImage: "mappin", coordinate: p).tint(.red)
             }
             if case .line = model.screen, let d = model.lineScreen.detail, let vid = model.variantID, let v = d.variants[vid] {
+                // a detour: the usual route faded and dashed under today's, its stops not served crossed out
+                if let c = model.lineScreen.routeChange {
+                    ForEach(Array(c.usualShapes.enumerated()), id: \.offset) { _, shape in
+                        MapPolyline(coordinates: shape.map { CLLocationCoordinate2D(latitude: $0[0], longitude: $0[1]) })
+                            .stroke(Color.gray.opacity(0.7), style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round, dash: [6, 7]))
+                    }
+                    ForEach(c.notServed.map(\.id), id: \.self) { sid in
+                        if let p = c.notServedAt[sid] {
+                            Annotation("", coordinate: CLLocationCoordinate2D(latitude: p[0], longitude: p[1])) {
+                                Image(systemName: "xmark").font(.system(size: 8, weight: .heavy)).foregroundStyle(.white)
+                                    .frame(width: 14, height: 14).background(Color.gray, in: Circle())
+                                    .overlay(Circle().stroke(.white, lineWidth: 1.5))
+                                    .accessibilityLabel(Text("\(Names.place(c.notServed.first { $0.id == sid }?.name ?? sid, "")), not served now"))
+                            }
+                        }
+                    }
+                }
                 // the route on the roads, with a white casing (map.html's route-casing + route-line)
                 let coords = v.shape.map { CLLocationCoordinate2D(latitude: $0[0], longitude: $0[1]) }
                 MapPolyline(coordinates: coords).stroke(.white, style: StrokeStyle(lineWidth: 9, lineCap: .round, lineJoin: .round))
