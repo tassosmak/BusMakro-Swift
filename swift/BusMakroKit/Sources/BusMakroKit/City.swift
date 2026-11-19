@@ -49,6 +49,15 @@ public enum City: String, Sendable {
 
     /// Whether a place is in or around the city (about 45 km from its centre): testing another city
     /// from far away, the map and the nearby list stay on the city rather than following you.
+    /// A stop's lines and next buses from this city's source (OASA in Athens, staseis-rt in Thessaloniki).
+    public func stopLines(_ stopID: String) async throws -> [StopLine] {
+        switch self {
+        case .athens: try await OASAClient().stopLines(stopID: stopID)
+        case .thessaloniki: try await ThessClient().stopLines(stopID: stopID)
+        case .citybus: try await CityBusClient.shared.stopLines(stopID: stopID, names: [:])
+        }
+    }
+
     public func contains(_ lat: Double, _ lon: Double) -> Bool { Geo.distance(lat, lon, center.lat, center.lon) < 45_000 }
 
     /// Cached files: Athens keeps the folder it always had; another city gets its own, so the two

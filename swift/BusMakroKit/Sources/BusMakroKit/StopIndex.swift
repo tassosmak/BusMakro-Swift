@@ -37,7 +37,7 @@ public struct StopIndex: Sendable {
 
     /// The index shipped in the app for a city other than Athens (`thessaloniki_stop_index.json` and
     /// `thessaloniki_line_routes.json`), so its stops show at once on the first launch.
-    static func bundled() -> StopIndex? {
+    public static func bundled() -> StopIndex? {
         guard !City.current.isAthens,
               let s = Bundle.main.url(forResource: "\(City.current.rawValue)_stop_index", withExtension: "json"),
               let stops = try? JSONDecoder().decode([String: Entry].self, from: Data(contentsOf: s)) else { return nil }

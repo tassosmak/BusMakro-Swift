@@ -46,10 +46,11 @@ final class WatchSync: NSObject, WCSessionDelegate {
     private var payload: [String: Any] {
         let d = UserDefaults.standard
         var p: [String: Any] = [
-            "favorites": d.array(forKey: City.athens.key("favorites")) ?? [],
+            "city": City.current.rawValue,  // the Watch follows the city chosen here
+            "favorites": d.array(forKey: City.current.key("favorites")) ?? [],
             "nicknames": d.dictionary(forKey: "nicknames") ?? [:],
-            "favoriteLines": d.stringArray(forKey: City.athens.key("favoriteLines")) ?? [],
-            "recents": Array((d.array(forKey: City.athens.key("recents")) ?? []).prefix(5)),
+            "favoriteLines": d.stringArray(forKey: City.current.key("favoriteLines")) ?? [],
+            "recents": Array((d.array(forKey: City.current.key("recents")) ?? []).prefix(5)),
             "language": Bundle.main.preferredLocalizations.first ?? "en",
             "places": SavedPlace.allCases.reduce(into: [String: Any]()) { out, k in
                 if let p = Model.loadPlace(k) { out[k.rawValue] = ["name": p.name, "lat": p.lat, "lon": p.lon] }
@@ -154,13 +155,13 @@ final class WatchSync: NSObject, WCSessionDelegate {
             else { model.remoteAlert(bus: bus, line: line, stop: stop, stopName: m["stopName"] as? String ?? stop) }
         case "fetch":
             // the iPhone fetches a stop's arrivals for the Watch (and the timetable's next bus for idle lines)
-            guard let stop = m["stop"] as? String, let lines = try? await OASAClient().stopLines(stopID: stop) else { return ["ok": false] }
+            guard let stop = m["stop"] as? String, let lines = try? await City.current.stopLines(stop) else { return ["ok": false] }
             ArrivalCache.save(stop: stop, lines)
             var out: [[String: Any]] = []
             for l in lines {
                 var e: [String: Any] = ["line": l.line, "name": l.name, "name_en": l.nameEnglish, "code": l.lineCode,
                                         "routes": l.routeCodes, "minutes": l.arrivalsMinutes, "vehicles": l.vehicles]
-                if l.arrivalsMinutes.isEmpty, !l.lineCode.isEmpty,
+                if City.current.isAthens, l.arrivalsMinutes.isEmpty, !l.lineCode.isEmpty,
                    let s = await OASAClient().scheduledArrival(lineCode: l.lineCode, routeTypes: l.routeTypes, stopID: stop) {
                     e["scheduled"] = s.arrive.timeIntervalSince1970
                 }

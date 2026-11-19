@@ -12,7 +12,7 @@ struct WatchNextBusIntent: AppIntent {
         guard let stop = ComplicationStop.current else {
             return .result(dialog: IntentDialog(stringLiteral: String(localized: "Open BusMakro once so it can find your stop.")))
         }
-        let lines = try await OASAClient().stopLines(stopID: stop.id)
+        let lines = try await (stop.city.flatMap(City.init(rawValue:)) ?? .athens).stopLines(stop.id)
         let live = lines.filter { !$0.arrivalsMinutes.isEmpty }
             .flatMap { l in l.arrivalsMinutes.prefix(2).map { (l.line, $0) } }
             .sorted { $0.1 < $1.1 }.prefix(3)

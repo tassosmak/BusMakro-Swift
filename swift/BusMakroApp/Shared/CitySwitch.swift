@@ -41,6 +41,7 @@ final class CitySwitch {
         City.current = c
         CloudSync.shared.cityChanged()  // the new city's favourites and trips, from iCloud too
         city = c
+        if Flags.on(.appleWatch) { WatchSync.shared.send() }  // the Watch follows
     }
 
     /// The first location fix after the welcome: the city you're in, when it isn't the one shown.

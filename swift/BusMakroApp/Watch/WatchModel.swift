@@ -74,14 +74,15 @@ final class WatchModel: NSObject, CLLocationManagerDelegate, WCSessionDelegate {
     /// else its iCloud copy.
     func readFavourites() {
         let phone = UserDefaults.standard.dictionary(forKey: Self.phoneKey)
-        let raw = phone?["favorites"] as? [[String: Any]] ?? cloud.array(forKey: City.athens.key("favorites")) as? [[String: Any]] ?? []
+        followPhoneCity()
+        let raw = phone?["favorites"] as? [[String: Any]] ?? cloud.array(forKey: City.current.key("favorites")) as? [[String: Any]] ?? []
         favourites = raw.compactMap { d in
             guard let id = d["id"] as? String, let lat = d["lat"] as? Double, let lon = d["lon"] as? Double else { return nil }
             return Stop(id: id, name: d["name"] as? String ?? "", nameEnglish: d["name_en"] as? String ?? "",
                         street: d["street"] as? String ?? "", latitude: lat, longitude: lon)
         }
         nicknames = phone?["nicknames"] as? [String: String] ?? cloud.dictionary(forKey: "nicknames") as? [String: String] ?? [:]
-        favouriteLines = Set(phone?["favoriteLines"] as? [String] ?? cloud.array(forKey: City.athens.key("favoriteLines")) as? [String] ?? [])
+        favouriteLines = Set(phone?["favoriteLines"] as? [String] ?? cloud.array(forKey: City.current.key("favoriteLines")) as? [String] ?? [])
         readPhoneExtras()
         updateComplication()
         Task { await loadLines(favourites) }  // their next buses, without waiting for a location
@@ -95,7 +96,7 @@ final class WatchModel: NSObject, CLLocationManagerDelegate, WCSessionDelegate {
             .filter { $0.1 < 600 }.min { $0.1 < $1.1 }?.0
         let stop = atFavourite ?? favourites.first ?? nearby.first
         let near = stop.flatMap { distance(to: $0) }.map { $0 < 600 }
-        if ComplicationStop.save(stop.map { ComplicationStop(id: $0.id, title: title($0), near: near) }) {
+        if ComplicationStop.save(stop.map { ComplicationStop(id: $0.id, title: title($0), near: near, city: City.current.rawValue) }) {
             WidgetCenter.shared.reloadAllTimelines()
         }
     }
@@ -184,7 +185,7 @@ final class WatchModel: NSObject, CLLocationManagerDelegate, WCSessionDelegate {
         loadingNearby = true
         defer { loadingNearby = false }
         do {
-            let found = try await oasa.closestStops(latitude: c.latitude, longitude: c.longitude, limit: 8)
+            let found = try await closestStops(c)
             // nearest the point looked at first (you, or where you panned the map)
             let sorted = found.sorted { Geo.distance(c.latitude, c.longitude, $0.latitude, $0.longitude) < Geo.distance(c.latitude, c.longitude, $1.latitude, $1.longitude) }
             if sorted.map(\.id) != nearby.map(\.id) { nearby = sorted }  // the same stops: don't stir the map
@@ -289,6 +290,28 @@ final class WatchModel: NSObject, CLLocationManagerDelegate, WCSessionDelegate {
     }
     @ObservationIgnored private var lastLookAt: CLLocationCoordinate2D?
 
+    /// The stops nearest a point: OASA's in Athens; elsewhere from the city's stop index in the app.
+    private func closestStops(_ c: CLLocationCoordinate2D) async throws -> [Stop] {
+        if City.current.isAthens { return try await oasa.closestStops(latitude: c.latitude, longitude: c.longitude, limit: 8) }
+        if cityIndex?.city != City.current { cityIndex = StopIndex.bundled().map { (City.current, $0) } }
+        guard let index = cityIndex?.index else { return [] }
+        return index.stops.lazy
+            .filter { abs($0.value.lat - c.latitude) < 0.008 && abs($0.value.lon - c.longitude) < 0.011 && !$0.value.lines.isEmpty }
+            .map { (id: $0.key, e: $0.value, d: Geo.distance(c.latitude, c.longitude, $0.value.lat, $0.value.lon)) }
+            .filter { $0.d < 800 }.sorted { $0.d < $1.d }.prefix(8)
+            .map { Stop(id: $0.id, name: $0.e.name, nameEnglish: "", street: "", latitude: $0.e.lat, longitude: $0.e.lon) }
+    }
+    @ObservationIgnored private var cityIndex: (city: City, index: StopIndex)?
+
+    /// The city the iPhone shows (Settings → City): switched to here as well, everything from it reloaded.
+    func followPhoneCity() {
+        guard let c = (phone?["city"] as? String).flatMap(City.init(rawValue:)), c != City.current, c != .citybus else { return }
+        City.current = c
+        UserDefaults.standard.set(c.rawValue, forKey: "city")
+        nearby = []; linesAt = [:]; fetchedAt = [:]; recents = []
+        if let l = location { Task { await loadNearby(l) } }
+    }
+
     /// Metres from you, or nil without a fix.
     func distance(to s: Stop) -> Double? {
         location.map { Geo.distance($0.latitude, $0.longitude, s.latitude, s.longitude) }
@@ -298,7 +321,7 @@ final class WatchModel: NSObject, CLLocationManagerDelegate, WCSessionDelegate {
 
     /// The lines at a stop with their next arrivals, soonest first (lines with no bus on the way last).
     nonisolated func lines(at stop: Stop) async throws -> [StopLine] {
-        try await OASAClient().stopLines(stopID: stop.id).sorted {
+        try await City.current.stopLines(stop.id).sorted {
             ($0.arrivalsMinutes.first ?? .max) < ($1.arrivalsMinutes.first ?? .max)
         }
     }

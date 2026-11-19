@@ -100,7 +100,11 @@ targets:
     #               app (WatchConnectivity needs it to be its companion)
     type: application
     platform: watchOS
-    sources: [Watch, WatchShared]
+    sources:
+      - Watch
+      - WatchShared
+      - path: Shared/thessaloniki_stop_index.json  # Thessaloniki's nearby stops on the Watch
+        buildPhase: resources
     dependencies:
       - package: BusMakroKit
       - target: BusMakroWatchWidgets  # the complications

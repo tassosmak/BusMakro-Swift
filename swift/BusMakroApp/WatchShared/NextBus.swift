@@ -44,7 +44,8 @@ struct NextBusProvider: TimelineProvider {
     static func load() async -> [NextBusEntry] {
         let now = Date()
         guard let stop = ComplicationStop.current else { return [NextBusEntry(date: now)] }
-        guard let lines = try? await OASAClient().stopLines(stopID: stop.id),
+        let city = stop.city.flatMap(City.init(rawValue:)) ?? .athens
+        guard let lines = try? await city.stopLines(stop.id),
               let next = lines.filter({ !$0.arrivalsMinutes.isEmpty }).min(by: { $0.arrivalsMinutes[0] < $1.arrivalsMinutes[0] })
         else { return [NextBusEntry(date: now, stop: stop.title)] }
         let arrivals = next.arrivalsMinutes.map { now.addingTimeInterval(Double($0) * 60) }

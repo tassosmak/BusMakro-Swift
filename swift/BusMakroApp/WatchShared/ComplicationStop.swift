@@ -9,6 +9,8 @@ struct ComplicationStop: Codable, Equatable {
     let title: String
     /// You're near it (within about 600 m): the Smart Stack raises the widget higher then.
     var near: Bool? = nil
+    /// The city it's in (the Watch follows the iPhone's): which source to ask.
+    var city: String? = nil
 
     static let group = "group.com.tassosmak.busmakro"
     private static let key = "complicationStop"

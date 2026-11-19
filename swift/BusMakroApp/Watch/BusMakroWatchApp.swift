@@ -1,3 +1,4 @@
+import BusMakroKit
 import SwiftUI
 import WidgetKit
 
@@ -6,7 +7,13 @@ import WidgetKit
 /// iPhone left at home (on a Watch with its own connection).
 @main
 struct BusMakroWatchApp: App {
-    @State private var model = WatchModel()
+    @State private var model: WatchModel
+
+    init() {
+        // the city the iPhone showed last (it says again when it changes)
+        City.current = UserDefaults.standard.string(forKey: "city").flatMap(City.init(rawValue:)) ?? .athens
+        _model = State(initialValue: WatchModel())
+    }
 
     var body: some Scene {
         WindowGroup {
