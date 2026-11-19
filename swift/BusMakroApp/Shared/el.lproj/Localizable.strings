@@ -589,3 +589,5 @@
 "Lines, routes, stops and timetables from OSETH's open data (data.gov.gr); live buses and arrivals from OASTH via the open-source staseis-rt project; notices and fares from OSETH; metro stations, tracks and accessibility © OpenStreetMap contributors. BusMakro is an independent app, not affiliated with OASTH, OSETH or THEMA." = "Γραμμές, διαδρομές, στάσεις και δρομολόγια από τα ανοιχτά δεδομένα του ΟΣΕΘ (data.gov.gr)· λεωφορεία και αφίξεις σε πραγματικό χρόνο από τον ΟΑΣΘ μέσω του ανοιχτού έργου staseis-rt· ανακοινώσεις και κόμιστρα από τον ΟΣΕΘ· σταθμοί, γραμμές και προσβασιμότητα του μετρό © συντελεστές OpenStreetMap. Το BusMakro είναι ανεξάρτητη εφαρμογή, χωρίς σχέση με τον ΟΑΣΘ, τον ΟΣΕΘ ή τη ΘΕΜΑ.";
 "Not on the live map: may not come" = "Δεν φαίνεται στον χάρτη: ίσως δεν έρθει";
 "%@, not served now" = "%@, δεν εξυπηρετείται τώρα";
+"Finding the bus…" = "Βρίσκω το λεωφορείο…";
+"~%lld min" = "~%lld λεπ.";

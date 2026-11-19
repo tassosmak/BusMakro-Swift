@@ -34,6 +34,9 @@ struct BusWatch: Hashable {
     let started = Date()
     /// "Leave now" went out (once a watch).
     var leaveSent = false
+    /// At the last reading: the next stop on the bus's way, and seconds until it reaches yours (riding mode).
+    var nextStopName: String?
+    var secondsLeft: Double?
 }
 
 extension Model {
@@ -155,6 +158,8 @@ extension Model {
                                stop: CLLocationCoordinate2D(latitude: s.lat, longitude: s.lon),
                                at: CLLocationCoordinate2D(latitude: v.latitude, longitude: v.longitude))
             }
+            watches[bus]?.nextStopName = a.stopsAway > 0 ? near.map { Names.place($0.name, "") } : nil
+            watches[bus]?.secondsLeft = a.seconds
             LiveBus.update(bus, watch: w, stopsAway: a.stopsAway, seconds: a.seconds, walk: walk, leave: leave,
                            then: then, next: a.stopsAway > 0 ? near.map { Names.place($0.name, "") } : nil)
             if w.kind == .ride {

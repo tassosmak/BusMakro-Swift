@@ -159,16 +159,35 @@ struct LineContent: View {
         }
     }
 
-    /// On the bus you're following: be woken before the stop you get off at.
+    /// Riding mode: on the bus you're following, with "wake me" set: the stops left to yours, big, the
+    /// next one on the way and the minutes; a buzz comes one stop before and at it.
     @ViewBuilder private var wakeBar: some View {
         if let r = model.riding {
-            HStack(spacing: 10) {
-                Image(systemName: "alarm.fill").foregroundStyle(.orange).accessibilityHidden(true)
-                Text("Waking you before \(Names.place(r.watch.stopName, ""))").font(.scaled(13, .semibold))
-                Spacer(minLength: 4)
-                Button("Cancel") { model.watch(r.bus, stops: nil) }.font(.scaled(13, .semibold))
+            let left = r.watch.lastAway
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 8) {
+                    Image(systemName: "figure.seated.side").foregroundStyle(.orange).accessibilityHidden(true)
+                    Text("Get off at \(Names.place(r.watch.stopName, ""))").font(.scaled(13, .semibold))
+                    Spacer(minLength: 4)
+                    Button("Cancel") { model.watch(r.bus, stops: nil) }.font(.scaled(13, .semibold))
+                }
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    Text(left.map { $0 == 0 ? String(localized: "This stop") : $0 == 1 ? String(localized: "Next stop") : String(localized: "\($0) stops") }
+                         ?? String(localized: "Finding the bus…"))
+                        .font(Style.rounded(28, .heavy))
+                        .foregroundStyle((left ?? 9) <= 1 ? Color.orange : .primary)
+                        .contentTransition(.numericText(countsDown: true))
+                        .animation(.snappy, value: left)
+                    Spacer(minLength: 4)
+                    if let s = r.watch.secondsLeft, (left ?? 0) > 0 {
+                        Text("~\(max(1, Int((s / 60).rounded()))) min").font(Style.rounded(18, .bold)).foregroundStyle(.subtle)
+                    }
+                }
+                if let n = r.watch.nextStopName {
+                    Text("Next: \(n)").font(.scaled(12)).foregroundStyle(.subtle)
+                }
             }
-            .padding(10)
+            .padding(12)
             .background(Color.orange.opacity(0.14), in: RoundedRectangle(cornerRadius: Style.cardRadius))
             .accessibilityElement(children: .combine)
         }
