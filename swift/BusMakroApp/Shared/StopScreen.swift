@@ -11,6 +11,8 @@ final class StopScreen {
     var savedAt: Date?
     /// The buses heading to the stop, with their line (shown on the map, labelled).
     var buses: [(vehicle: Vehicle, line: String)] = []
+    /// Lines whose next bus OASA predicts isn't on the live map: it may never come (a "ghost").
+    var unseen: Set<String> = []
     /// Refreshes every 15 s while the stop is open.
     @ObservationIgnored var task: Task<Void, Never>?
 }
@@ -74,18 +76,23 @@ extension Model {
 
     /// The buses heading to the open stop, with their line (shown on the map, labelled).
     func loadStopBuses(_ lines: [StopLine]) async {
-        var out: [(vehicle: Vehicle, line: String)] = []
-        await withTaskGroup(of: [(vehicle: Vehicle, line: String)].self) { group in
+        var out: [(vehicle: Vehicle, line: String)] = [], unseen: Set<String> = []
+        await withTaskGroup(of: ([(vehicle: Vehicle, line: String)], String?).self) { group in
             for l in lines where !l.vehicles.isEmpty {
                 group.addTask { [transit] in
-                    let live = (try? await transit.live(line: l.line))?.vehicles ?? []
-                    return live.filter { l.vehicles.contains($0.id) }.map { ($0, l.line) }
+                    // nil: the feed couldn't be had (then nothing is said about ghosts)
+                    guard let live = (try? await transit.live(line: l.line))?.vehicles else { return ([], nil) }
+                    let found = live.filter { l.vehicles.contains($0.id) }.map { ($0, l.line) }
+                    // the soonest bus OASA predicts, nowhere on a feed that has the line's other buses
+                    let ghost = !live.isEmpty && !live.contains { $0.id == l.vehicles.first } && (l.arrivalsMinutes.first ?? 0) > 2
+                    return (found, ghost ? l.line : nil)
                 }
             }
-            for await found in group { out += found }
+            for await (found, ghost) in group { out += found; if let ghost { unseen.insert(ghost) } }
         }
         if case .stop = screen {
             stopScreen.buses = out
+            stopScreen.unseen = unseen
             renewRoutes()  // every refresh: the new fixes' roads (old ones pulled buses back to their old road)
         }
     }

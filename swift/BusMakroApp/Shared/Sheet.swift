@@ -457,7 +457,7 @@ struct PanelContent: View {
                     LazyVStack(spacing: 6) {
                         ForEach(model.alerts(for: lines.map(\.line))) { AlertCard(alert: $0, onHide: { model.hide($0) }) }
                         ForEach(Array(lines.enumerated()), id: \.element.id) { i, line in
-                            Button { withAnimation { model.openLine(line.line, at: stop) } } label: { LineCard(line: line, alerted: !model.alerts(for: [line.line]).isEmpty, favourite: favs.contains(line.line)) }
+                            Button { withAnimation { model.openLine(line.line, at: stop) } } label: { LineCard(line: line, alerted: !model.alerts(for: [line.line]).isEmpty, favourite: favs.contains(line.line), unseen: model.stopScreen.unseen.contains(line.line)) }
                                 .buttonStyle(.plain)
                                 .appearing(i)
                         }

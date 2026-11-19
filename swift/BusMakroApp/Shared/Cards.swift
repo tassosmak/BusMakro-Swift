@@ -58,6 +58,8 @@ struct LineCard: View {
     var alerted = false
     /// One of your favourite lines (listed first at the stop): a star by its name.
     var favourite = false
+    /// Its next bus isn't on the live map: it may not come.
+    var unseen = false
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
@@ -73,6 +75,10 @@ struct LineCard: View {
                     + Text(Names.place(line.name, line.nameEnglish)))
                     .font(.scaled(13, .semibold))  // long route names wrap, never cut off
                 Text(next).font(.scaled(11)).foregroundStyle(.subtle)  // never cut off: "Scheduled · leaves the terminus 05:00 · in about 254 min" was cut
+                if unseen && !line.arrivalsMinutes.isEmpty {
+                    Label("Not on the live map: may not come", systemImage: "eye.slash")
+                        .font(.scaled(11, .semibold)).foregroundStyle(Color.laterText)
+                }
             }
             if !typeSize.isAccessibilitySize { Spacer(minLength: 8) }
             Text(eta)
@@ -100,6 +106,7 @@ struct LineCard: View {
             if !rest.isEmpty { parts.append(String(localized: "then \(rest.joined(separator: ", "))")) }
             if line.lastToday && Flags.on(.lastBus) { parts.append(String(localized: "Last bus today")) }
             if let g = History.shared.ghostRate(line: line.line), g >= 0.25 { parts.append(String(localized: "\(Int(g * 100))% of buses don't arrive")) }
+            if unseen { parts.append(String(localized: "Not on the live map: may not come")) }
             return Speak.join(parts)
         }
         if let s = line.scheduled {
