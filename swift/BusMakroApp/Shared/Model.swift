@@ -200,6 +200,18 @@ final class Model: NSObject, CLLocationManagerDelegate {
     var otherLineAlerts: [ServiceAlert] { shownAlerts.filter { !$0.lines.isEmpty && $0.lines.isDisjoint(with: watchedLines) } }
     /// What the ⚠ button counts: the whole network's notices and your lines'.
     var badgeAlerts: [ServiceAlert] { networkAlerts + yourLineAlerts }
+
+    /// Strike mode: a strike notice about today (or posted today and naming no day).
+    var strikesToday: [ServiceAlert] {
+        let cal = Commutes.cal
+        return shownAlerts.filter { a in
+            a.strike && (a.days.isEmpty ? cal.isDateInToday(a.date) : a.days.contains { cal.isDateInToday($0) })
+        }
+    }
+    /// What a strike today stops: the metro and tram for STASY's, the buses for OASA's.
+    var strikeModes: Set<TripPlanner.Mode> {
+        strikesToday.reduce(into: []) { out, a in if a.source == "stasy" { out.formUnion([.metro, .tram]) } else { out.insert(.bus) } }
+    }
     /// Every notice shown (OASA's and STASY's), for the calendar.
     var allAlerts: [ServiceAlert] { shownAlerts }
     func alerts(for lines: [String]) -> [ServiceAlert] { shownAlerts.filter { !$0.lines.isDisjoint(with: lines) } }

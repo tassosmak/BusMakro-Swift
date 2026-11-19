@@ -83,6 +83,19 @@ struct DebugView: View {
                         if let watchResult { Text(watchResult).font(.footnote).foregroundStyle(.secondary) }
                     }
                 }
+                Section("Was this right?") {
+                    let r = ArrivalFeedback.all
+                    LabeledContent("Ratings", value: "\(r.count) · \(r.filter(\.good).count) right")
+                }
+                Section("Commutes") {
+                    LabeledContent("Learned", value: Commutes.learned().map { "\($0.time) \($0.stop.name)" }.joined(separator: ", ").ifEmpty("none"))
+                    // three past weekdays at this time, at the nearest stop: the card shows at once
+                    Button("Pretend I take a bus here every weekday") {
+                        guard let s = model.stops.first else { return }
+                        var d = Date(), n = 0
+                        while n < 3 { d = d.addingTimeInterval(-86_400); if Commutes.weekday(d) { Commutes.note(s, at: d); n += 1 } }
+                    }
+                }
                 Section("Widgets") {
                     NavigationLink("Preview the Home Screen widgets") { WidgetPreview() }
                 }

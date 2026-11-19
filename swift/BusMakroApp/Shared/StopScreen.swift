@@ -13,6 +13,13 @@ final class StopScreen {
     var buses: [(vehicle: Vehicle, line: String)] = []
     /// Lines whose next bus OASA predicts isn't on the live map: it may never come (a "ghost").
     var unseen: Set<String> = []
+    /// "Was this right?": the bus that just came, while you were waiting here (asked once).
+    var askAbout: (line: String, vehicle: String, shown: Int?)?
+    /// The buses due here at the last refresh (vehicle → line), and what each said when you opened the stop.
+    @ObservationIgnored var due: [String: String] = [:]
+    @ObservationIgnored var firstShown: [String: Int] = [:]
+    @ObservationIgnored var asked: Set<String> = []
+    @ObservationIgnored let openedAt = Date()
     /// Refreshes every 15 s while the stop is open.
     @ObservationIgnored var task: Task<Void, Never>?
 }
@@ -30,6 +37,7 @@ extension Model {
         if let saved = ArrivalCache.load(stop: stop.id), saved.at.timeIntervalSinceNow > -600 {
             stopScreen.lines = saved.lines; stopScreen.savedAt = saved.at
         }
+        Commutes.note(stop)  // the same stop at the same time on weekdays becomes "your usual"
         recents = [stop] + recents.filter { $0.id != stop.id }
         recents = Array(recents.prefix(6))
         Model.saveStops(recents, "recents")
@@ -59,6 +67,7 @@ extension Model {
             stopScreen.lines = fresh.map { var l = $0; if l.arrivalsMinutes.isEmpty { l.scheduled = known[l.line] } else { l.lastToday = lastLive.contains(l.line) }; return l }
             serviceDown = false; lastUpdated = .now; stopScreen.savedAt = nil
             ArrivalCache.save(stop: stop.id, fresh)
+            noteArrivals(fresh)
             Task { [oasa] in await oasa.observe(stop: stop.id, lines: fresh) }  // learn (History)
             async let buses: Void = loadStopBuses(fresh)
             if known.isEmpty { await addSchedules(stop: stop.id) }
@@ -72,6 +81,31 @@ extension Model {
             }
             if stopScreen.lines == nil { stopScreen.lines = [] }  // don't stay on "Loading…"
         }
+    }
+
+    /// A bus that was due here and is gone from the predictions has come: ask whether its time was
+    /// right, if you've waited here a couple of minutes (so you saw it).
+    private func noteArrivals(_ fresh: [StopLine]) {
+        let s = stopScreen
+        for l in fresh { for (i, v) in l.vehicles.enumerated() where s.firstShown[v] == nil && i < l.arrivalsMinutes.count { s.firstShown[v] = l.arrivalsMinutes[i] } }
+        let still = Set(fresh.flatMap(\.vehicles))
+        if s.askAbout == nil, Date().timeIntervalSince(s.openedAt) > 120,
+           let (v, line) = s.due.first(where: { !still.contains($0.key) && !s.asked.contains($0.key) }) {
+            s.asked.insert(v)
+            withAnimation(.snappy) { s.askAbout = (line, v, s.firstShown[v]) }
+        }
+        s.due = Dictionary(fresh.compactMap { l in (l.arrivalsMinutes.first ?? 99) <= 1 ? l.vehicles.first.map { ($0, l.line) } : nil },
+                           uniquingKeysWith: { a, _ in a })
+    }
+
+    /// The answer to "was this right?" (nil: not now).
+    func answerFeedback(_ good: Bool?, stop: Stop) {
+        guard let a = stopScreen.askAbout else { return }
+        if let good {
+            ArrivalFeedback.record(.init(line: a.line, stop: stop.id, at: .now, good: good, shownMinutes: a.shown,
+                                         waitedMinutes: Int(Date().timeIntervalSince(stopScreen.openedAt) / 60)))
+        }
+        withAnimation(.snappy) { stopScreen.askAbout = nil }
     }
 
     /// The buses heading to the open stop, with their line (shown on the map, labelled).

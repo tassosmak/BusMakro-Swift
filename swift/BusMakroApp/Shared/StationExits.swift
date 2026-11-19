@@ -141,6 +141,22 @@ struct StationLift: Decodable, Hashable, Identifiable {
     }
 }
 
+/// Step-free trips: every ride gets on and off where there's no step in the way, as far as
+/// OpenStreetMap knows: a bus or tram stop not marked "no wheelchair access", a metro station with a lift.
+enum StepFree {
+    static func ok(_ trip: TripPlanner.Trip) -> Bool {
+        trip.rides.allSatisfy { leg in [leg.from, leg.to].allSatisfy { ok($0, leg.mode) } }
+    }
+    static func ok(_ p: TripPlanner.Place, _ mode: TripPlanner.Mode) -> Bool {
+        switch mode {
+        case .metro: return !(StationLift.all[p.id] ?? []).isEmpty
+        default:
+            let s = Stop(id: p.id, name: p.name, nameEnglish: "", street: "", latitude: p.lat, longitude: p.lon)
+            return StopAccess.of(s).value("w") != .no
+        }
+    }
+}
+
 /// What OpenStreetMap knows about a bus stop (StopAccess.json): wheelchair access, a shelter, a
 /// bench, lighting, a live departures screen, tactile paving. Each is yes, no, limited or unknown.
 struct StopAccess {

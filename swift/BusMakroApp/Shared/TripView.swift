@@ -107,6 +107,9 @@ struct TripView: View {
     /// The kinds of ride allowed, kept for next time ("bus,metro,tram": all of them).
     @AppStorage("tripModes") private var modesRaw = "bus,metro,tram"
     @AppStorage("tripSort") private var sortRaw = TripSort.fastest.rawValue
+    /// Only step-free trips (lifts at stations, stops with wheelchair access), kept for next time.
+    @AppStorage("tripStepFree") private var stepFree = false
+    @State private var stepFreeNone = false
     private var sort: TripSort { Flags.on(.tripSort) ? TripSort(rawValue: sortRaw) ?? .fastest : .fastest }
     enum Field { case from, to }
 
@@ -288,6 +291,17 @@ struct TripView: View {
                 .accessibilityAddTraits(on ? .isSelected : [])
                 .accessibilityHint(Text("Long-press to use only this"))
             }
+            // ♿︎ only step-free trips
+            Button { stepFree.toggle(); Task { await plan() } } label: {
+                Image(systemName: "figure.roll").font(.scaled(13, .semibold))
+                    .padding(.horizontal, 10).frame(minHeight: 32)
+                    .foregroundStyle(stepFree ? Color.white : Color.primary)
+                    .background(stepFree ? Color.strongBlue : Color.subtleFill, in: Capsule())
+                    .overlay(Capsule().stroke(Color.primary.opacity(stepFree ? 0 : 0.12), lineWidth: 1))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text("Step-free trips only"))
+            .accessibilityAddTraits(stepFree ? .isSelected : [])
             Spacer(minLength: 0)
             if Flags.on(.tripSort) {
                 Menu {
@@ -346,6 +360,13 @@ struct TripView: View {
                 } else if model.stopIndex == nil {
                     note("Getting the bus network ready…")
                 } else if let trips {
+                    if stepFreeNone {
+                        note("No step-free trip found (as far as OpenStreetMap knows): these may have steps.")
+                    }
+                    if !model.strikeModes.isEmpty {
+                        note(model.strikeModes.contains(.bus) ? "Strike today: these trips leave out the buses and trolleys."
+                                                              : "Strike today: these trips leave out the metro and tram.")
+                    }
                     if trips.isEmpty {
                         if Flags.on(.tripFilters), !allModes {
                             note("No trip found with only these. Tap All to use every kind.")
@@ -403,8 +424,17 @@ struct TripView: View {
         for _ in 0..<60 where model.planner == nil { try? await Task.sleep(for: .milliseconds(500)) }  // the index is still loading
         guard let planner = model.planner else { trips = []; return }
         leaving = max(Date(), departAt ?? Date())
-        let allowed: Set<TripPlanner.Mode>? = !Flags.on(.tripFilters) || allModes ? nil : modes
-        let rough = await Task.detached { planner.plan(from: a, to: b, modes: allowed) }.value
+        var allowed: Set<TripPlanner.Mode>? = !Flags.on(.tripFilters) || allModes ? nil : modes
+        // strike mode: what the strike stops is left out (unless that leaves nothing)
+        let left = (allowed ?? [.bus, .metro, .tram]).subtracting(model.strikeModes)
+        if !model.strikeModes.isEmpty, !left.isEmpty { allowed = left }
+        let wantStepFree = stepFree
+        var rough = await Task.detached { planner.plan(from: a, to: b, modes: allowed, limit: wantStepFree ? 12 : 5) }.value
+        stepFreeNone = false
+        if wantStepFree {
+            let ok = rough.filter(StepFree.ok)
+            if ok.isEmpty { stepFreeNone = true; rough = Array(rough.prefix(5)) } else { rough = Array(ok.prefix(5)) }
+        }
         guard gen == planGen else { return }
         model.rememberTrip(from: { if case .place(let p) = from { return p }; return nil }(), to: b)
         trips = rough

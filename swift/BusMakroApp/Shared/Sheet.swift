@@ -455,6 +455,9 @@ struct PanelContent: View {
                 let lines = all.filter { favs.contains($0.line) } + all.filter { !favs.contains($0.line) }
                 ScrollView {
                     LazyVStack(spacing: 6) {
+                        if let a = model.stopScreen.askAbout {
+                            FeedbackCard(line: a.line) { model.answerFeedback($0, stop: stop) }
+                        }
                         ForEach(model.alerts(for: lines.map(\.line))) { AlertCard(alert: $0, onHide: { model.hide($0) }) }
                         ForEach(Array(lines.enumerated()), id: \.element.id) { i, line in
                             Button { withAnimation { model.openLine(line.line, at: stop) } } label: { LineCard(line: line, alerted: !model.alerts(for: [line.line]).isEmpty, favourite: favs.contains(line.line), unseen: model.stopScreen.unseen.contains(line.line)) }
@@ -507,6 +510,12 @@ struct PanelContent: View {
     private func list(_ stops: [Stop], lines: [String] = [], empty: String) -> some View {
         ScrollView {
             LazyVStack(spacing: 6) {
+                // strike mode: today's strike first, whatever tab
+                ForEach(model.strikesToday) { a in StrikeBanner(alert: a) }
+                // your usual stop at this time of day (learned), with a weekday reminder
+                if model.homeTab == .nearby, let c = Commutes.now() {
+                    CommuteCard(commute: c) { model.open(c.stop) }
+                }
                 if stops.isEmpty && lines.isEmpty {
                     Text(empty).font(.scaled(12)).foregroundStyle(.secondary).padding(.top, 20)
                 }

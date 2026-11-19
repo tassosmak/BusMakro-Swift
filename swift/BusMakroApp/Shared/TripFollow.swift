@@ -21,6 +21,11 @@ struct FollowedTrip {
     var arrivedSent: Set<Int> = []
     /// For each ride: the furthest stop seen passed, so a stop is never counted twice.
     var passed: [Int: Int] = [:]
+    /// For each bus ride: the bus you're to catch (OASA's vehicle), and whether "missed it?" or the
+    /// tight-connection warning went out.
+    var expected: [Int: String] = [:]
+    var missedSent: Set<Int> = []
+    var transferSent: Set<Int> = []
 
     var leg: TripPlanner.Leg { trip.legs[min(step, trip.legs.count - 1)] }
     var destination: String { Names.place(trip.legs.last?.to.name ?? "", nil) }
@@ -35,8 +40,11 @@ extension Model {
         keepRunningInBackground(true)
         TripLive.start(followed!)
         followTask = Task { [weak self] in
+            var n = 0
             while let self, self.followed != nil, !Task.isCancelled {
                 self.followTick()
+                if n % 8 == 0 { await self.checkConnections() }  // about once a minute: missed it? and the next change
+                n += 1
                 try? await Task.sleep(for: .seconds(8))
             }
         }
@@ -122,6 +130,60 @@ extension Model {
         }
         followed = f
         TripLive.update(f, model: self)
+    }
+
+    /// The bus rides around now, against the live arrivals at their stops:
+    /// - not yet on board: the bus you were to catch has gone and you're still about → "Missed the 040?"
+    ///   with when the next one comes;
+    /// - riding, with a change ahead: if the next bus will most likely have left when you get there →
+    ///   "Tight change", with the one you'd catch instead. Once each.
+    func checkConnections() async {
+        guard var f = followed, City.current.isAthens || City.current == .thessaloniki else { return }
+        let i = f.step
+        // the ride now, or the one after this walk
+        let ride = f.trip.legs.indices.first { $0 >= i && f.trip.legs[$0].mode == .bus }
+        if let r = ride, !f.missedSent.contains(r), f.passed[r] == nil || f.passed[r] == 0 {
+            let leg = f.trip.legs[r]
+            if let lines = try? await City.current.stopLines(leg.from.id), let l = lines.first(where: { $0.line == leg.line }) {
+                if f.expected[r] == nil { f.expected[r] = l.vehicles.first }
+                else if let bus = f.expected[r], !l.vehicles.contains(bus), let u = userLocation,
+                        Geo.distance(u.latitude, u.longitude, leg.from.lat, leg.from.lon) < 400 {
+                    // it went by while you were still here (or on your way)
+                    f.missedSent.insert(r)
+                    let c = UNMutableNotificationContent()
+                    c.title = String(localized: "Missed the \(leg.line)?")
+                    c.body = l.arrivalsMinutes.first.map { String(localized: "The next one is in \(max(1, $0)) min.") }
+                        ?? String(localized: "No other one on its way now: plan again from here.")
+                    c.sound = .default; c.interruptionLevel = .timeSensitive
+                    post("trip-missed-\(r)", c)
+                }
+            }
+        }
+        // riding, and a bus change ahead
+        if f.trip.legs[i].mode != .walk, let next = f.trip.legs.indices.first(where: { $0 > i && f.trip.legs[$0].mode == .bus }),
+           !f.transferSent.contains(next) {
+            let now = f.trip.legs[i], path = now.path.isEmpty ? [now.from, now.to] : now.path
+            let left = max(0, path.count - 1 - (f.passed[i] ?? 0))
+            let rideLeft = Double(now.minutes) * Double(left) / Double(max(1, path.count - 1))
+            let walk = f.trip.legs[(i + 1)..<next].reduce(0) { $0 + $1.minutes }
+            let eta = rideLeft + Double(walk)  // minutes until you're at the next bus's stop
+            let leg = f.trip.legs[next]
+            if let lines = try? await City.current.stopLines(leg.from.id), let l = lines.first(where: { $0.line == leg.line }),
+               let first = l.arrivalsMinutes.first {
+                let after = l.arrivalsMinutes.first { Double($0) >= eta }
+                // the bus the plan counts on leaves before you can be there, and the next is a long wait
+                if Double(first) < eta - 1, (after.map { Double($0) - eta > 6 } ?? true) {
+                    f.transferSent.insert(next)
+                    let c = UNMutableNotificationContent()
+                    c.title = String(localized: "Tight change for the \(leg.line)")
+                    c.body = after.map { String(localized: "It will likely leave before you get there; the next is about \(max(1, $0 - Int(eta))) min after you arrive.") }
+                        ?? String(localized: "It will likely leave before you get there, and no other one is on its way yet.")
+                    c.sound = .default; c.interruptionLevel = .timeSensitive
+                    post("trip-transfer-\(next)", c)
+                }
+            }
+        }
+        if followed != nil { followed?.expected = f.expected; followed?.missedSent = f.missedSent; followed?.transferSent = f.transferSent }
     }
 
     private func post(_ id: String, _ content: UNMutableNotificationContent) {

@@ -278,6 +278,10 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         if let s = response.notification.request.content.userInfo["link"] as? String, let u = URL(string: s), u.scheme == "https" {
             DispatchQueue.main.async { UIApplication.shared.open(u) }
         }
+        // a commute reminder: its stop, in the app
+        if let s = response.notification.request.content.userInfo["app"] as? String, let u = URL(string: s), let link = AppLink(url: u) {
+            DispatchQueue.main.async { Links.shared.pending = link }
+        }
         completionHandler()
     }
 

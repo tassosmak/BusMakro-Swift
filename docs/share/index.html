@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shared bus, stop or trip · BusMakro</title>
+<meta name="description" content="A bus, stop or trip shared with you from BusMakro, the Athens transport app.">
+<meta property="og:title" content="Shared with you from BusMakro">
+<meta property="og:description" content="Open it in BusMakro to see the live buses and when they get to you.">
+<meta property="og:image" content="https://tassosmak.github.io/BusMakro-Swift/shots/en-3-line.jpg">
+<link rel="icon" href="icon.png">
+<style>
+  :root { --bg1: #06122f; --bg2: #10398b; --card: rgba(255,255,255,.1); --line: rgba(255,255,255,.22); --soft: rgba(255,255,255,.8); --accent: #7fb6ff; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; color: #fff; display: grid; place-items: center; padding: 24px 16px;
+    background: radial-gradient(60% 45% at 50% 40%, rgba(60,140,255,.35), transparent 70%), linear-gradient(180deg, var(--bg1), var(--bg2));
+    font: 17px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; -webkit-font-smoothing: antialiased;
+  }
+  main { width: 100%; max-width: 420px; text-align: center; }
+  .app { display: inline-flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px; margin-bottom: 28px; color: #fff; text-decoration: none; }
+  .app img { width: 36px; height: 36px; border-radius: 9px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 24px; padding: 28px 22px; }
+  .lbl { font-size: 14px; font-weight: 600; color: var(--soft); margin: 0 0 14px; }
+  .badge { display: inline-block; background: #0066eb; border-radius: 12px; padding: 4px 18px; font: 800 40px/1.2 ui-rounded, -apple-system, sans-serif; margin-bottom: 14px; }
+  h1 { font-size: 24px; line-height: 1.25; margin: 0 0 8px; }
+  .sub { color: var(--soft); margin: 0; }
+  .btn { display: flex; align-items: center; justify-content: center; min-height: 52px; border-radius: 999px; font-weight: 700; text-decoration: none; margin-top: 12px; }
+  .primary { background: #fff; color: #0b2a6b; margin-top: 24px; }
+  .ghost { border: 1px solid var(--line); color: #fff; }
+  .note { font-size: 14px; color: var(--soft); margin-top: 22px; }
+  .note a { color: var(--accent); }
+  .live { margin: 16px 0 0; font: 800 34px/1.2 ui-rounded, -apple-system, sans-serif; color: #4ade80; }
+  .live small { display: block; font: 600 14px/1.4 -apple-system, sans-serif; color: var(--soft); margin-top: 4px; }
+</style>
+</head>
+<body>
+<main>
+  <a class="app" href="https://tassosmak.github.io/BusMakro-Swift/"><img src="icon.png" alt="">BusMakro</a>
+  <div class="card">
+    <p class="lbl" id="lbl">Shared with you</p>
+    <div class="badge" id="line">—</div>
+    <h1 id="title">Take this bus</h1>
+    <p class="sub" id="sub"></p>
+    <p class="live" id="live" style="display:none" aria-live="polite"></p>
+    <a class="btn primary" id="open" href="#">Open in BusMakro</a>
+    <a class="btn ghost" id="maps" href="#" style="display:none">Directions in Apple Maps</a>
+    <a class="btn ghost" id="gmaps" href="#" style="display:none">Directions in Google Maps</a>
+    <a class="btn ghost" id="get" href="https://apps.apple.com/gr/app/busmakro/id6830298539">Get BusMakro</a>
+  </div>
+  <p class="note" id="note">Have the app? This link opens it right on the bus. If it opened this page instead, tap “Open in BusMakro”.</p>
+</main>
+<script>
+(function () {
+  var q = new URLSearchParams(location.search);
+  var line = q.get("line") || "", stop = q.get("stop"), bus = q.get("bus"), name = q.get("name");
+  var el = (navigator.language || "").toLowerCase().indexOf("el") === 0;
+  var T = el ? {
+    lbl: "Σου το έστειλαν", title: "Πάρε αυτό το λεωφορείο", stop: "Στάση ", bus: "Λεωφορείο ",
+    open: "Άνοιγμα στο BusMakro", get: "Κατέβασε το BusMakro",
+    note: "Έχεις την εφαρμογή; Ο σύνδεσμος την ανοίγει κατευθείαν στο λεωφορείο. Αν άνοιξε αυτή η σελίδα, πάτα «Άνοιγμα στο BusMakro».",
+    missing: "Ο σύνδεσμος δεν έχει γραμμή.",
+    stopTitle: "Συναντιόμαστε σε αυτή τη στάση", stopBadge: "Στάση",
+    stopNote: "Έχεις την εφαρμογή; Ο σύνδεσμος την ανοίγει στη στάση με τα λεωφορεία που έρχονται. Αν άνοιξε αυτή η σελίδα, πάτα «Άνοιγμα στο BusMakro».",
+    tripTitle: "Έλα εδώ", tripBadge: "Προορισμός", tripSub: "Το BusMakro βρίσκει τη διαδρομή από εκεί που είσαι: λεωφορείο, μετρό, τραμ.",
+    maps: "Οδηγίες στους Χάρτες της Apple", gmaps: "Οδηγίες στους Χάρτες Google",
+    tripNote: "Έχεις την εφαρμογή; Ο σύνδεσμος ανοίγει τον σχεδιασμό διαδρομής προς αυτό το μέρος. Αν άνοιξε αυτή η σελίδα, πάτα «Άνοιγμα στο BusMakro»."
+  } : {
+    lbl: "Shared with you", title: "Take this bus", stop: "Stop ", bus: "Bus ",
+    open: "Open in BusMakro", get: "Get BusMakro",
+    note: "Have the app? This link opens it right on the bus. If it opened this page instead, tap “Open in BusMakro”.",
+    missing: "This link has no line in it.",
+    stopTitle: "Meet me at this stop", stopBadge: "Stop",
+    stopNote: "Have the app? This link opens it at the stop, with the buses on their way. If it opened this page instead, tap “Open in BusMakro”.",
+    tripTitle: "Meet me here", tripBadge: "Destination", tripSub: "BusMakro plans the way from wherever you are: bus, metro and tram.",
+    maps: "Directions in Apple Maps", gmaps: "Directions in Google Maps",
+    tripNote: "Have the app? This link opens the trip planner to this place. If it opened this page instead, tap “Open in BusMakro”."
+  };
+  if (el) document.documentElement.lang = "el";
+  function set(id, text) { document.getElementById(id).textContent = text; }
+  set("lbl", T.lbl); set("open", T.open); set("get", T.get); set("note", T.note);
+  // a shared trip's destination: /b/?to=37.97,23.73&name=Acropolis%20Museum
+  var to = (q.get("to") || "").split(",").map(Number);
+  if (to.length === 2 && isFinite(to[0]) && isFinite(to[1])) {
+    var place = name || T.tripBadge, ll = to[0] + "," + to[1];
+    set("lbl", T.lbl); set("line", place); set("title", T.tripTitle); set("sub", T.tripSub); set("note", T.tripNote);
+    var b = document.getElementById("line"); b.style.fontSize = "26px"; b.style.background = "#d9363e";
+    document.getElementById("open").href = "busmakro://to?lat=" + to[0] + "&lon=" + to[1] + "&name=" + encodeURIComponent(name || "");
+    var m = document.getElementById("maps"), g = document.getElementById("gmaps");
+    m.textContent = T.maps; m.style.display = "flex";
+    m.href = "https://maps.apple.com/?daddr=" + ll + "&dirflg=r" + (name ? "&q=" + encodeURIComponent(name) : "");
+    g.textContent = T.gmaps; g.style.display = "flex";
+    g.href = "https://www.google.com/maps/dir/?api=1&destination=" + ll + "&travelmode=transit";
+    document.title = place + " · BusMakro";
+    return;
+  }
+  // a shared stop: /b/?stop=60718 (no line)
+  if (!line && stop) {
+    set("lbl", T.lbl); set("line", name || stop); set("title", T.stopTitle); set("sub", T.stopBadge + " " + stop); set("note", T.stopNote);
+    if (name) document.getElementById("line").style.fontSize = "28px";
+    document.getElementById("open").href = "busmakro://stop/" + encodeURIComponent(stop);
+    document.title = (name || T.stopBadge + " " + stop) + " · BusMakro";
+    return;
+  }
+  if (!line) { set("title", T.missing); document.getElementById("open").style.display = "none"; return; }
+  set("line", line);
+  set("title", T.title);
+  set("sub", [stop && (name ? name + " (" + stop + ")" : T.stop + stop), bus && T.bus + bus].filter(Boolean).join(" · "));
+  // the app's own link, for when iOS showed this page (opened in a browser, or the app isn't installed)
+  var app = "busmakro://line/" + encodeURIComponent(line) + "?" +
+    [stop && "stop=" + encodeURIComponent(stop), bus && "bus=" + encodeURIComponent(bus)].filter(Boolean).join("&");
+  document.getElementById("open").href = app;
+  document.title = line + " · BusMakro";
+  // live: when the shared bus (or the line's next one) gets to the stop, from staseis-rt's open
+  // feed (the same data the app uses), counted again every 15 s
+  if (!stop) return;
+  var L = el ? { min: " λεπ.", now: "Φτάνει", away: "μέχρι τη στάση", next: "το επόμενο " + line, gone: "Έχει περάσει τη στάση", upd: "ενημερώνεται ζωντανά" }
+             : { min: " min", now: "Arriving", away: "to the stop", next: "the next " + line, gone: "It has passed the stop", upd: "updating live" };
+  var live = document.getElementById("live");
+  function show(text, small) { live.style.display = "block"; live.innerHTML = ""; live.appendChild(document.createTextNode(text));
+    var s = document.createElement("small"); s.textContent = small; live.appendChild(s); }
+  function tick() {
+    fetch("https://transit.haroldpoi.dev/v1/stops/" + encodeURIComponent(stop), { cache: "no-store" })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) {
+        if (!d || !d.arrivals) return;
+        var mine = d.arrivals.filter(function (a) { return a.line === line; });
+        var a = (bus && mine.filter(function (x) { return x.vehicle === bus; })[0]) || null;
+        var shownBus = !!a;
+        if (!a) a = mine.sort(function (x, y) { return x.eta_s - y.eta_s; })[0];
+        if (!a) { if (bus) show(L.gone, L.upd); return; }
+        var m = Math.round(a.eta_s / 60);
+        show(m <= 1 ? L.now : m + L.min, (shownBus ? L.away : L.next + " · " + L.away) + " · " + L.upd);
+      })
+      .catch(function () {});
+  }
+  tick(); setInterval(tick, 15000);
+})();
+</script>
+</body>
+</html>
