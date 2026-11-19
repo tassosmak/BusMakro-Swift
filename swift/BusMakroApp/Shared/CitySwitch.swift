@@ -2,6 +2,7 @@ import BusMakroKit
 import CoreLocation
 import Foundation
 import Observation
+import WidgetKit
 
 /// Which city the app shows, and switching it while the app runs.
 ///
@@ -39,6 +40,8 @@ final class CitySwitch {
         UserDefaults.standard.set(true, forKey: Self.pickedKey)  // chosen by you: never picked for you again
         guard c != city, c != .citybus || Flags.on(.citybus) else { return }
         City.current = c
+        City.shared = c  // the widgets follow
+        WidgetCenter.shared.reloadAllTimelines()
         CloudSync.shared.cityChanged()  // the new city's favourites and trips, from iCloud too
         city = c
         if Flags.on(.appleWatch) { WatchSync.shared.send() }  // the Watch follows

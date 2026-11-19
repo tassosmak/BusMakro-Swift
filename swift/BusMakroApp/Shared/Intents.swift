@@ -57,7 +57,7 @@ struct NextBusesIntent: AppIntent {
     static var parameterSummary: some ParameterSummary { Summary("Next buses at \(\.$stop)") }
 
     func perform() async throws -> some IntentResult & ProvidesDialog & ReturnsValue<String> {
-        let lines = try await OASAClient().stopLines(stopID: stop.id)
+        let lines = try await City.current.stopLines(stop.id)
         let live = lines.filter { !$0.arrivalsMinutes.isEmpty }
             .flatMap { l in l.arrivalsMinutes.prefix(2).map { (l.line, $0) } }
             .sorted { $0.1 < $1.1 }.prefix(4)
@@ -123,7 +123,7 @@ struct WhenIsLineIntent: AppIntent {
             return .result(value: t, dialog: IntentDialog(stringLiteral: t))
         }
         let name = Names.place(stop.name, "")
-        let mins = (try? await OASAClient().stopLines(stopID: stop.id))?.first { $0.line == line.id }?.arrivalsMinutes ?? []
+        let mins = (try? await City.current.stopLines(stop.id))?.first { $0.line == line.id }?.arrivalsMinutes ?? []
         let text: String
         if let m = mins.first {
             let first = m == 0 ? String(localized: "The \(line.id) is arriving at \(name) now")

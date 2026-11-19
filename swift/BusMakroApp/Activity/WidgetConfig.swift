@@ -108,6 +108,18 @@ enum WidgetTimetable {
     struct Direction: Hashable { let name: String; let times: [Date] }
 
     static func load(line: String, weekday: Int) async -> [Direction] {
+        // Thessaloniki: OSETH's own timetable (its open GTFS), for the day of the week asked
+        if City.shared == .thessaloniki {
+            City.current = .thessaloniki
+            var cal = Calendar(identifier: .gregorian); cal.timeZone = OASAClient.athens
+            let ahead = ((weekday - (cal.component(.weekday, from: Date()) + 5) % 7 - 1) + 7) % 7
+            let day = cal.date(byAdding: .day, value: ahead, to: Date()) ?? Date()
+            let t = (try? await ThessClient().timetable(line: line, on: day))?.first
+            return t.map { t in
+                let names = t.name.components(separatedBy: " / ")
+                return [Direction(name: names.first ?? "", times: t.go), Direction(name: names.count > 1 ? names[1] : "", times: t.come)].filter { !$0.times.isEmpty }
+            } ?? []
+        }
         let oasa = OASAClient()
         guard let variants = (try? await oasa.lineCodes())?[line], !variants.isEmpty else { return [] }
         // OASA ignores the master code (any value gives the same timetable), and many lines (810)

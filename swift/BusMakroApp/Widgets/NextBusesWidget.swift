@@ -70,11 +70,12 @@ struct NextBusesProvider: AppIntentTimelineProvider {
         let favourites = config.show == .stop && config.stop != nil
             ? [WidgetFavourites.Stop(id: config.stop!.id, title: config.stop!.name)]
             : Array(WidgetFavourites.load().prefix(count))
-        let oasa = OASAClient()
+        let city = City.shared  // the app's city (Settings → City)
+        City.current = city
         var out: [(WidgetFavourites.Stop, [StopLine])] = []
         await withTaskGroup(of: (Int, [StopLine]).self) { group in
             for (i, s) in favourites.enumerated() {
-                group.addTask { (i, (try? await oasa.stopLines(stopID: s.id)) ?? []) }
+                group.addTask { (i, (try? await city.stopLines(s.id)) ?? []) }
             }
             var found: [Int: [StopLine]] = [:]
             for await (i, lines) in group { found[i] = lines }

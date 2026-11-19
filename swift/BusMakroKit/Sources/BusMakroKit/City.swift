@@ -8,8 +8,15 @@ public enum City: String, Sendable {
     /// Another Greek city's urban buses from citybus.gr (which one: CityBus.slug). An experiment.
     case citybus
 
-    /// Set once at launch, before anything is loaded (switching needs a relaunch).
+    /// Set at launch, before anything is loaded; the app switches it when you pick another city.
     nonisolated(unsafe) public static var current: City = .athens
+
+    /// The app's city, for its widgets and other extensions, through their App Group.
+    public static let group = "group.com.tassosmak.busmakro"
+    public static var shared: City {
+        get { UserDefaults(suiteName: group)?.string(forKey: "city").flatMap(City.init(rawValue:)) ?? .athens }
+        set { UserDefaults(suiteName: group)?.set(newValue.rawValue, forKey: "city") }
+    }
 
     public var isAthens: Bool { self == .athens }
     public var isCityBus: Bool { self == .citybus }

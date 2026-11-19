@@ -15,6 +15,7 @@ struct BusMakroApp: App {
         // first, before anything loads: which city's buses (an experiment, Debug only)
         CityBus.slug = UserDefaults.standard.string(forKey: "citybusCity") ?? "patra"
         City.current = CitySwitch.chosen  // Athens, or the city you chose (Settings) or were in at the first launch
+        City.shared = City.current  // and for the widgets
         Movement.feedGliding = Flags.on(.feedGliding)
         CloudSync.shared.start()  // favourites on all your devices (iCloud)
         #if os(iOS)
