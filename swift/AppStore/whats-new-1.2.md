@@ -2,6 +2,60 @@
 
 Paste into App Store Connect → BusMakro → 1.2 → What's New in This Version (max 4000 characters), or into TestFlight → What to Test.
 
+## For 1.2 (5): App Store text
+
+### English
+
+Thessaloniki
+- BusMakro now covers Thessaloniki: live buses and arrivals, the metro, OSETH's notices and fares. It's picked by itself when you're there; switch city in Settings.
+
+On the way
+- A new Live Activity: big minutes, a map of the bus's road to your stop, a buzz when it's time to leave, and the next bus as a backup.
+- Your usual bus: the stop you use at this time of day appears first, with an optional weekday reminder.
+- On the bus: your stops counting down to where you get off.
+- Missed your bus? The next one, at once. And a warning when a change looks too tight.
+- Buses that may not come: a line whose predicted bus isn't on the live map says so.
+- Detours on the map: a diverted line shows its usual route and the stops it skips.
+
+Planning
+- Step-free trips: only stops with wheelchair access and stations with lifts.
+- Strike mode: on a strike day, a clear banner and trips that leave out what's on strike.
+- Notices calendar: the next two weeks of notices, strikes in red.
+- Proastiakos: the suburban railway's trains live on the map.
+
+Also
+- iCloud sync of favourites, Home and Work, and saved trips.
+- What's New after each update; "Was this right?" after a bus comes.
+- A shared bus link now shows a live countdown for friends without the app.
+- Fixes: buses on a line opened from a stop move again, routes and timetables are kept again, saved times show offline, and many smaller fixes.
+
+### Ελληνικά
+
+Θεσσαλονίκη
+- Το BusMakro καλύπτει πλέον τη Θεσσαλονίκη: λεωφορεία και αφίξεις σε πραγματικό χρόνο, το μετρό, ανακοινώσεις και κόμιστρα του ΟΣΕΘ. Επιλέγεται μόνη της όταν είσαι εκεί· αλλάζεις πόλη στις Ρυθμίσεις.
+
+Στον δρόμο
+- Νέο Live Activity: μεγάλα λεπτά, χάρτης της διαδρομής του λεωφορείου ως τη στάση σου, δόνηση όταν είναι ώρα να φύγεις και το επόμενο λεωφορείο ως εναλλακτική.
+- Το συνηθισμένο σου λεωφορείο: η στάση που χρησιμοποιείς αυτή την ώρα εμφανίζεται πρώτη, με προαιρετική υπενθύμιση τις καθημερινές.
+- Μέσα στο λεωφορείο: οι στάσεις μετρούν αντίστροφα ως εκεί που κατεβαίνεις.
+- Το έχασες; Το επόμενο αμέσως. Και προειδοποίηση όταν μια μετεπιβίβαση είναι οριακή.
+- Λεωφορεία που ίσως δεν έρθουν: όταν το λεωφορείο της πρόβλεψης δεν φαίνεται στον χάρτη, το λέει.
+- Παρακάμψεις στον χάρτη: η γραμμή σε προσωρινή διαδρομή δείχνει τη συνήθη και τις στάσεις που δεν εξυπηρετεί.
+
+Σχεδιασμός
+- Διαδρομές χωρίς σκαλιά: μόνο στάσεις με πρόσβαση αμαξιδίου και σταθμοί με ανελκυστήρα.
+- Μέρες απεργίας: καθαρή ειδοποίηση και διαδρομές που παρακάμπτουν ό,τι απεργεί.
+- Ημερολόγιο ανακοινώσεων: οι επόμενες δύο εβδομάδες, οι απεργίες με κόκκινο.
+- Προαστιακός: τα τρένα ζωντανά στον χάρτη.
+
+Επίσης
+- Συγχρονισμός μέσω iCloud: αγαπημένα, Σπίτι και Δουλειά, αποθηκευμένες διαδρομές.
+- Τι νέο υπάρχει μετά από κάθε ενημέρωση· «Ήταν σωστό;» όταν έρθει ένα λεωφορείο.
+- Ο σύνδεσμος λεωφορείου που στέλνεις δείχνει πλέον αντίστροφη μέτρηση για φίλους χωρίς την εφαρμογή.
+- Διορθώσεις: τα λεωφορεία κινούνται ξανά σε γραμμή που άνοιξε από στάση, οι διαδρομές και τα δρομολόγια αποθηκεύονται ξανά, οι αποθηκευμένες ώρες φαίνονται χωρίς σήμα, και πολλές μικρότερες.
+
+## Earlier: build 1.2 (4) notes
+
 ## English
 
 1.2 (4). Requires iOS 17; Liquid Glass on iOS 26, Control Center controls on iOS 18.

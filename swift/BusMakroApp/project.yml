@@ -29,7 +29,7 @@ targets:
       - package: BusMakroKit
       - target: BusMakroWidgets  # Live Activity (iPhone only)
         destinationFilters: [iOS]
-      - target: BusMakroWatch  # the Apple Watch app, installed on your Watch with the iPhone app
+      # - target: BusMakroWatch  # the Apple Watch app: left out of 1.2 (5), it ships in 1.3
         destinationFilters: [iOS]
     info:
       path: Info.plist
@@ -58,7 +58,7 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         TARGETED_DEVICE_FAMILY: "1"  # iPhone only for now (on iPad it runs in iPhone mode); a real iPad layout later
         MARKETING_VERSION: "1.2"
-        CURRENT_PROJECT_VERSION: 4
+        CURRENT_PROJECT_VERSION: 5
   BusMakroWidgets:
     type: app-extension
     platform: iOS
@@ -84,7 +84,7 @@ targets:
         DEVELOPMENT_TEAM: LXL43GG782
         CODE_SIGN_STYLE: Automatic
         MARKETING_VERSION: "1.2"
-        CURRENT_PROJECT_VERSION: 4
+        CURRENT_PROJECT_VERSION: 5
         IPHONEOS_DEPLOYMENT_TARGET: "17.0"
   BusMakroUITests:  # Apple's accessibility audit on each main screen
     type: bundle.ui-testing

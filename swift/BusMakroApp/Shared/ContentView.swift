@@ -578,11 +578,11 @@ struct BusMarker: View {
 
     var body: some View {
         ZStack {
-            Circle().stroke(Color(red: 0.10, green: 0.53, blue: 0.33), lineWidth: 2)
+            Circle().stroke(Color(red: 0.06, green: 0.45, blue: 0.27), lineWidth: 2)
                 .frame(width: 27, height: 27)
                 .scaleEffect(ripple ? 2.4 : 1).opacity(ripple ? 0 : 0.8)
             if let b = bearing {
-                Image(systemName: "arrowtriangle.up.fill").font(.scaled(10)).foregroundStyle(Color(red: 0.10, green: 0.53, blue: 0.33))
+                Image(systemName: "arrowtriangle.up.fill").font(.scaled(10)).foregroundStyle(Color(red: 0.06, green: 0.45, blue: 0.27))
                     .offset(y: -18).rotationEffect(.degrees(b))
             }
             Group {
@@ -591,13 +591,14 @@ struct BusMarker: View {
             }
             .foregroundStyle(.white)
             .frame(width: 27, height: 27)
-            .background(Color(red: 0.10, green: 0.53, blue: 0.33), in: Circle())  // flat: glass on every moving bus cost every frame
+            .background(Color(red: 0.06, green: 0.45, blue: 0.27), in: Circle())  // flat: glass on every moving bus cost every frame
             .overlay(Circle().stroke(pinned ? Color.orange : .white, lineWidth: 2))
             .background(Circle().fill(Color.orange.opacity(pinned ? 0.4 : 0)).frame(width: 37, height: 37))
             .shadow(color: .black.opacity(0.3), radius: 3, y: 1)
         }
         .opacity(faded ? 0.45 : 1)
         .dynamicTypeSize(...DynamicTypeSize.large)  // a map marker keeps its size (big ones covered the route)
+        .accessibilityIdentifier("mapMarker")  // (the audit skips map markers' Dynamic Type: capped on purpose)
         .animation(.easeInOut(duration: 1.5), value: bearing)
         .onChange(of: fix) {
             ripple = false

@@ -8,7 +8,8 @@ final class AccessibilityAudit: XCTestCase {
     override func setUp() {
         continueAfterFailure = true
         // an existing user, with no What's New sheet over the screens
-        app.launchArguments += ["-onboarded", "YES", "-noWhatsNew", "-auditSolid", "-featureFlags", "<dict/>"]
+        app.launchArguments += ["-onboarded", "YES", "-noWhatsNew", "-auditSolid", "-featureFlags", "<dict/>",
+                                "-city", "athens", "-cityPicked", "YES"]  // Athens's screens (Thessaloniki ships too now)
         // the shipped flags (a Debug override on the simulator, like Liquid Glass, isn't what people get), and
         // the glass drawn solid (as with Reduce Transparency): contrast is measured against the card, not the
         // map showing through the glass, which changes with every street
@@ -31,6 +32,8 @@ final class AccessibilityAudit: XCTestCase {
         try app.performAccessibilityAudit { issue in
             // the map's own street names and the system status bar aren't ours to fix
             if let e = issue.element, e.elementType == .map || e.label == "Legal" || e.identifier.hasPrefix("MKAnnotationView") { return true }
+            // a bus marker on the map: its size is capped on purpose (big ones covered the route)
+            if issue.auditType == .dynamicType, let e = issue.element, e.identifier == "mapMarker" { return true }
             // "potentially inaccessible text" with no element: the map's own place names and road shields
             // (Athens, A1, E75 on the zoomed-out line view), drawn by MapKit, not by us
             if issue.auditType == .elementDetection, issue.element == nil { return true }
@@ -42,7 +45,7 @@ final class AccessibilityAudit: XCTestCase {
             // a row cut in half by a list's edge (the rest scrolled out of sight): measured on the hidden
             // half, so skipped; scrolled into view, it's checked like the others
             if let e = issue.element, scrolling.contains(where: { $0.intersects(e.frame) && !$0.insetBy(dx: -1, dy: -1).contains(e.frame) }) { return true }
-            print("AUDIT[\(name)] \(issue.auditType) · \(issue.compactDescription) · \(issue.element.map { String($0.debugDescription.prefix(160)) } ?? issue.detailedDescription)")
+            print("AUDIT[\(name)] \(issue.auditType) · \(issue.compactDescription) · \(issue.element.map { String($0.debugDescription.prefix(700)) } ?? issue.detailedDescription) · \(issue.detailedDescription.prefix(300))")
             return false
         }
     }

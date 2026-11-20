@@ -137,7 +137,8 @@ enum Flag: String, CaseIterable, Identifiable {
     /// What release builds use.
     var shipped: Bool {
         switch self {
-        case .circularLines, .nativeTabBar, .weekdayTabs, .railFrequencies, .thessaloniki, .feedGliding, .missedRuns, .suburban, .citybus, .appleWatch: false
+        // 1.2 (5) ships Thessaloniki and the Proastiakos; the Apple Watch app waits for 1.3
+        case .circularLines, .nativeTabBar, .weekdayTabs, .railFrequencies, .feedGliding, .missedRuns, .citybus, .appleWatch: false
         default: true
         }
     }

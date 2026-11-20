@@ -8,12 +8,14 @@ enum WhatsNew {
 
     static let notes: [String: [(String, LocalizedStringKey, LocalizedStringKey)]] = [
         "1.2": [
-            ("map.fill", "Trip map", "Your trip step by step on a map, with walking directions and which side of the street the stop is on."),
-            ("location.north.line.fill", "Follow This Trip", "The trip on your Lock Screen, with a buzz before every change."),
-            ("tram.fill", "A better trip planner", "Bus, metro and tram filters, fares, and saved and recent trips."),
-            ("exclamationmark.triangle.fill", "Service notices", "OASA's notices on your lines, with a notification for strikes."),
-            ("figure.roll", "Accessibility", "Station entrances, lifts and stop details."),
-            ("wifi.slash", "Works offline", "Routes, stops and timetables without signal."),
+            ("building.2.fill", "Thessaloniki", "Its buses live, the metro, notices and fares. Picked by itself when you're there; switch in Settings."),
+            ("bell.badge.fill", "A new Live Activity", "Big minutes, a map of the bus's road to you, and a buzz when it's time to leave."),
+            ("clock.arrow.circlepath", "Your usual bus", "The stop you use at this time of day, with a weekday reminder."),
+            ("figure.seated.side", "On the bus", "Your stops counting down, \"Missed it?\" and a warning when a change is tight."),
+            ("calendar", "Notices calendar", "The next two weeks of notices, strikes in red; strike days plan around them."),
+            ("figure.roll", "Step-free trips", "Only stops with wheelchair access and stations with lifts."),
+            ("tram.fill", "Proastiakos", "The suburban railway's trains live on the map."),
+            ("icloud.fill", "iCloud", "Your favourites, Home and Work and saved trips on all your devices."),
         ],
     ]
 

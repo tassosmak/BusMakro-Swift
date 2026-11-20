@@ -74,6 +74,7 @@ struct LineCard: View {
                     + (alerted ? Text(Image(systemName: "exclamationmark.triangle.fill")).foregroundStyle(.orange) + Text(" ") : Text(""))
                     + Text(Names.place(line.name, line.nameEnglish)))
                     .font(.scaled(13, .semibold))  // long route names wrap, never cut off
+                    .fixedSize(horizontal: false, vertical: true)  // (beside the minutes the card squeezed them)
                 Text(next).font(.scaled(11)).foregroundStyle(.subtle)  // never cut off: "Scheduled · leaves the terminus 05:00 · in about 254 min" was cut
                 if unseen && !line.arrivalsMinutes.isEmpty {
                     Label("Not on the live map: may not come", systemImage: "eye.slash")
@@ -230,7 +231,8 @@ struct AlertCard: View {
             Image(systemName: alert.strike ? "xmark.octagon.fill" : alert.source == "stasy" ? "tram.fill.tunnel" : "exclamationmark.triangle.fill")
                 .font(.scaled(18)).foregroundStyle(tint).padding(.top, 2)
             VStack(alignment: .leading, spacing: 4) {
-                Text(alert.title).font(.scaled(12, .semibold)).lineLimit(2).multilineTextAlignment(.leading)
+                Text(alert.title).font(.scaled(12, .semibold)).multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)  // the whole title (two lines cut OASA's long ones)
                 Text(meta).font(.scaled(11)).foregroundStyle(.subtle)
                 if let onLine, !alert.lines.isEmpty {
                     // the lines it's about: one tap opens the line in the app
