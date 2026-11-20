@@ -39,7 +39,7 @@ public enum City: String, Sendable {
 
     var staticBase: URL {
         switch self {
-        case .athens: URL(string: "https://angelospk.github.io/athens-transit-rt/static/v1")!
+        case .athens: URL(string: "https://transit.haroldpoi.dev/static/v1")!  // the project moved: its GitHub Pages copy is gone (404, Nov 2026)
         case .thessaloniki: URL(string: "https://transit-thess.haroldpoi.dev/static/v1")!
         case .citybus: URL(string: "https://rest.citybus.gr")!  // unused: CityBusClient
         }
