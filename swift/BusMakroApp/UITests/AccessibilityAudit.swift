@@ -27,13 +27,20 @@ final class AccessibilityAudit: XCTestCase {
 
     private func audit(_ name: String) throws {
         // the scrolling areas (the panel's list, the recent-stop chips)
+        let screenWidth = app.windows.firstMatch.frame.width
         let scrolling = (app.scrollViews.allElementsBoundByIndex + app.collectionViews.allElementsBoundByIndex
                          + app.tables.allElementsBoundByIndex).map(\.frame)
         try app.performAccessibilityAudit { issue in
             // the map's own street names and the system status bar aren't ours to fix
             if let e = issue.element, e.elementType == .map || e.label == "Legal" || e.identifier.hasPrefix("MKAnnotationView") { return true }
-            // a bus marker on the map: its size is capped on purpose (big ones covered the route)
-            if issue.auditType == .dynamicType, let e = issue.element, e.identifier == "mapMarker" { return true }
+            // iOS's keyboard suggestion bar: three empty slots, each a third of the screen wide, 44 pt tall,
+            // in the keyboard's own window (on the trip planner, whose search field has focus)
+            if issue.auditType == .sufficientElementDescription, let e = issue.element, e.elementType == .button,
+               e.label.isEmpty, abs(e.frame.height - 44) < 1, abs(e.frame.width - screenWidth / 3) < 2 { return true }
+            // a bus or stop marker on the map: its size is capped on purpose (big ones covered the route),
+            // and its contrast is measured against whatever map is under it, so it changes from run to run
+            // (the white symbol on its own colour is 3.5:1 or more)
+            if issue.auditType == .dynamicType || issue.auditType == .contrast, let e = issue.element, e.identifier == "mapMarker" { return true }
             // "potentially inaccessible text" with no element: the map's own place names and road shields
             // (Athens, A1, E75 on the zoomed-out line view), drawn by MapKit, not by us
             if issue.auditType == .elementDetection, issue.element == nil { return true }

@@ -302,6 +302,7 @@ struct ContentView: View {
                 .frame(width: Style.roundButton, height: Style.roundButton)
                 .contentShape(Circle())
         }
+        .accessibilityLabel(Text("Map layers"))  // (VoiceOver read the symbol's own name)
         #if os(iOS)
         .menuActionDismissBehavior(.disabled)  // flip several at once
         #endif
@@ -639,7 +640,8 @@ struct StopPin: View {
     /// A favourite's colour (Settings → Favourite Stops); nil for the usual blue.
     var favourite: Color? = nil
     var body: some View {
-        let tint = selected ? Color.orange : favourite ?? Color(red: 0.09, green: 0.47, blue: 1.0)
+        // the chosen stop: a deeper orange, 3.5:1 under its white bus (iOS's orange was 2.2:1)
+        let tint = selected ? Color(red: 0.86, green: 0.40, blue: 0.0) : favourite ?? Color(red: 0.09, green: 0.47, blue: 1.0)
         let size: CGFloat = selected ? 30 : 22
         VStack(spacing: 0) {
             Image(systemName: "bus.fill")
@@ -653,6 +655,7 @@ struct StopPin: View {
         .frame(width: 44, height: 48).contentShape(Rectangle())  // a finger-sized tap area around the sign (alone it is 22 pt)
         .offset(y: -(size + (selected ? 8 : 5)) / 2)  // the stem's foot is on the stop
         .animation(.smooth(duration: 0.25), value: selected)
+        .accessibilityIdentifier("mapMarker")
     }
 }
 

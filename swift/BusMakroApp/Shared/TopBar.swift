@@ -169,6 +169,9 @@ struct SwipeToHide<Content: View>: View {
             .frame(maxWidth: .infinity)
             // behind the row and only as tall as it (a red layer of its own size stretched the list)
             .background(alignment: .trailing) {
+                // only while swiping: always there at 0 % opacity, its white text on the white card was
+                // measured by the accessibility audit (and read by nothing, but drawn every frame)
+                if dx < -8 {
                 HStack(spacing: 6) { Image(systemName: "eye.slash.fill"); Text("Hide") }
                     .font(.scaled(12, .semibold)).foregroundStyle(.white)
                     .scaleEffect(armed ? 1.12 : 1, anchor: .trailing)
@@ -176,8 +179,8 @@ struct SwipeToHide<Content: View>: View {
                     .padding(.horizontal, 16)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
                     .background(Color.red)
-                    .opacity(dx < -8 ? 1 : 0)
                     .accessibilityHidden(true)
+                }
             }
             .clipped()
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }

@@ -67,15 +67,20 @@ struct LineCard: View {
         layout {
             LineBadge(line: line.line)
                 .overlay(alignment: .topTrailing) {
-                    if !line.arrivalsMinutes.isEmpty { PulseDot(fast: due).offset(x: 4, y: -4) }  // official live time
+                    if !line.arrivalsMinutes.isEmpty { PulseDot(fast: due).offset(x: 4, y: -4).accessibilityHidden(true) }  // official live time (said in the label; the dot is decoration)
                 }
             VStack(alignment: .leading, spacing: 3) {
-                ((favourite ? Text(Image(systemName: "star.fill")).foregroundStyle(.yellow) + Text(" ") : Text(""))
-                    + (alerted ? Text(Image(systemName: "exclamationmark.triangle.fill")).foregroundStyle(.orange) + Text(" ") : Text(""))
-                    + Text(Names.place(line.name, line.nameEnglish)))
-                    .font(.scaled(13, .semibold))  // long route names wrap, never cut off
-                    .fixedSize(horizontal: false, vertical: true)  // (beside the minutes the card squeezed them)
+                // ★ and ⚠︎ beside the name, not inside its text (a symbol in the text confused the audit's
+                // clipping check); ⚠︎ in the darker badge orange, readable on the white card
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
+                    if favourite { Image(systemName: "star.fill").foregroundStyle(.yellow).accessibilityHidden(true) }
+                    if alerted { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Color.badgeOrange).accessibilityHidden(true) }
+                    Text(Names.place(line.name, line.nameEnglish))
+                        .fixedSize(horizontal: false, vertical: true)  // long route names wrap, never cut off
+                }
+                .font(.scaled(13, .semibold))
                 Text(next).font(.scaled(11)).foregroundStyle(.subtle)  // never cut off: "Scheduled · leaves the terminus 05:00 · in about 254 min" was cut
+                    .fixedSize(horizontal: false, vertical: true)
                 if unseen && !line.arrivalsMinutes.isEmpty {
                     Label("Not on the live map: may not come", systemImage: "eye.slash")
                         .font(.scaled(11, .semibold)).foregroundStyle(Color.laterText)

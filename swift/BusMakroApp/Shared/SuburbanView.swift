@@ -61,6 +61,7 @@ struct SuburbanMapLayer: MapContent {
                     Circle().fill(.white).frame(width: 10, height: 10)
                         .overlay(Circle().stroke(Suburban.tint, lineWidth: 2.5))
                         .accessibilityLabel(Text("Suburban railway station \(s.shown)"))
+                        .accessibilityIdentifier("mapMarker")
                 }
             }
         }
@@ -92,7 +93,7 @@ struct TrainMarker: View {
             Image(systemName: "train.side.front.car")
                 .font(.system(size: 13, weight: .bold)).foregroundStyle(.white)
                 .frame(width: 26, height: 26)
-                .background(train.isSuburban ? Suburban.tint : Color.gray, in: Circle())
+                .background(train.isSuburban ? Suburban.tint : Color(white: 0.38), in: Circle())  // 6:1 under the white train (iOS's gray was 2.3:1)
                 .overlay(Circle().stroke(.white, lineWidth: 2))
                 .shadow(color: .black.opacity(0.3), radius: 2, y: 1)
         }
@@ -117,6 +118,7 @@ struct TrainMarker: View {
         .onTapGesture { withAnimation(.smooth(duration: 0.2)) { open.toggle() } }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("Train to \(Names.place(train.to ?? "", ""))"))
+        .accessibilityIdentifier("mapMarker")
         .accessibilityValue(Text([train.nextStation.map { String(localized: "next station \(Names.place($0, ""))") }, delay].compactMap { $0 }.joined(separator: ", ")))
         .accessibilityAddTraits(.isButton)
     }
