@@ -39,11 +39,15 @@ public enum City: String, Sendable {
 
     var staticBase: URL {
         switch self {
-        case .athens: URL(string: "https://transit.haroldpoi.dev/static/v1")!  // the project moved: its GitHub Pages copy is gone (404, Nov 2026)
+        // where staseis-rt's API.md says the static data lives (its old athens-transit-rt Pages 404 since the rename)
+        case .athens: URL(string: "https://angelospk.github.io/staseis-rt/static/v1")!
         case .thessaloniki: URL(string: "https://transit-thess.haroldpoi.dev/static/v1")!
         case .citybus: URL(string: "https://rest.citybus.gr")!  // unused: CityBusClient
         }
     }
+
+    /// The same static data on the live server, when GitHub Pages can't be had.
+    var staticMirror: URL? { self == .athens ? URL(string: "https://transit.haroldpoi.dev/static/v1")! : nil }
 
     /// Where the map opens without a location fix.
     public var center: (lat: Double, lon: Double) {

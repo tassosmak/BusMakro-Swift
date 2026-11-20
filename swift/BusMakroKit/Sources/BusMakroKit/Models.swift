@@ -127,7 +127,22 @@ public struct Vehicle: Identifiable, Hashable, Sendable, Decodable {
 public struct LineLive: Sendable, Decodable {
     public let line: String
     public let vehicles: [Vehicle]
+    /// When staseis-rt will have newer positions (Unix seconds): asking sooner gets the same data.
+    public var nextUpdateAt: Double? = nil
     public init(line: String, vehicles: [Vehicle]) { self.line = line; self.vehicles = vehicles }
+    enum CodingKeys: String, CodingKey { case line, vehicles, nextUpdateAt = "next_update_at" }
+}
+
+/// staseis-rt's answers per line, kept until its `next_update_at` (API.md: "poll each line at most
+/// once per next_update_at"), so screens refreshing every 15 s don't ask it again for nothing.
+actor LiveMemo {
+    static let shared = LiveMemo()
+    private var kept: [String: LineLive] = [:]
+    func get(_ key: String) -> LineLive? {
+        guard let l = kept[key], let t = l.nextUpdateAt, Date().timeIntervalSince1970 < t else { return nil }
+        return l
+    }
+    func put(_ key: String, _ l: LineLive) { kept[key] = l }
 }
 
 /// A line serving a stop, with OASA's next predictions (minutes), soonest first.

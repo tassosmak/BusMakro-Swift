@@ -78,7 +78,7 @@ extension OASAClient {
 
 extension TransitClient {
     /// The usual routes (staseis-rt's static data, built from OASA's timetables).
-    public static let usualBase = URL(string: "https://angelospk.github.io/staseis-rt/static/v1")!
+    public static let usualBase = URL(string: "https://angelospk.github.io/staseis-rt/static/v1")!  // API.md's static data
 
     /// A line's usual route, kept on the phone for a day. Nil when it can't be had (or for lines
     /// only OASA knows, like the temporary Χ25).

@@ -9,7 +9,7 @@ citybus.gr's page token, which the app reads at run time (see below). Nothing ab
 |---|---|---|
 | **OASA telematics** `telematics.oasa.gr/api/` | Stops near a point, the lines at a stop, official arrival predictions, routes, timetables, schedule days | `OASAClient`, `Timetable`, `OASABackup` |
 | **athens-transit-rt / staseis-rt** `transit.haroldpoi.dev` | Live bus positions with speed, delay, trip, the road ahead (`path`) and its pace; today's runs; Hellenic Train's trains | `TransitClient`, `Runs`, `Suburban` |
-| **athens-transit-rt static data** `transit.haroldpoi.dev/static/v1` | Every line, its route variants and road shapes | `TransitClient`, `LineDetail`, `StopIndex` |
+| **athens-transit-rt static data** `angelospk.github.io/staseis-rt/static/v1` (mirror: `transit.haroldpoi.dev/static/v1`) | Every line, its route variants and road shapes | `TransitClient`, `LineDetail`, `StopIndex` |
 | **OASA announcements** (oasa.gr RSS, Greek and English) | Service notices and strikes | `Alerts` |
 | **STASY GTFS** (data.gov.gr) | Metro and tram stations, lines and timetables, built into the app (`Rail.json`) | `Rail`, `tools/build_rail.py` |
 | **STASY news page** (stasy.gr) | Metro and tram service notices (no feed; its WordPress API needs a login) | `STASYNotices` |

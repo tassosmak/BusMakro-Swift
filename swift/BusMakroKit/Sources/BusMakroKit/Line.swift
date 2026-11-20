@@ -178,9 +178,16 @@ extension TransitClient {
             return d
         }
         do {
-            let url = Self.staticBase.appendingPathComponent("lines").appendingPathComponent("\(line).json")
-            let (data, resp) = try await session.data(for: URLRequest(url: url, timeoutInterval: Self.patience))
-            guard (resp as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
+            func fetch(_ base: URL) async throws -> Data {
+                let url = base.appendingPathComponent("lines").appendingPathComponent("\(line).json")
+                let (data, resp) = try await session.data(for: URLRequest(url: url, timeoutInterval: Self.patience))
+                guard (resp as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
+                return data
+            }
+            // GitHub Pages (where the API docs put it), else the same file on the live server
+            let data: Data
+            do { data = try await fetch(Self.staticBase) }
+            catch { guard let m = City.current.staticMirror else { throw error }; data = try await fetch(m) }
             let d = try JSONDecoder().decode(LineDetail.self, from: data)
             try? FileManager.default.createDirectory(at: saved, withIntermediateDirectories: true)
             try? data.write(to: file, options: .atomic)

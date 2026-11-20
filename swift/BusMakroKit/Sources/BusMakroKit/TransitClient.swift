@@ -20,6 +20,15 @@ public struct TransitClient: Sendable {
         return try JSONDecoder().decode(T.self, from: data)
     }
 
+    /// One line from staseis-rt, reused until its next_update_at.
+    func feed(_ line: String) async throws -> LineLive {
+        let key = City.current.rawValue + "|" + line
+        if let l = await LiveMemo.shared.get(key) { return l }
+        let l = try await get(Self.live.appendingPathComponent("v1/lines").appendingPathComponent(line), as: LineLive.self)
+        await LiveMemo.shared.put(key, l)
+        return l
+    }
+
     /// Every line: the static list, plus the lines only OASA knows (some express lines, like Χ25);
     /// OASA's list alone when the static one can't be had.
     public func lines() async throws -> [LineSummary] {
@@ -27,7 +36,11 @@ public struct TransitClient: Sendable {
         // Thessaloniki: OSETH's own open data (data.gov.gr) first, staseis-rt if it can't be had
         if City.current == .thessaloniki, let l = await OSETHData.shared.lines(), !l.isEmpty { return l }
         struct Wrapper: Decodable { let lines: [LineSummary] }
-        async let main = try? get(Self.staticBase.appendingPathComponent("lines.json"), as: Wrapper.self).lines
+        async let main = { () async -> [LineSummary]? in
+            if let l = try? await get(Self.staticBase.appendingPathComponent("lines.json"), as: Wrapper.self).lines { return l }
+            guard let m = City.current.staticMirror else { return nil }
+            return try? await get(m.appendingPathComponent("lines.json"), as: Wrapper.self).lines
+        }()
         async let backup = City.current.isAthens ? try? OASAClient().lineList() : nil
         let (a, b) = await (main, backup)
         guard let a else {
@@ -54,14 +67,14 @@ public struct TransitClient: Sendable {
         if !City.current.isAthens {
             // Thessaloniki: OSETH's own live buses first (its website's data), staseis-rt if that fails
             if City.current == .thessaloniki, let l = try? await OSETHLive.shared.live(line: line) { return l }
-            let live = try await get(Self.live.appendingPathComponent("v1/lines").appendingPathComponent(line), as: LineLive.self)
+            let live = try await feed(line)
             return LineLive(line: line, vehicles: OASAClient.once(live.vehicles))
         }
         if await !OASABackup.shared.isUsed(line) {
             // both at once: athens-transit-rt for each bus's road ahead and pace, OASA for where it is
             let oasa = Task { try? await OASAClient().buses(line: line) }
             do {
-                let live = try await get(Self.live.appendingPathComponent("v1/lines").appendingPathComponent(line), as: LineLive.self)
+                let live = try await feed(line)
                 let fixes = await Self.within(3, oasa)
                 var out = fresher(live, oasa: fixes)
                 // buses OASA sees that the feed doesn't (in November 2026 the feed sent none at all):
