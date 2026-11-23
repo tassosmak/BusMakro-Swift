@@ -172,6 +172,7 @@ struct WatchMapHome: View {
             // what the iPhone is doing comes first: the bus you're waiting for or riding
             if let t = model.now {
                 NowCard(t: t) { showNow = t }.transition(.move(edge: .bottom).combined(with: .opacity))
+                    .padding(.bottom, 22)  // where the pull bar would be: clear of the screen's rounded corners
             } else {
                 card
                     // swipe the card up, as Find My's, for the whole list
@@ -214,7 +215,9 @@ struct WatchMapHome: View {
         if let t = model.now {
             // the road from the bus to your stop, then your stop, then the bus on top
             if t.road.count > 1 {
-                MapPolyline(coordinates: t.road).stroke(.yellow, style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round))
+                // as on the iPhone: a blue route with a white edge
+                MapPolyline(coordinates: t.road).stroke(.white, style: StrokeStyle(lineWidth: 7, lineCap: .round, lineJoin: .round))
+                MapPolyline(coordinates: t.road).stroke(Color(red: 0.09, green: 0.47, blue: 1.0), style: StrokeStyle(lineWidth: 4.5, lineCap: .round, lineJoin: .round))
             }
             if let s = t.stopAt {
                 Annotation("", coordinate: s, anchor: .bottom) { StopPin(selected: true) }
@@ -246,11 +249,11 @@ struct WatchMapHome: View {
         // the bus, your stop and the road between, all in the space above the card
         let pts = t.road + [b] + [t.stopAt].compactMap { $0 }
         let lats = pts.map(\.latitude), lons = pts.map(\.longitude)
-        let pad = 0.0015
-        let latDelta = max(0.006, (lats.max()! - lats.min()!) + pad * 2) / 0.5
-        let lonDelta = max(latDelta * 0.8, (lons.max()! - lons.min()!) / 0.8 + pad * 2)
-        // the card covers the bottom ~45 %: the middle of the road sits in the upper half
-        let center = CLLocationCoordinate2D(latitude: (lats.max()! + lats.min()!) / 2 - latDelta * 0.2, longitude: (lons.max()! + lons.min()!) / 2)
+        let pad = 0.0025  // room for the stop's sign, which stands above its point
+        let latDelta = max(0.006, (lats.max()! - lats.min()!) + pad * 2) / 0.42
+        let lonDelta = max(latDelta * 0.8, (lons.max()! - lons.min()!) / 0.7 + pad * 2)
+        // the card covers the bottom ~45 %: the road sits between the clock and the card
+        let center = CLLocationCoordinate2D(latitude: (lats.max()! + lats.min()!) / 2 - latDelta * 0.17, longitude: (lons.max()! + lons.min()!) / 2)
         withAnimation(.easeInOut(duration: 0.6)) { camera = .region(MKCoordinateRegion(center: center, span: .init(latitudeDelta: latDelta, longitudeDelta: lonDelta))) }
     }
 

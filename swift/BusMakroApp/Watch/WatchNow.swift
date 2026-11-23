@@ -38,6 +38,8 @@ struct PhoneTracked: Hashable, Identifiable {
         if let la = d["stopLat"] as? Double, let lo = d["stopLon"] as? Double { stopAt = .init(latitude: la, longitude: lo) }
         let r = d["road"] as? [Double] ?? []
         road = stride(from: 0, to: r.count - 1, by: 2).map { CLLocationCoordinate2D(latitude: r[$0], longitude: r[$0 + 1]) }
+        // the road ends at the stop itself (the shape's nearest point can fall short of it)
+        if let s = stopAt, !road.isEmpty { road.append(s) }
     }
 
     func minutes(at now: Date = .now) -> Int? { arrive.map { max(0, Int(($0.timeIntervalSince(now) / 60).rounded(.down))) } }
