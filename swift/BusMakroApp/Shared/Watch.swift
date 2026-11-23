@@ -46,6 +46,8 @@ struct BusWatch: Hashable {
     /// Where the bus was at the last reading (for the Watch's map).
     var busLat: Double?
     var busLon: Double?
+    /// The road from the bus to the stop at the last reading (for the Watch's map), [lat, lon] pairs.
+    var road: [[Double]]?
 }
 
 extension Model {
@@ -196,6 +198,7 @@ extension Model {
                 let at = (v.latitude, v.longitude), to = (s.lat, s.lon)
                 let road = detail.variants.values.filter { $0.stops.contains(w.stop) }
                     .compactMap { Movement.slice($0.shape, from: at, to: to) }.min { $0.count < $1.count }
+                watches[bus]?.road = road
                 LiveMap.update(bus: bus, route: road ?? [[v.latitude, v.longitude], [s.lat, s.lon]],
                                stop: CLLocationCoordinate2D(latitude: s.lat, longitude: s.lon),
                                at: CLLocationCoordinate2D(latitude: v.latitude, longitude: v.longitude))

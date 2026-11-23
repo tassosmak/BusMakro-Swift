@@ -64,6 +64,12 @@ final class WatchSync: NSObject, WCSessionDelegate {
                 if let d = w.dropName { a["drop"] = d }
                 if let la = w.busLat, let lo = w.busLon { a["busLat"] = la; a["busLon"] = lo }
                 if let s = m.stopIndex?.stops[w.stop] { a["stopLat"] = s.lat; a["stopLon"] = s.lon }
+                // the road to your stop, thinned to at most 60 points (the message stays small)
+                if let r = w.road, r.count > 1 {
+                    let step = max(1, r.count / 60)
+                    let thin = stride(from: 0, to: r.count, by: step).map { r[$0] } + [r[r.count - 1]]
+                    a["road"] = thin.flatMap { $0.prefix(2) }
+                }
                 return a
             }
             // nothing tracked: your usual stop for this time of day comes first on the Watch

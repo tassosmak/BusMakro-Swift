@@ -16,11 +16,13 @@ struct PhoneTracked: Hashable, Identifiable {
     var drop: String?
     var busAt: CLLocationCoordinate2D?
     var stopAt: CLLocationCoordinate2D?
+    /// The road from the bus to your stop.
+    var road: [CLLocationCoordinate2D] = []
 
     func hash(into h: inout Hasher) { h.combine(bus) }
     static func == (a: Self, b: Self) -> Bool {
         a.bus == b.bus && a.riding == b.riding && a.away == b.away && a.arrive == b.arrive && a.next == b.next && a.drop == b.drop
-            && a.busAt?.latitude == b.busAt?.latitude && a.busAt?.longitude == b.busAt?.longitude
+            && a.busAt?.latitude == b.busAt?.latitude && a.busAt?.longitude == b.busAt?.longitude && a.road.count == b.road.count
     }
 
     init?(_ d: [String: Any]) {
@@ -34,6 +36,8 @@ struct PhoneTracked: Hashable, Identifiable {
         drop = d["drop"] as? String
         if let la = d["busLat"] as? Double, let lo = d["busLon"] as? Double { busAt = .init(latitude: la, longitude: lo) }
         if let la = d["stopLat"] as? Double, let lo = d["stopLon"] as? Double { stopAt = .init(latitude: la, longitude: lo) }
+        let r = d["road"] as? [Double] ?? []
+        road = stride(from: 0, to: r.count - 1, by: 2).map { CLLocationCoordinate2D(latitude: r[$0], longitude: r[$0 + 1]) }
     }
 
     func minutes(at now: Date = .now) -> Int? { arrive.map { max(0, Int(($0.timeIntervalSince(now) / 60).rounded(.down))) } }
@@ -81,7 +85,8 @@ struct NowCard: View {
                             LineBadge(line: t.line)
                             Text(t.riding ? "On it" : "Waiting").font(.caption2.weight(.semibold)).foregroundStyle(.yellow)
                         }
-                        Text(subtitle).font(.caption2).foregroundStyle(WatchFormat.subtle).lineLimit(2)
+                        Text(place).font(.caption2).foregroundStyle(WatchFormat.subtle).lineLimit(1).minimumScaleFactor(0.8)
+                        if let c = count { Text(c).font(.caption2.monospacedDigit()).foregroundStyle(WatchFormat.subtle).lineLimit(1) }
                     }
                     .layoutPriority(1)
                     Spacer(minLength: 2)
@@ -104,13 +109,10 @@ struct NowCard: View {
         .accessibilityHint(Text("Shows what you can do"))
     }
 
-    private var subtitle: String {
-        if t.riding {
-            let n = t.away.map { $0 <= 1 ? String(localized: "next stop") : String(localized: "\($0) stops") } ?? ""
-            return [String(localized: "to \(t.drop ?? t.stopName)"), n].filter { !$0.isEmpty }.joined(separator: " · ")
-        }
-        let n = t.away.map { $0 == 0 ? String(localized: "at the stop") : $0 == 1 ? String(localized: "1 stop away") : String(localized: "\($0) stops away") }
-        return [t.stopName, n].compactMap { $0 }.joined(separator: " · ")
+    private var place: String { t.riding ? String(localized: "to \(t.drop ?? t.stopName)") : t.stopName }
+    private var count: String? {
+        if t.riding { return t.away.map { $0 <= 1 ? String(localized: "next stop") : String(localized: "\($0) stops") } }
+        return t.away.map { $0 == 0 ? String(localized: "at the stop") : $0 == 1 ? String(localized: "1 stop away") : String(localized: "\($0) stops away") }
     }
 }
 

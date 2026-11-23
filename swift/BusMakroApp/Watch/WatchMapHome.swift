@@ -26,7 +26,8 @@ struct WatchMapHome: View {
 
     /// Companion to the iPhone: your usual stop and favourites (the nearest only when you have none).
     private var favourites: Bool { !model.favourites.isEmpty || model.usual != nil }
-    private var stops: [Stop] { model.homeStops }
+    /// While the iPhone tracks a bus the home is about that bus only: no stops to scroll through.
+    private var stops: [Stop] { model.now == nil ? model.homeStops : [] }
     private var selected: Stop? { stops.indices.contains(index) ? stops[index] : nil }
 
     var body: some View {
@@ -176,7 +177,8 @@ struct WatchMapHome: View {
                     // swipe the card up, as Find My's, for the whole list
                     .simultaneousGesture(DragGesture(minimumDistance: 12).onEnded { if $0.translation.height < -20 { showList = true } })
             }
-            // the pull bar, as Find My: drag it up (or tap it) for the whole list
+            // the pull bar, as Find My: drag it up (or tap it) for the whole list (not while tracking a bus)
+            if model.now == nil {
             Capsule().fill(.white.opacity(0.55)).frame(width: 36, height: 5)
                 .frame(maxWidth: .infinity, minHeight: 22)
                 .contentShape(Rectangle())
@@ -184,6 +186,7 @@ struct WatchMapHome: View {
                 .onTapGesture { showList = true }
                 .accessibilityElement().accessibilityLabel(Text("All stops")).accessibilityAddTraits(.isButton)
                 .accessibilityAction { showList = true }
+            }
         }
         .padding(.horizontal, 8)
         .padding(.top, 5)  // the button where Find My has its own, just under the clock
@@ -208,8 +211,17 @@ struct WatchMapHome: View {
 
     /// The bus you're tracking on the iPhone, where it is now.
     @MapContentBuilder private var trackedPin: some MapContent {
-        if let t = model.now, let b = t.busAt {
-            Annotation("", coordinate: b) { TrackedBusPin(line: t.line) }
+        if let t = model.now {
+            // the road from the bus to your stop, then your stop, then the bus on top
+            if t.road.count > 1 {
+                MapPolyline(coordinates: t.road).stroke(.yellow, style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round))
+            }
+            if let s = t.stopAt {
+                Annotation("", coordinate: s, anchor: .bottom) { StopPin(selected: true) }
+            }
+            if let b = t.busAt {
+                Annotation("", coordinate: b) { TrackedBusPin(line: t.line) }
+            }
         }
     }
 
@@ -231,11 +243,14 @@ struct WatchMapHome: View {
     /// The tracked bus and its stop, both in view.
     private func focusTracked() {
         guard let t = model.now, let b = t.busAt else { return }
-        let s = t.stopAt ?? b
-        let pad = 0.002
-        let latDelta = max(0.006, abs(b.latitude - s.latitude) + pad * 2) / 0.45
-        let lonDelta = max(latDelta, abs(b.longitude - s.longitude) / 0.55 + pad * 2)
-        let center = CLLocationCoordinate2D(latitude: (b.latitude + s.latitude) / 2 - latDelta * 0.12, longitude: (b.longitude + s.longitude) / 2)
+        // the bus, your stop and the road between, all in the space above the card
+        let pts = t.road + [b] + [t.stopAt].compactMap { $0 }
+        let lats = pts.map(\.latitude), lons = pts.map(\.longitude)
+        let pad = 0.0015
+        let latDelta = max(0.006, (lats.max()! - lats.min()!) + pad * 2) / 0.5
+        let lonDelta = max(latDelta * 0.8, (lons.max()! - lons.min()!) / 0.8 + pad * 2)
+        // the card covers the bottom ~45 %: the middle of the road sits in the upper half
+        let center = CLLocationCoordinate2D(latitude: (lats.max()! + lats.min()!) / 2 - latDelta * 0.2, longitude: (lons.max()! + lons.min()!) / 2)
         withAnimation(.easeInOut(duration: 0.6)) { camera = .region(MKCoordinateRegion(center: center, span: .init(latitudeDelta: latDelta, longitudeDelta: lonDelta))) }
     }
 
