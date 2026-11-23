@@ -138,7 +138,7 @@ enum Flag: String, CaseIterable, Identifiable {
     var shipped: Bool {
         switch self {
         // 1.2 (5) ships Thessaloniki and the Proastiakos; the Apple Watch app waits for 1.3
-        case .circularLines, .nativeTabBar, .weekdayTabs, .railFrequencies, .feedGliding, .missedRuns, .citybus, .appleWatch: false
+        case .circularLines, .nativeTabBar, .weekdayTabs, .railFrequencies, .feedGliding, .missedRuns, .citybus: false
         default: true
         }
     }
@@ -185,7 +185,6 @@ final class Flags {
     func value(_ flag: Flag) -> Bool {
         #if DEBUG
         if let v = overrides[flag.rawValue] { return v }
-        if flag == .appleWatch { return true }  // off in releases until the Watch app ships, on while it's built
         #endif
         return flag.shipped
     }
