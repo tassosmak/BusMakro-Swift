@@ -41,6 +41,8 @@ struct BusWatch: Hashable {
     /// "wake me" to it (a buzz one stop before and at it), with no need to set it on the bus.
     var dropStop: String?
     var dropName: String?
+    /// An alert by time instead of stops: notify when it's this many minutes from the stop.
+    var minutes: Int?
 }
 
 extension Model {
@@ -93,6 +95,21 @@ extension Model {
         checkWatches(line: line, vehicles: lineScreen.vehicles)
         startWatchLoop()
         AccessibilityNotification.Announcement(String(localized: "You'll be notified when this bus is \(Speak.stops(n))")).post()
+    }
+
+    /// "Notify me when this bus is N minutes from my stop".
+    func watch(_ bus: String, minutes m: Int) {
+        guard case .line(let line, _) = screen, let stop = lineScreen.stop else { return }
+        if let old = watches[bus], old.kind != .alert || old.stop != stop { LiveBus.end(bus) }
+        var w = BusWatch(line: line, stop: stop, stopName: Names.place(lineScreen.detail?.stops[stop]?.name ?? stop, ""), stops: 0)
+        w.minutes = m
+        w.dropStop = watches[bus]?.dropStop; w.dropName = watches[bus]?.dropName
+        watches[bus] = w
+        UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: ["watch-\(bus)"])
+        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
+        checkWatches(line: line, vehicles: lineScreen.vehicles)
+        startWatchLoop()
+        AccessibilityNotification.Announcement(String(localized: "You'll be notified \(m) min before this bus gets here")).post()
     }
 
     /// The stop you'll get off at, for an alert on a bus you're waiting for (nil: none).
@@ -198,25 +215,27 @@ extension Model {
                 }
                 continue
             }
-            if a.stopsAway > w.stops && !w.notified {
+            let close = w.minutes.map { a.seconds <= Double($0) * 60 } ?? (a.stopsAway <= w.stops)
+            if !close && !w.notified {
                 // not yet: also book it for when the bus should get there, so it still comes if iOS
                 // has suspended the app by then (each reading moves the booking; same identifier)
                 let perStop = a.seconds / Double(max(1, a.stopsAway))
-                let due = a.seconds - perStop * Double(w.stops)
+                let due = w.minutes.map { a.seconds - Double($0) * 60 } ?? (a.seconds - perStop * Double(w.stops))
                 if due > 5 {
                     UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "watch-\(bus)",
-                        content: Self.alert(line: line, bus: bus, stopsAway: w.stops, stopName: w.stopName),
+                        content: Self.alert(line: line, bus: bus, stopsAway: w.stops, stopName: w.stopName, minutes: w.minutes),
                         trigger: UNTimeIntervalNotificationTrigger(timeInterval: due, repeats: false)))
                 }
             }
-            if a.stopsAway <= w.stops && !w.notified {
+            if close && !w.notified {
                 // the booked one may have gone off already while the app was asleep: then not again
                 let id = "watch-\(bus)", stopsAway = a.stopsAway, stopName = w.stopName
+                let mins = w.minutes.map { _ in max(1, Int((a.seconds / 60).rounded())) }
                 Task { @MainActor in
                     let center = UNUserNotificationCenter.current()
                     guard !(await center.deliveredNotifications()).contains(where: { $0.request.identifier == id }) else { return }
                     center.removePendingNotificationRequests(withIdentifiers: [id])
-                    let content = Self.alert(line: line, bus: bus, stopsAway: stopsAway, stopName: stopName)
+                    let content = Self.alert(line: line, bus: bus, stopsAway: stopsAway, stopName: stopName, minutes: mins)
                     try? await center.add(UNNotificationRequest(identifier: id, content: content, trigger: nil))
                 }
                 if LiveBus.running(bus) { watches[bus]?.notified = true }  // keep the countdown going to the stop
@@ -235,12 +254,12 @@ extension Model {
         return content
     }
 
-    static func alert(line: String, bus: String, stopsAway: Int, stopName: String) -> UNMutableNotificationContent {
+    static func alert(line: String, bus: String, stopsAway: Int, stopName: String, minutes: Int? = nil) -> UNMutableNotificationContent {
         let content = UNMutableNotificationContent()
         content.title = String(localized: "Your \(line) is almost here")
-        content.body = stopsAway == 0 ? String(localized: "Bus \(bus) is arriving at \(stopName) now.")
+        content.body = minutes.map { String(localized: "Bus \(bus) reaches \(stopName) in \($0) min.") } ?? (stopsAway == 0 ? String(localized: "Bus \(bus) is arriving at \(stopName) now.")
             : stopsAway == 1 ? String(localized: "Bus \(bus) is 1 stop away from \(stopName).")
-            : String(localized: "Bus \(bus) is \(stopsAway) stops away from \(stopName).")
+            : String(localized: "Bus \(bus) is \(stopsAway) stops away from \(stopName)."))
         content.sound = .default
         return content
     }

@@ -95,8 +95,10 @@ struct LineContent: View {
                     }
                     if !rows.isEmpty { TipView(BusButtonsTip(), arrowEdge: .bottom).modifier(TipGlass()) }
                     ForEach(Array(rows.enumerated()), id: \.element.id) { i, a in
-                        ArrivalCard(item: a, watching: model.watches[a.vehicle.id].flatMap { $0.kind != .alert || $0.notified ? nil : $0.stops },  // normal again once notified
+                        ArrivalCard(item: a, watching: model.watches[a.vehicle.id].flatMap { $0.kind != .alert || $0.notified || $0.minutes != nil ? nil : $0.stops },  // normal again once notified
                                     onWatch: { BusButtonsTip().invalidate(reason: .actionPerformed); model.watch(a.vehicle.id, stops: $0) },
+                                    watchingMinutes: model.watches[a.vehicle.id].flatMap { $0.kind != .alert || $0.notified ? nil : $0.minutes },
+                                    onWatchMinutes: { BusButtonsTip().invalidate(reason: .actionPerformed); model.watch(a.vehicle.id, minutes: $0) },
                                     dropoff: model.watches[a.vehicle.id].flatMap { $0.kind == .alert ? $0.dropName : nil },
                                     onDropoff: { sid in model.setDropoff(a.vehicle.id, stop: sid, name: sid.map { s in stopsAhead(a.vehicle).first { $0.id == s }?.name ?? s }) },
                                     following: model.pinned == a.vehicle.id,
@@ -270,25 +272,47 @@ struct LineContent: View {
 /// 🔔 Notify me: how many stops before your stop to be told, as big choices; then, since you're waiting
 /// to board it, where you get off, so it's tracked there once you're on (or not now).
 struct NotifySheet: View {
+    enum Unit: Hashable { case stops, minutes }
     let watching: Int?
+    let watchingMinutes: Int?
     let dropoff: String?
+    let waking: String?
     let stops: [(id: String, name: String)]
     let stopsAway: Int
+    let minutesAway: Int
     let onWatch: (Int?) -> Void
+    let onWatchMinutes: (Int) -> Void
     let onDropoff: (String?) -> Void
+    let onWake: (String?) -> Void
     let close: () -> Void
-    @State private var step: Int
+    @State private var step = 0
+    @State private var onBoard: Bool
+    @State private var unit: Unit
+    @State private var stopsN: Int
+    @State private var minutesN: Int
 
-    init(watching: Int?, dropoff: String?, stops: [(id: String, name: String)], stopsAway: Int,
-         onWatch: @escaping (Int?) -> Void, onDropoff: @escaping (String?) -> Void, close: @escaping () -> Void) {
-        self.watching = watching; self.dropoff = dropoff; self.stops = stops; self.stopsAway = stopsAway
-        self.onWatch = onWatch; self.onDropoff = onDropoff; self.close = close
-        _step = State(initialValue: 0)
+    /// The most stops before that still means a wait: one less than it is away now (at 2 away, only 1).
+    var maxStops: Int { max(1, stopsAway - 1) }
+    var maxMinutes: Int { min(30, max(1, minutesAway - 1)) }
+    var stopsOK: Bool { stopsAway >= 2 }
+    var minutesOK: Bool { minutesAway >= 2 }
+
+    init(watching: Int?, watchingMinutes: Int?, dropoff: String?, waking: String?, stops: [(id: String, name: String)],
+         stopsAway: Int, minutesAway: Int,
+         onWatch: @escaping (Int?) -> Void, onWatchMinutes: @escaping (Int) -> Void,
+         onDropoff: @escaping (String?) -> Void, onWake: @escaping (String?) -> Void, close: @escaping () -> Void) {
+        self.watching = watching; self.watchingMinutes = watchingMinutes; self.dropoff = dropoff; self.waking = waking
+        self.stops = stops; self.stopsAway = stopsAway; self.minutesAway = minutesAway
+        self.onWatch = onWatch; self.onWatchMinutes = onWatchMinutes; self.onDropoff = onDropoff; self.onWake = onWake; self.close = close
+        _onBoard = State(initialValue: waking != nil)
+        _unit = State(initialValue: watchingMinutes != nil || stopsAway < 2 ? .minutes : .stops)
+        _stopsN = State(initialValue: min(max(1, stopsAway - 1), watching ?? 1))
+        _minutesN = State(initialValue: min(min(30, max(1, minutesAway - 1)), watchingMinutes ?? 5))
     }
 
     var body: some View {
         NavigationStack {
-            Group { if step == 0 { howFar } else { whereOff } }
+            Group { if step == 0 { first } else { whereOff(riding: false) } }
                 .animation(.snappy, value: step)
                 .navigationTitle(step == 0 ? "Notify Me" : "Track It After You Board?")
                 .navigationBarTitleDisplayMode(.inline)
@@ -296,37 +320,46 @@ struct NotifySheet: View {
         }
     }
 
-    /// Step 1: how many stops before.
+    private var first: some View {
+        VStack(spacing: 0) {
+            Picker("", selection: $onBoard.animation(.snappy)) {
+                Text("Waiting for It").tag(false)
+                Text("I'm On It").tag(true)
+            }
+            .pickerStyle(.segmented).padding(.horizontal, 20).padding(.top, 8)
+            if onBoard { whereOff(riding: true) } else { howFar }
+        }
+    }
+
+    /// Waiting for it: a − / + count of stops or minutes before it gets to your stop.
     private var howFar: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                Text("Tell me when this bus is…").font(.scaled(15, .semibold)).foregroundStyle(.subtle)
-                LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
-                    ForEach(Model.watchChoices, id: \.self) { n in
-                        let on = watching == n, gone = n > stopsAway && watching != n  // already closer than that
-                        Button {
-                            onWatch(n)
-                            withAnimation(.snappy) { step = stops.isEmpty ? 0 : 1 }
-                            if stops.isEmpty { close() }
-                        } label: {
-                            VStack(spacing: 2) {
-                                Text("\(n)").font(Style.rounded(30, .heavy)).monospacedDigit()
-                                Text(n == 1 ? String(localized: "stop away") : String(localized: "stops away")).font(.scaled(12, .semibold))
-                            }
-                            .frame(maxWidth: .infinity, minHeight: 84)
-                            .foregroundStyle(on ? Color.white : Color.primary)
-                            .background(on ? Color.orange : Color.subtleFill, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-                            .opacity(gone ? 0.45 : 1)
-                        }
-                        .buttonStyle(.plain)
-                        .disabled(gone)
-                        .accessibilityLabel(Text(Speak.stops(n)))
-                        .accessibilityAddTraits(on ? .isSelected : [])
-                    }
+            VStack(spacing: 18) {
+                Picker("", selection: $unit.animation(.snappy)) {
+                    Text("Stops").tag(Unit.stops).disabled(!stopsOK)
+                    Text("Minutes").tag(Unit.minutes).disabled(!minutesOK)
                 }
+                .pickerStyle(.segmented)
+                Text("Tell me when this bus is…").font(.scaled(15, .semibold)).foregroundStyle(.subtle)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                if (unit == .stops && stopsOK) || (unit == .minutes && minutesOK) {
+                    counter
+                } else {
+                    Text(unit == .stops ? "It's already 1 stop away." : "It's already about a minute away.")
+                        .font(.scaled(15)).foregroundStyle(.secondary).frame(maxWidth: .infinity, minHeight: 120)
+                }
+                Button {
+                    if unit == .stops { onWatch(stopsN) } else { onWatchMinutes(minutesN) }
+                    if stops.isEmpty { close() } else { withAnimation(.snappy) { step = 1 } }
+                } label: {
+                    Text(watching != nil || watchingMinutes != nil ? "Update Alert" : "Notify Me")
+                        .font(.scaled(17, .semibold)).frame(maxWidth: .infinity, minHeight: 50)
+                }
+                .buttonStyle(.borderedProminent).tint(.orange).buttonBorderShape(.capsule)
+                .disabled(unit == .stops ? !stopsOK : !minutesOK)
                 Text("A notification, with a Live Activity counting it down, even with the phone locked.")
-                    .font(.scaled(12)).foregroundStyle(.subtle)
-                if watching != nil {
+                    .font(.scaled(12)).foregroundStyle(.subtle).frame(maxWidth: .infinity, alignment: .leading)
+                if watching != nil || watchingMinutes != nil {
                     Button(role: .destructive) { onWatch(nil); close() } label: {
                         Label("Don't Notify Me", systemImage: "bell.slash").frame(maxWidth: .infinity, minHeight: 44)
                     }
@@ -337,16 +370,58 @@ struct NotifySheet: View {
         }
     }
 
-    /// Step 2: you'll board it, so where do you get off? It's tracked there once you're on.
-    private var whereOff: some View {
+    private var counter: some View {
+        let n = unit == .stops ? stopsN : minutesN, hi = unit == .stops ? maxStops : maxMinutes
+        let set: (Int) -> Void = { v in if unit == .stops { stopsN = v } else { minutesN = v } }
+        let label = unit == .stops ? (n == 1 ? String(localized: "stop away") : String(localized: "stops away"))
+                                   : (n == 1 ? String(localized: "minute away") : String(localized: "minutes away"))
+        return HStack {
+            stepButton("minus", enabled: n > 1) { set(n - 1) }
+            Spacer()
+            VStack(spacing: 0) {
+                Text("\(n)").font(Style.rounded(56, .heavy)).monospacedDigit().contentTransition(.numericText(value: Double(n)))
+                Text(label).font(.scaled(14, .semibold)).foregroundStyle(.secondary)
+            }
+            Spacer()
+            stepButton("plus", enabled: n < hi) { set(n + 1) }
+        }
+        .padding(.horizontal, 8).padding(.vertical, 14)
+        .background(Color.subtleFill, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .sensoryFeedback(.selection, trigger: n)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("Tell me when this bus is"))
+        .accessibilityValue(Text("\(n) \(label)"))
+        .accessibilityAdjustableAction { d in
+            switch d { case .increment: if n < hi { set(n + 1) }; case .decrement: if n > 1 { set(n - 1) }; default: break }
+        }
+    }
+
+    private func stepButton(_ icon: String, enabled: Bool, _ act: @escaping () -> Void) -> some View {
+        Button { withAnimation(.snappy) { act() } } label: {
+            Image(systemName: icon).font(.system(size: 22, weight: .bold))
+                .frame(width: 56, height: 56)
+                .background(Color.orange.opacity(enabled ? 1 : 0.3), in: Circle())
+                .foregroundStyle(.white)
+        }
+        .buttonStyle(.plain).disabled(!enabled)
+    }
+
+    /// Where you get off: after boarding (it's tracked there once you're on), or now, already on it.
+    private func whereOff(riding: Bool) -> some View {
         List {
+            if riding, let waking {
+                Section {
+                    Label("Waking you before \(waking)", systemImage: "alarm.fill").foregroundStyle(Color.laterText)
+                    Button("Don't Wake Me", role: .destructive) { onWake(nil); close() }
+                }
+            }
             Section {
                 ForEach(Array(stops.enumerated()), id: \.element.id) { i, st in
-                    Button { onDropoff(st.id); close() } label: {
+                    Button { if riding { onWake(st.id) } else { onDropoff(st.id) }; close() } label: {
                         HStack {
                             Text(st.name).foregroundStyle(.primary)
                             Spacer()
-                            if dropoff == st.name { Image(systemName: "checkmark").foregroundStyle(Color.orange) }
+                            if (riding ? waking : dropoff) == st.name { Image(systemName: "checkmark").foregroundStyle(Color.orange) }
                             Text(i == 0 ? String(localized: "1 stop") : String(localized: "\(i + 1) stops"))
                                 .font(.scaled(13)).foregroundStyle(.secondary).monospacedDigit()
                         }
@@ -356,11 +431,10 @@ struct NotifySheet: View {
             } header: {
                 Text("Where do you get off?")
             } footer: {
-                Text("Once you're on, BusMakro follows it there: a buzz one stop before and at your stop.")
+                Text(riding ? "You'll get a buzz one stop before and another at the stop, even with the phone locked."
+                            : "Once you're on, BusMakro follows it there: a buzz one stop before and at your stop.")
             }
-            Section {
-                Button("Not Now") { onDropoff(nil); close() }
-            }
+            if !riding { Section { Button("Not Now") { onDropoff(nil); close() } } }
         }
     }
 }
@@ -411,6 +485,8 @@ struct ArrivalCard: View {
     let item: Approaching
     var watching: Int? = nil
     var onWatch: (Int?) -> Void = { _ in }
+    var watchingMinutes: Int? = nil
+    var onWatchMinutes: (Int) -> Void = { _ in }
     /// Where you get off, for an alert on this bus (it's tracked there once you're on), and the choice.
     var dropoff: String? = nil
     var onDropoff: (String?) -> Void = { _ in }
@@ -421,7 +497,6 @@ struct ArrivalCard: View {
     var waking: String? = nil
     var onWake: (String?) -> Void = { _ in }
     @State private var showDetails = false
-    @State private var showWake = false
     @State private var showNotify = false
 
     var body: some View {
@@ -442,25 +517,21 @@ struct ArrivalCard: View {
                                             following ? String(localized: "following on the map") : nil]))
             .accessibilityAction(named: Text("Bus details")) { showDetails = true }
             Spacer(minLength: 0)
-            // 🔔: notify me when this bus is N stops from my stop (a sheet of its own: how far, then where you get off)
+            // 🔔: notify me when this bus is N stops or minutes from my stop, or, on it, wake me at my stop (one sheet)
+            let on = watching != nil || watchingMinutes != nil
             Button { showNotify = true } label: {
-                circle(watching != nil ? "bell.fill" : "bell", on: watching != nil)
+                circle(waking != nil ? "alarm.fill" : on ? "bell.fill" : "bell", on: on || waking != nil)
             }
             .buttonStyle(.plain)
             .accessibilityLabel(Text("Notify Me"))
-            .accessibilityValue(watching.map { Speak.join([String(localized: "On"), Speak.stops($0)]) } ?? String(localized: "Off"))
+            .accessibilityValue(waking.map { String(localized: "Waking you at \($0)") }
+                                ?? watching.map { Speak.join([String(localized: "On"), Speak.stops($0)]) }
+                                ?? watchingMinutes.map { String(localized: "On, \($0) min before") } ?? String(localized: "Off"))
             // ⌖: follow this bus on the map
             Button(action: onFollow) { circle(following ? "location.fill" : "scope", on: following) }
                 .buttonStyle(.plain)
                 .accessibilityLabel(Text("Follow on Map"))
                 .accessibilityAddTraits(following ? .isSelected : [])
-            // ⏰: on this bus? wake me before the stop I get off at
-            if !wakeStops.isEmpty || waking != nil {
-                Button { showWake = true } label: { circle(waking != nil ? "alarm.fill" : "alarm", on: waking != nil) }
-                .buttonStyle(.plain)
-                .accessibilityLabel(Text("Wake Me at My Stop"))
-                .accessibilityValue(waking.map { String(localized: "On, at \($0)") } ?? String(localized: "Off"))
-            }
         }
         .padding(.horizontal, 14)
         .frame(minHeight: 72)
@@ -476,14 +547,12 @@ struct ArrivalCard: View {
         }
         // a sheet, not a menu: a menu was rebuilt by every countdown tick and jumped back to the top
         .sheet(isPresented: $showNotify) {
-            NotifySheet(watching: watching, dropoff: dropoff, stops: wakeStops, stopsAway: item.stopsAway,
-                        onWatch: onWatch, onDropoff: onDropoff, close: { showNotify = false })
+            NotifySheet(watching: watching, watchingMinutes: watchingMinutes, dropoff: dropoff, waking: waking, stops: wakeStops,
+                        stopsAway: item.stopsAway, minutesAway: Int(item.seconds / 60),
+                        onWatch: onWatch, onWatchMinutes: onWatchMinutes, onDropoff: onDropoff, onWake: onWake,
+                        close: { showNotify = false })
                 .presentationDetents([.medium, .large])
                 .presentationCornerRadius(28)
-        }
-        .sheet(isPresented: $showWake) {
-            WakeSheet(stops: wakeStops, waking: waking) { onWake($0); showWake = false }
-                .presentationDetents([.medium, .large])
         }
     }
 

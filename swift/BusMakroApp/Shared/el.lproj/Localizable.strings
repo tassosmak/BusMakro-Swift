@@ -639,3 +639,20 @@
 "On the %@? Tracking it to %@" = "Στο %@; Το παρακολουθώ ως %@";
 "You'll get a buzz one stop before, and at the stop." = "Θα νιώσεις δόνηση μία στάση πριν και στη στάση.";
 "Tracking it to %@ once you're on" = "Θα το παρακολουθώ ως %@ μόλις ανέβεις";
+
+/* Notify Me: − / + by stops or minutes, and "I'm on it" */
+"Waiting for It" = "Το περιμένω";
+"I'm On It" = "Είμαι μέσα";
+"Stops" = "Στάσεις";
+"Minutes" = "Λεπτά";
+"minute away" = "λεπτό μακριά";
+"minutes away" = "λεπτά μακριά";
+"It's already 1 stop away." = "Είναι ήδη 1 στάση μακριά.";
+"It's already about a minute away." = "Είναι ήδη περίπου ένα λεπτό μακριά.";
+"Update Alert" = "Ενημέρωση ειδοποίησης";
+"Tell me when this bus is" = "Πες μου όταν αυτό το λεωφορείο είναι";
+"%lld %@" = "%1$lld %2$@";
+"Waking you at %@" = "Θα σε ξυπνήσει στη στάση %@";
+"On, %lld min before" = "Ενεργή, %lld λεπτά πριν";
+"You'll be notified %lld min before this bus gets here" = "Θα ειδοποιηθείς %lld λεπτά πριν φτάσει αυτό το λεωφορείο";
+"Bus %@ reaches %@ in %lld min." = "Το λεωφορείο %1$@ φτάνει στη στάση %2$@ σε %3$lld λεπτά.";
