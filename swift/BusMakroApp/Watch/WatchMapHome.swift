@@ -29,6 +29,10 @@ struct WatchMapHome: View {
 
     /// The whole road framed (the Crown zooms in from it).
     @State private var trackedRegion: MKCoordinateRegion?
+    /// Where zoomTracked() last put the map, and when you last moved it yourself: the map leaves you
+    /// alone for a while after you pan, then glides back to the bus.
+    @State private var trackedPlaced: CLLocationCoordinate2D?
+    @State private var lookedAround: Date?
     /// Walking to your stop, when you aren't there yet: the path and its minutes.
     @State private var walk: (path: [CLLocationCoordinate2D], minutes: Int)?
     /// The tracked bus's page, opened from its card.
@@ -66,6 +70,12 @@ struct WatchMapHome: View {
                 .mapStyle(.standard(pointsOfInterest: .excludingAll))
                 // dragged somewhere else: the stops there (Nearby only; favourites stay yours)
                 .onMapCameraChange(frequency: .onEnd) { ctx in
+                    // tracking: a move that isn't ours is you looking around
+                    if model.now != nil {
+                        let c = ctx.region.center
+                        if let p = trackedPlaced, Geo.distance(c.latitude, c.longitude, p.latitude, p.longitude) > 40 { lookedAround = .now }
+                        return
+                    }
                     guard !favourites, let s = selected else { return }
                     let c = ctx.region.center
                     if let p = placed, Geo.distance(c.latitude, c.longitude, p.latitude, p.longitude) < 60 { return }
@@ -104,7 +114,7 @@ struct WatchMapHome: View {
             .digitalCrownRotation($crown, from: 0, through: model.now != nil ? 6 : Double(max(0, stops.count - 1)), by: model.now != nil ? nil : 1,
                                   sensitivity: .low, isContinuous: false, isHapticFeedbackEnabled: true)
             .onChange(of: crown) { _, v in
-                if model.now != nil { zoomTracked(); return }
+                if model.now != nil { lookedAround = nil; zoomTracked(); return }
                 let i = Int(v.rounded())
                 if i != index, stops.indices.contains(i) { withAnimation(.snappy) { index = i } }
             }
@@ -136,6 +146,14 @@ struct WatchMapHome: View {
             .modifier(TrackedFollow(model: model, showNow: $showNow) { focusTracked() })
             // not at your stop yet: the walk there, from Apple Maps (again when you've moved on)
             .task(id: walkKey) { await findWalk() }
+            // after looking around: back to the bus once you've left the map alone for 12 s
+            .task(id: lookedAround) {
+                guard lookedAround != nil else { return }
+                try? await Task.sleep(for: .seconds(12))
+                guard !Task.isCancelled else { return }
+                lookedAround = nil
+                focusTracked(force: true)
+            }
             .sheet(isPresented: $showList) { WatchRootView(model: model) }
         }
     }
@@ -275,8 +293,10 @@ struct WatchMapHome: View {
     static let cardShape = RoundedRectangle(cornerRadius: 22, style: .continuous)
 
     /// The tracked bus and its stop, both in view.
-    private func focusTracked() {
+    private func focusTracked(force: Bool = false) {
         guard let t = model.now, let b = t.busAt else { return }
+        // you moved the map in the last 12 s: the bus's new position waits (the Crown brings it back at once)
+        if !force, let l = lookedAround, Date.now.timeIntervalSince(l) < 12 { return }
         // the bus, your stop and the road between, all in the space above the card
         let pts = t.road + [b] + [t.stopAt].compactMap { $0 } + (t.riding ? [] : (walk?.path ?? []))
         let lats = pts.map(\.latitude), lons = pts.map(\.longitude)
@@ -300,6 +320,7 @@ struct WatchMapHome: View {
                                        longitude: r.center.longitude + (b.longitude - r.center.longitude) * t)
         }
         let region = MKCoordinateRegion(center: c, span: .init(latitudeDelta: r.span.latitudeDelta * k, longitudeDelta: r.span.longitudeDelta * k))
+        trackedPlaced = c
         if animated { withAnimation(.easeInOut(duration: 0.6)) { camera = .region(region) } } else { camera = .region(region) }
     }
 
