@@ -11,18 +11,13 @@ struct PhoneTrip: Equatable {
 
 /// BusMakro on the Watch talking to BusMakro on the iPhone (see the iPhone's WatchSync.swift).
 extension WatchModel {
-    /// Recents, places, saved trips, alerts and the followed trip, from what the iPhone sent last.
+    /// Your usual stop, the buses you're tracking and the followed trip, from what the iPhone sent last.
     func readPhoneExtras() {
         guard let p = phone else { return }
-        recents = (p["recents"] as? [[String: Any]] ?? []).compactMap(Self.stop).filter { r in !favourites.contains { $0.id == r.id } }
-        places = (p["places"] as? [String: [String: Any]] ?? [:]).compactMapValues { d in
-            guard let lat = d["lat"] as? Double, let lon = d["lon"] as? Double else { return nil }
-            return (d["name"] as? String ?? "", lat, lon)
-        }
-        savedTrips = (p["trips"] as? [[String: Any]] ?? []).compactMap { d in
-            guard let id = d["id"] as? String, let t = d["title"] as? String else { return nil }
-            return (id, t)
-        }
+        usual = (p["usual"] as? [String: Any]).flatMap(Self.stop)
+        let t = (p["alerts"] as? [[String: Any]] ?? []).compactMap(PhoneTracked.init)
+        if t != tracked { tracked = t }
+        saveTrackedForComplication()
         phoneAlerts = (p["alerts"] as? [[String: Any]] ?? []).reduce(into: [:]) { out, d in
             if let bus = d["bus"] as? String, let line = d["line"] as? String, let stop = d["stop"] as? String { out["\(stop)|\(line)"] = bus }
         }
@@ -118,19 +113,6 @@ extension WatchModel {
         }
     }
 
-    // MARK: Take me home
-
-    /// "Home", "Work" or a saved trip's id: the iPhone plans it from where the Watch is, in a sentence.
-    func plan(place: String? = nil, trip: String? = nil) async -> String {
-        guard let u = location else { return String(localized: "Finding where you are…") }
-        var m: [String: Any] = ["op": "plan", "lat": u.latitude, "lon": u.longitude]
-        if let place { m["place"] = place }
-        if let trip { m["trip"] = trip }
-        guard let r = await askPhone(m, timeout: 30), let t = r["text"] as? String else {
-            return String(localized: "Your iPhone plans the trip: keep it nearby, with BusMakro installed.")
-        }
-        return t
-    }
 }
 
 /// A continuation resumed only once (the reply and the timeout race).

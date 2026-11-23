@@ -29,11 +29,10 @@ final class WatchModel: NSObject, CLLocationManagerDelegate, WCSessionDelegate {
     var fetchedAt: [String: Date] = [:]
 
     // from the iPhone (WatchPhone.swift)
-    /// Stops you looked at lately on the iPhone.
-    var recents: [Stop] = []
-    /// Home and Work, and your saved trips (id, destination).
-    var places: [String: (name: String, lat: Double, lon: Double)] = [:]
-    var savedTrips: [(id: String, title: String)] = []
+    /// The buses you're tracking on the iPhone, live (WatchNow.swift).
+    var tracked: [PhoneTracked] = []
+    /// Your usual stop at this time of day (learned on the iPhone).
+    var usual: Stop?
     /// The bus alerts set on the iPhone: "stopID|line" → the bus.
     var phoneAlerts: [String: String] = [:]
     /// The trip followed on the iPhone, its current step.
@@ -86,6 +85,12 @@ final class WatchModel: NSObject, CLLocationManagerDelegate, WCSessionDelegate {
         readPhoneExtras()
         updateComplication()
         Task { await loadLines(favourites) }  // their next buses, without waiting for a location
+    }
+
+    /// The home's stops: your usual one now, then your favourites; the nearest ones only when you have none.
+    var homeStops: [Stop] {
+        let mine = ([usual].compactMap { $0 } + favourites).reduce(into: [Stop]()) { out, s in if !out.contains(where: { $0.id == s.id }) { out.append(s) } }
+        return mine.isEmpty ? Array(nearby.prefix(3)) : mine
     }
 
     /// The complications follow your first favourite stop, or the nearest when you have none.
@@ -308,7 +313,7 @@ final class WatchModel: NSObject, CLLocationManagerDelegate, WCSessionDelegate {
         guard let c = (phone?["city"] as? String).flatMap(City.init(rawValue:)), c != City.current, c != .citybus else { return }
         City.current = c
         UserDefaults.standard.set(c.rawValue, forKey: "city")
-        nearby = []; linesAt = [:]; fetchedAt = [:]; recents = []
+        nearby = []; linesAt = [:]; fetchedAt = [:]; usual = nil
         if let l = location { Task { await loadNearby(l) } }
     }
 

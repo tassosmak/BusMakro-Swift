@@ -9,15 +9,15 @@ import WatchConnectivity
 ///
 /// To the Watch, as the "application context" (only the latest copy is kept, and the Watch gets it the
 /// next time it can, even if it was asleep), whenever any of it changes:
-/// - favourite stops, their nicknames and favourite lines; recent stops;
-/// - Home, Work and saved trips; the app's language;
-/// - the bus alerts set here and the trip being followed (its current step);
+/// - favourite stops, their nicknames and favourite lines; your usual stop now; the app's language;
+/// - the buses you're tracking here, live (minutes, stops away, where the bus is), and the trip being
+///   followed (its current step): the Watch is the iPhone's companion, it shows what the iPhone is doing;
 /// - the arrivals last seen at stops, for the Watch's no-connection fallback.
 ///
 /// From the Watch, as messages (iOS wakes the app in the background for them):
 /// - star or unstar a stop or a line; set or cancel a bus alert;
 /// - a stop's arrivals (the iPhone fetches them, which saves the Watch's battery);
-/// - a trip to Home, Work or a saved trip, planned from where the Watch is.
+/// - "I'm on it": an alert turned into the ride to where you get off.
 @MainActor
 final class WatchSync: NSObject, WCSessionDelegate {
     static let shared = WatchSync()
@@ -50,17 +50,26 @@ final class WatchSync: NSObject, WCSessionDelegate {
             "favorites": d.array(forKey: City.current.key("favorites")) ?? [],
             "nicknames": d.dictionary(forKey: "nicknames") ?? [:],
             "favoriteLines": d.stringArray(forKey: City.current.key("favoriteLines")) ?? [],
-            "recents": Array((d.array(forKey: City.current.key("recents")) ?? []).prefix(5)),
             "language": Bundle.main.preferredLocalizations.first ?? "en",
-            "places": SavedPlace.allCases.reduce(into: [String: Any]()) { out, k in
-                if let p = Model.loadPlace(k) { out[k.rawValue] = ["name": p.name, "lat": p.lat, "lon": p.lon] }
-            },
-            "trips": SavedTrips.load().prefix(5).map { ["id": $0.id, "title": $0.to.name] },
             "arrivals": ArrivalCache.export(maxAge: 3600),
         ]
         if let m = model {
-            p["alerts"] = m.watches.filter { $0.value.kind != .follow }.map { bus, w in
-                ["bus": bus, "line": w.line, "stop": w.stop, "stopName": w.stopName, "ride": w.kind == .ride]
+            // what you're tracking: the Watch's home shows it, live (sent again at each reading)
+            p["alerts"] = m.watches.filter { $0.value.kind != .follow }.map { bus, w -> [String: Any] in
+                var a: [String: Any] = ["bus": bus, "line": w.line, "stop": w.stop, "stopName": w.stopName, "ride": w.kind == .ride,
+                                        "notified": w.notified]
+                if let n = w.lastAway { a["away"] = n }
+                if let s = w.secondsLeft { a["arrive"] = Date().addingTimeInterval(s).timeIntervalSince1970 }
+                if let n = w.nextStopName { a["next"] = n }
+                if let d = w.dropName { a["drop"] = d }
+                if let la = w.busLat, let lo = w.busLon { a["busLat"] = la; a["busLon"] = lo }
+                if let s = m.stopIndex?.stops[w.stop] { a["stopLat"] = s.lat; a["stopLon"] = s.lon }
+                return a
+            }
+            // nothing tracked: your usual stop for this time of day comes first on the Watch
+            if let c = Commutes.now() {
+                p["usual"] = ["id": c.stop.id, "name": c.stop.name, "name_en": c.stop.nameEnglish, "street": c.stop.street,
+                              "lat": c.stop.latitude, "lon": c.stop.longitude]
             }
             if let f = m.followed {
                 let t = Model.describe(f)
@@ -168,35 +177,18 @@ final class WatchSync: NSObject, WCSessionDelegate {
                 out.append(e)
             }
             return ["ok": true, "lines": out]
-        case "plan":
-            return ["text": await plan(m)]
+        case "board":
+            // "I'm on it" from the Watch: the alert becomes the ride to where you get off
+            guard let bus = m["bus"] as? String, let model, let w = model.watches[bus], let s = w.dropStop else { break }
+            LiveBus.end(bus)
+            model.watches[bus] = BusWatch(line: w.line, stop: s, stopName: w.dropName ?? s, stops: 1, kind: .ride)
+            model.startWatchLoop()
         case "hello":
             return payload  // the Watch just opened: everything now, not when iOS gets round to the context
         default: break
         }
         send()
         return ["ok": true]
-    }
-
-    /// "Take me home" from the Watch: the best trip from where the Watch is, in a sentence.
-    private func plan(_ m: [String: Any]) async -> String {
-        guard let lat = m["lat"] as? Double, let lon = m["lon"] as? Double else { return String(localized: "BusMakro doesn't know where you are.") }
-        let to: TripPlanner.Place?, name: String
-        if let k = (m["place"] as? String).flatMap(SavedPlace.init(rawValue:)) { to = Model.loadPlace(k); name = k.title }
-        else if let id = m["trip"] as? String, let t = SavedTrips.load().first(where: { $0.id == id }) { to = t.to.place; name = t.to.name }
-        else { to = nil; name = "" }
-        guard let to else { return String(localized: "Set it in BusMakro on your iPhone first.") }
-        guard let index = StopIndex.cached() else { return String(localized: "Open BusMakro on your iPhone once first, so it can learn the stops.") }
-        let planner = TripPlanner(index: index, rail: Rail.shared)
-        let from = TripPlanner.Place(name: String(localized: "My Location"), lat: lat, lon: lon)
-        let rough = await Task.detached { planner.plan(from: from, to: to, limit: 3) }.value  // off the main thread
-        let trips = await Model.refine(rough)
-        guard let best = trips.first else { return String(localized: "No trip found to \(name).") }
-        let arrive = Date().addingTimeInterval(Double(best.minutes) * 60).formatted(date: .omitted, time: .shortened)
-        guard let i = best.legs.firstIndex(where: { $0.mode != .walk }) else { return String(localized: "Walk: about \(best.minutes) min, there by \(arrive).") }
-        let ride = best.legs[i]
-        let when = ride.wait <= 1 ? String(localized: "Leave now") : String(localized: "Leave in \(ride.wait) min")
-        return String(localized: "\(when) for the \(best.rides.map(\.line).joined(separator: ", ")) at \(Names.place(ride.from.name, nil)). You'd be at \(name) by \(arrive).")
     }
 
     private static func stop(_ d: [String: Any]) -> Stop? {

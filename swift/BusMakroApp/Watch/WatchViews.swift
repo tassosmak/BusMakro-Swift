@@ -5,63 +5,22 @@ import SwiftUI
 /// card. Tap one for its buses.
 struct WatchRootView: View {
     @Bindable var model: WatchModel
-    /// "nearby" (the default, as on the iPhone) or "favourites".
-    @AppStorage("watchTab") private var tab = "nearby"
-
-    private var showFavourites: Bool { tab == "favourites" }
 
     var body: some View {
         NavigationStack {
             List {
-                TabSwitch(favourites: Binding(get: { showFavourites }, set: { tab = $0 ? "favourites" : "nearby" }))
-                    .listRowBackground(Color.clear)
-                    .listRowInsets(EdgeInsets())
-                if showFavourites {
-                    if model.favourites.isEmpty {
-                        Text("No favourites yet. Star stops in BusMakro on your iPhone and they show here.")
-                            .font(.footnote).foregroundStyle(WatchFormat.subtle)
-                    }
-                    ForEach(model.favourites) { s in
-                        NavigationLink(value: s) { row(s, favourite: true, closest: false) }
-                    }
-                } else {
-                    if let p = model.problem, model.nearby.isEmpty {
-                        Text(p).font(.footnote).foregroundStyle(WatchFormat.subtle)
-                    } else if model.nearby.isEmpty {
-                        HStack { ProgressView().frame(width: 20); Text("Finding stops…").foregroundStyle(WatchFormat.subtle) }
-                    }
-                    ForEach(model.nearby) { s in
-                        NavigationLink(value: s) {
-                            row(s, favourite: model.favourites.contains { $0.id == s.id }, closest: s.id == model.nearby.first?.id)
-                        }
-                    }
-                    // the stops you looked at on the iPhone lately
-                    let recent = model.recents.filter { r in !model.nearby.contains { $0.id == r.id } }
-                    if !recent.isEmpty {
-                        Section("Recent on iPhone") {
-                            ForEach(recent) { s in NavigationLink(value: s) { row(s, favourite: false, closest: false) } }
-                        }
-                    }
+                if model.homeStops.isEmpty {
+                    Text(model.problem ?? String(localized: "Star stops in BusMakro on your iPhone and they show here."))
+                        .font(.footnote).foregroundStyle(WatchFormat.subtle)
                 }
-                // Home, Work and your saved trips: planned by the iPhone from where you are
-                if !model.places.isEmpty || !model.savedTrips.isEmpty {
-                    Section("Take Me") {
-                        ForEach(["home", "work"].filter { model.places[$0] != nil }, id: \.self) { k in
-                            NavigationLink { PlanPage(model: model, title: k == "home" ? String(localized: "Home") : String(localized: "Work"), place: k) } label: {
-                                Label(k == "home" ? "Home" : "Work", systemImage: k == "home" ? "house.fill" : "briefcase.fill")
-                            }
-                        }
-                        ForEach(model.savedTrips, id: \.id) { t in
-                            NavigationLink { PlanPage(model: model, title: t.title, trip: t.id) } label: {
-                                Label(t.title, systemImage: "star.fill").lineLimit(1)
-                            }
-                        }
+                ForEach(model.homeStops) { s in
+                    NavigationLink(value: s) {
+                        row(s, favourite: model.favourites.contains { $0.id == s.id }, closest: false)
                     }
                 }
             }
-            .navigationTitle("BusMakro")
+            .navigationTitle("Your Stops")
             .navigationDestination(for: Stop.self) { WatchStopView(model: model, stop: $0) }
-            .refreshable { model.refreshNearby() }
         }
         .onAppear { model.start() }
     }
@@ -72,55 +31,6 @@ struct WatchRootView: View {
         return StopRow(title: model.title(s), metres: model.distance(to: s), favourite: favourite, closest: closest,
                        next: next, minutes: next?.arrivalsMinutes.first.map { model.minutesNow($0, at: s.id) },
                        saved: model.offline.contains(s.id))
-    }
-}
-
-/// "Take me home": the iPhone's answer, from where you are now ("Leave in 4 min for the 040 at …").
-struct PlanPage: View {
-    let model: WatchModel
-    let title: String
-    var place: String? = nil
-    var trip: String? = nil
-    @State private var text: String?
-
-    var body: some View {
-        ScrollView {
-            if let text {
-                Text(text).font(.system(.body, design: .rounded)).frame(maxWidth: .infinity, alignment: .leading)
-            } else {
-                HStack { ProgressView().frame(width: 20); Text("Asking your iPhone…").foregroundStyle(WatchFormat.subtle) }
-            }
-        }
-        .navigationTitle(title)
-        .task { text = await model.plan(place: place, trip: trip) }
-    }
-}
-
-/// Nearby Stops | Favourites: the iPhone's segmented control, drawn by hand (watchOS has none): a grey
-/// track with the chosen side raised.
-struct TabSwitch: View {
-    @Binding var favourites: Bool
-
-    var body: some View {
-        HStack(spacing: 0) {
-            option("Nearby", on: !favourites) { favourites = false }
-            option("Favourites", on: favourites) { favourites = true }
-        }
-        .padding(3)
-        .background(Color.white.opacity(0.12), in: Capsule())
-    }
-
-    private func option(_ title: LocalizedStringKey, on: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: { withAnimation(.snappy) { action() } }) {
-            Text(title)
-                .font(.system(.footnote).weight(on ? .semibold : .regular))
-                .lineLimit(1).minimumScaleFactor(0.8)
-                .frame(maxWidth: .infinity, minHeight: 32)
-                .foregroundStyle(.white)
-                .background(on ? Color.white.opacity(0.32) : Color.clear, in: Capsule())
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(on ? .isSelected : [])
     }
 }
 

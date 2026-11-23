@@ -43,6 +43,9 @@ struct BusWatch: Hashable {
     var dropName: String?
     /// An alert by time instead of stops: notify when it's this many minutes from the stop.
     var minutes: Int?
+    /// Where the bus was at the last reading (for the Watch's map).
+    var busLat: Double?
+    var busLon: Double?
 }
 
 extension Model {
@@ -199,6 +202,7 @@ extension Model {
             }
             watches[bus]?.nextStopName = a.stopsAway > 0 ? near.map { Names.place($0.name, "") } : nil
             watches[bus]?.secondsLeft = a.seconds
+            watches[bus]?.busLat = v.latitude; watches[bus]?.busLon = v.longitude
             LiveBus.update(bus, watch: w, stopsAway: a.stopsAway, seconds: a.seconds, walk: walk, leave: leave,
                            then: then, next: a.stopsAway > 0 ? near.map { Names.place($0.name, "") } : nil)
             if w.kind == .ride {
@@ -242,6 +246,9 @@ extension Model {
                 else { watches[bus] = nil }
             }
         }
+        #if os(iOS)
+        if Flags.on(.appleWatch) { WatchSync.shared.send() }  // the Watch shows the tracked bus as it moves
+        #endif
     }
 
     static func wake(stopName: String, now: Bool) -> UNMutableNotificationContent {

@@ -28,3 +28,30 @@ struct ComplicationStop: Codable, Equatable {
         return true
     }
 }
+
+/// The bus tracked on the iPhone, for the complications: shown instead of your stop while there is one.
+struct TrackedBus: Codable, Equatable {
+    let line: String
+    /// Your stop (waiting) or where you get off (riding).
+    let stop: String
+    var arrive: Date?
+    var riding: Bool
+    var away: Int?
+
+    private static let key = "trackedBus"
+
+    static var current: TrackedBus? {
+        guard let d = UserDefaults(suiteName: ComplicationStop.group)?.data(forKey: key),
+              let t = try? JSONDecoder().decode(TrackedBus.self, from: d) else { return nil }
+        // an arrival long past: the iPhone stopped tracking it without the Watch hearing
+        if let a = t.arrive, a < Date().addingTimeInterval(-600) { return nil }
+        return t
+    }
+
+    @discardableResult
+    static func save(_ t: TrackedBus?) -> Bool {
+        guard t != current, let defaults = UserDefaults(suiteName: ComplicationStop.group) else { return false }
+        if let t, let d = try? JSONEncoder().encode(t) { defaults.set(d, forKey: key) } else { defaults.removeObject(forKey: key) }
+        return true
+    }
+}

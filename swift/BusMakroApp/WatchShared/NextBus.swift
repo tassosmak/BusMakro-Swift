@@ -43,6 +43,13 @@ struct NextBusProvider: TimelineProvider {
     /// One answer from OASA, as a countdown: an entry each minute for the next 15.
     static func load() async -> [NextBusEntry] {
         let now = Date()
+        // the bus you're tracking on the iPhone first: its countdown, as on the Watch's home
+        if let t = TrackedBus.current, let a = t.arrive {
+            return (0..<15).map { i in
+                NextBusEntry(date: now.addingTimeInterval(Double(i) * 60), stop: t.stop, line: t.line, arrivals: [a],
+                             relevance: TimelineEntryRelevance(score: 100, duration: 60))
+            }
+        }
         guard let stop = ComplicationStop.current else { return [NextBusEntry(date: now)] }
         let city = stop.city.flatMap(City.init(rawValue:)) ?? .athens
         guard let lines = try? await city.stopLines(stop.id),

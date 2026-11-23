@@ -8,7 +8,8 @@ import SwiftUI
 /// Nearby and Favourites; the one top right opens the list.
 struct WatchMapHome: View {
     @Bindable var model: WatchModel
-    @AppStorage("watchTab") private var tab = "nearby"
+    /// The tracked bus's page, opened from its card.
+    @State private var showNow: PhoneTracked?
     @State private var index = 0
     @State private var crown = 0.0
     @State private var camera: MapCameraPosition = .automatic
@@ -23,8 +24,9 @@ struct WatchMapHome: View {
     /// The last region focus() asked for: the same again is left alone (no needless glide).
     @State private var lastRegion: MKCoordinateRegion?
 
-    private var favourites: Bool { tab == "favourites" }
-    private var stops: [Stop] { favourites ? model.favourites : model.nearby }
+    /// Companion to the iPhone: your usual stop and favourites (the nearest only when you have none).
+    private var favourites: Bool { !model.favourites.isEmpty || model.usual != nil }
+    private var stops: [Stop] { model.homeStops }
     private var selected: Stop? { stops.indices.contains(index) ? stops[index] : nil }
 
     var body: some View {
@@ -33,15 +35,9 @@ struct WatchMapHome: View {
                 MapReader { proxy in
                 Map(position: $camera, interactionModes: [.pan]) {  // drag to look around; the Crown moves between stops
                     UserAnnotation()
+                    trackedPin
                     // favourites last, so their pins sit on top of the others (as on the iPhone)
-                    ForEach(pinOrder, id: \.element.id) { i, s in
-                        Annotation("", coordinate: CLLocationCoordinate2D(latitude: s.latitude, longitude: s.longitude), anchor: .bottom) {
-                            StopPin(selected: i == index, favourite: model.favourites.contains { $0.id == s.id })
-                                .accessibilityLabel(Text(model.title(s)))
-                                .accessibilityAddTraits(i == index ? [.isButton, .isSelected] : .isButton)
-                                .accessibilityAction { withAnimation(.snappy) { index = i }; crown = Double(i) }  // VoiceOver picks it
-                        }
-                    }
+                    stopPins
                 }
                 .mapStyle(.standard(pointsOfInterest: .excludingAll))
                 // dragged somewhere else: the stops there (Nearby only; favourites stay yours)
@@ -76,32 +72,7 @@ struct WatchMapHome: View {
                     .accessibilityHidden(true)
                 }
 
-                VStack {
-                    HStack {
-                        RoundButton(symbol: favourites ? "star.fill" : "location.fill",
-                                    label: favourites ? "Favourites" : "Nearby") {
-                            withAnimation(.snappy) { tab = favourites ? "nearby" : "favourites"; index = 0; crown = 0 }
-                        }
-                        Spacer()
-                    }
-                    .padding(.leading, -4)
-                    Spacer()
-                    if let t = model.trip { TripCard(trip: t).transition(.move(edge: .bottom).combined(with: .opacity)) }
-                    card
-                        // swipe the card up, as Find My's, for the whole list
-                        .simultaneousGesture(DragGesture(minimumDistance: 12).onEnded { if $0.translation.height < -20 { showList = true } })
-                    // the pull bar, as Find My: drag it up (or tap it) for the whole list
-                    Capsule().fill(.white.opacity(0.55)).frame(width: 36, height: 5)
-                        .frame(maxWidth: .infinity, minHeight: 22)
-                        .contentShape(Rectangle())
-                        .gesture(DragGesture(minimumDistance: 8).onEnded { if $0.translation.height < -10 { showList = true } })
-                        .onTapGesture { showList = true }
-                        .accessibilityElement().accessibilityLabel(Text("All stops")).accessibilityAddTraits(.isButton)
-                        .accessibilityAction { showList = true }
-                }
-                .padding(.horizontal, 8)
-                .padding(.top, 5)  // the button where Find My has its own, just under the clock
-                .ignoresSafeArea(edges: [.top, .bottom])  // the button up beside the clock, the card and its pull bar low, as Find My
+                bottom
             }
             .toolbar(.hidden, for: .navigationBar)
             .focusable()
@@ -136,6 +107,7 @@ struct WatchMapHome: View {
                 }
             }
             .navigationDestination(item: $open) { WatchStopView(model: model, stop: $0) }
+            .modifier(TrackedFollow(model: model, showNow: $showNow) { focusTracked() })
             .sheet(isPresented: $showList) { WatchRootView(model: model) }
         }
     }
@@ -184,11 +156,60 @@ struct WatchMapHome: View {
             .doubleTapAction()  // double tap (pinch twice) opens the stop
             .accessibilityHint(Text("Opens the stop's buses"))
         } else {
-            Text(favourites ? "No favourites yet. Star stops in BusMakro on your iPhone and they show here."
-                            : (model.problem ?? String(localized: "Finding stops…")))
+            Text(model.problem ?? String(localized: "Star stops in BusMakro on your iPhone and they show here."))
                 .font(.footnote).multilineTextAlignment(.center)
                 .padding(10)
                 .glass(in: Self.cardShape)
+        }
+    }
+
+    /// The cards at the bottom: the followed trip, then the tracked bus or your stop, and the pull bar.
+    private var bottom: some View {
+        VStack {
+            Spacer()
+            if let t = model.trip { TripCard(trip: t).transition(.move(edge: .bottom).combined(with: .opacity)) }
+            // what the iPhone is doing comes first: the bus you're waiting for or riding
+            if let t = model.now {
+                NowCard(t: t) { showNow = t }.transition(.move(edge: .bottom).combined(with: .opacity))
+            } else {
+                card
+                    // swipe the card up, as Find My's, for the whole list
+                    .simultaneousGesture(DragGesture(minimumDistance: 12).onEnded { if $0.translation.height < -20 { showList = true } })
+            }
+            // the pull bar, as Find My: drag it up (or tap it) for the whole list
+            Capsule().fill(.white.opacity(0.55)).frame(width: 36, height: 5)
+                .frame(maxWidth: .infinity, minHeight: 22)
+                .contentShape(Rectangle())
+                .gesture(DragGesture(minimumDistance: 8).onEnded { if $0.translation.height < -10 { showList = true } })
+                .onTapGesture { showList = true }
+                .accessibilityElement().accessibilityLabel(Text("All stops")).accessibilityAddTraits(.isButton)
+                .accessibilityAction { showList = true }
+        }
+        .padding(.horizontal, 8)
+        .padding(.top, 5)  // the button where Find My has its own, just under the clock
+        .ignoresSafeArea(edges: [.top, .bottom])  // the button up beside the clock, the card and its pull bar low, as Find My
+    }
+
+    /// Your stops as signs on the map.
+    @MapContentBuilder private var stopPins: some MapContent {
+        ForEach(pinOrder, id: \.element.id) { i, s in
+            Annotation("", coordinate: CLLocationCoordinate2D(latitude: s.latitude, longitude: s.longitude), anchor: .bottom) {
+                pin(i, s)
+            }
+        }
+    }
+
+    private func pin(_ i: Int, _ s: Stop) -> some View {
+        StopPin(selected: i == index, favourite: model.favourites.contains { $0.id == s.id })
+            .accessibilityLabel(Text(model.title(s)))
+            .accessibilityAddTraits(i == index ? [.isButton, .isSelected] : .isButton)
+            .accessibilityAction { withAnimation(.snappy) { index = i }; crown = Double(i) }  // VoiceOver picks it
+    }
+
+    /// The bus you're tracking on the iPhone, where it is now.
+    @MapContentBuilder private var trackedPin: some MapContent {
+        if let t = model.now, let b = t.busAt {
+            Annotation("", coordinate: b) { TrackedBusPin(line: t.line) }
         }
     }
 
@@ -207,8 +228,20 @@ struct WatchMapHome: View {
     /// The card's shape: a floating rounded card, as Find My's.
     static let cardShape = RoundedRectangle(cornerRadius: 22, style: .continuous)
 
+    /// The tracked bus and its stop, both in view.
+    private func focusTracked() {
+        guard let t = model.now, let b = t.busAt else { return }
+        let s = t.stopAt ?? b
+        let pad = 0.002
+        let latDelta = max(0.006, abs(b.latitude - s.latitude) + pad * 2) / 0.45
+        let lonDelta = max(latDelta, abs(b.longitude - s.longitude) / 0.55 + pad * 2)
+        let center = CLLocationCoordinate2D(latitude: (b.latitude + s.latitude) / 2 - latDelta * 0.12, longitude: (b.longitude + s.longitude) / 2)
+        withAnimation(.easeInOut(duration: 0.6)) { camera = .region(MKCoordinateRegion(center: center, span: .init(latitudeDelta: latDelta, longitudeDelta: lonDelta))) }
+    }
+
     /// The map glides to the selected stop, with you in view when you're close.
     private func focus() {
+        if model.now?.busAt != nil { focusTracked(); return }
         guard let s = selected else {
             // nothing to show (no favourites yet): the map around you, not somewhere at random
             if let u = model.location {
@@ -312,5 +345,18 @@ extension View {
         } else {
             self.background(.ultraThinMaterial, in: shape)
         }
+    }
+}
+
+/// The tracked bus's page, and the map following the bus as it moves (apart, so the home's body type-checks).
+private struct TrackedFollow: ViewModifier {
+    let model: WatchModel
+    @Binding var showNow: PhoneTracked?
+    let follow: () -> Void
+    func body(content: Content) -> some View {
+        content
+            .navigationDestination(item: $showNow) { t in NowPage(model: model, t: model.tracked.first(where: { $0.bus == t.bus }) ?? t) }
+            .animation(.snappy, value: model.now?.bus)
+            .onChange(of: model.now) { follow() }
     }
 }
