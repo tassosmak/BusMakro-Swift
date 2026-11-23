@@ -181,15 +181,15 @@ extension Model {
         for leg in trip.legs {
             switch leg.mode {
             case .walk:
-                if leg.minutes >= 2 { lines.append("🚶 " + String(localized: "Walk \(leg.minutes) min to \(Names.place(leg.to.name, nil))")) }
+                if leg.minutes >= 2 { lines.append(String(localized: "Walk \(leg.minutes) min to \(Names.place(leg.to.name, nil))")) }
             case .bus:
-                lines.append("🚌 " + String(localized: "\(leg.line) from \(Names.place(leg.from.name, nil)), \(Speak.stopCount(leg.stops)), get off at \(Names.place(leg.to.name, nil))"))
+                lines.append(String(localized: "\(leg.line) from \(Names.place(leg.from.name, nil)), \(Speak.stopCount(leg.stops)), get off at \(Names.place(leg.to.name, nil))"))
             case .metro, .tram:
                 let name = Rail.shared?.line(leg.line)?.shown ?? leg.line
-                lines.append((leg.mode == .metro ? "🚇 " : "🚊 ") + String(localized: "\(name) from \(Names.place(leg.from.name, nil)) towards \(Names.place(leg.headsign, nil)), get off at \(Names.place(leg.to.name, nil))"))
+                lines.append(String(localized: "\(name) from \(Names.place(leg.from.name, nil)) towards \(Names.place(leg.headsign, nil)), get off at \(Names.place(leg.to.name, nil))"))
             }
         }
-        if let f = TripFare.of(trip) { lines.append("🎫 " + TripFare.text(f.euros) + " · " + f.what) }
+        if let f = TripFare.of(trip) { lines.append(TripFare.text(f.euros) + " · " + f.what) }
         let url = dest.map { AppLink.sharedPlace(lat: $0.lat, lon: $0.lon, name: Names.place($0.name, nil)).url } ?? AppLink.plan.url
         return (url, lines.joined(separator: "\n"))
     }

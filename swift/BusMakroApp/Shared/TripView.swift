@@ -471,7 +471,7 @@ struct TripCard: View {
             Button(action: onTap) {
                 VStack(alignment: .leading, spacing: 8) {
                     HStack(alignment: .firstTextBaseline) {
-                        Text("\(trip.minutes) min").font(.scaled(20, .bold, design: .rounded))
+                        Text("\(trip.minutes) min").font(.scaled(20, .semibold, design: .rounded))
                         Text(String(localized: "arrive \(leaving.addingTimeInterval(Double(trip.minutes) * 60).formatted(date: .omitted, time: .shortened))"))
                             .font(.scaled(12)).foregroundStyle(.secondary)
                         Spacer()

@@ -157,7 +157,7 @@ struct Sheet: View {
             if let place = placeTitle {
                 // in a stop or station: its name where "Browse a line…" was
                 // the stop's or station's name as a title, like a line's number (no grey capsule)
-                Text(place).font(.scaled(15, .bold)).lineLimit(2).minimumScaleFactor(0.85).frame(maxWidth: .infinity, alignment: .leading)
+                Text(place).font(.scaled(15, .semibold)).lineLimit(2).minimumScaleFactor(0.85).frame(maxWidth: .infinity, alignment: .leading)
                     .frame(minHeight: 44)
                     .accessibilityAddTraits(.isHeader)
 
@@ -202,7 +202,7 @@ struct Sheet: View {
                 // a line: just its number; a long press shows the whole name for a few seconds
                 let id: String = { if case .line(let id, _) = model.screen { return id }; return "" }()
                 Text(fullTitle ? menuTitle : id)
-                    .font(.scaled(fullTitle ? 13 : 17, .bold)).lineLimit(typeSize.isAccessibilitySize ? 3 : 2).minimumScaleFactor(0.85)
+                    .font(.scaled(fullTitle ? 13 : 17, .semibold)).lineLimit(typeSize.isAccessibilitySize ? 3 : 2).minimumScaleFactor(0.85)
                     .contentTransition(.opacity)
                     .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                     .contentShape(Rectangle())
@@ -215,27 +215,27 @@ struct Sheet: View {
                     .accessibilityAddTraits(.isHeader)
             }
             if model.screen == .home && folded < 0.98 {
-                // on a bus? wake me at my stop: the one you're noticed on, else pick it from the buses around you
-                // (the notices moved to the menu, and a bar under the search bar while there are any)
-                let on = model.riding != nil, noticed = model.onBoard
+                // on a bus? wake me at my stop: the one you're noticed on, else pick it from the buses around you.
+                // While a bus is tracked (an alert you're waiting on, or a ride) it breathes yellow, and opens that bus
+                let tracked = model.tracked, noticed = model.onBoard
                 Button {
                     guard !dragged else { return }
-                    if let o = noticed { model.offerRide(line: o.line, bus: o.bus) } else { model.showPickBus = true }
+                    if tracked != nil { model.openTracked() }
+                    else if let o = noticed { model.offerRide(line: o.line, bus: o.bus) } else { model.showPickBus = true }
                 } label: {
                     HStack(spacing: 4) {
-                        Image(systemName: on ? "alarm.fill" : "bus.fill")
-                            .contentTransition(.symbolEffect(.replace))
-                            .symbolEffect(.bounce, value: noticed?.bus)
-                        if let o = noticed, !on { Text(o.line).font(.scaled(12, .bold, design: .rounded)) }
+                        Image(systemName: "bus.fill")
+                        if let l = tracked?.line ?? noticed?.line { Text(l).font(.scaled(12, .semibold, design: .rounded)) }
                     }
-                    .font(.scaled(13)).foregroundStyle(Color.quietText)
+                    .font(.scaled(13)).foregroundStyle(tracked != nil ? Color.trackText : Color.quietText)
                     .padding(.horizontal, 12).frame(minHeight: Style.lineMenuHeight + 6)
-                    .background(Color.primary.opacity(0.6 * 0.16), in: Capsule())
+                    .background { TrackBreath(on: tracked != nil) }
                     .frame(minHeight: 44).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .opacity(1 - folded)
-                .accessibilityLabel(noticed.map { Text("On the \($0.line)? Wake me at my stop") } ?? Text("On a bus? Wake me at my stop"))
+                .accessibilityLabel(tracked.map { Text("Tracking the \($0.line). Open it") }
+                                    ?? noticed.map { Text("On the \($0.line)? Wake me at my stop") } ?? Text("On a bus? Wake me at my stop"))
                 .transition(.scale(scale: 0.6, anchor: .trailing).combined(with: .opacity))
             }
             if case .line(let id, _) = model.screen {
@@ -431,9 +431,9 @@ struct PanelContent: View {
                 favouritesFilter
                 list(favFilter == "lines" ? [] : model.favourites,
                      lines: favFilter == "stops" ? [] : model.favouriteLines,
-                     empty: favFilter == "lines" ? String(localized: "No favourite lines yet. Tap ☆ on a line to add it.")
-                          : favFilter == "stops" ? String(localized: "No favourite stops yet. Tap ☆ on a stop to add it.")
-                          : String(localized: "No favourites yet. Tap ☆ on a stop or a line to add it."))
+                     empty: favFilter == "lines" ? String(localized: "No favourite lines yet. Tap the star on a line to add it.")
+                          : favFilter == "stops" ? String(localized: "No favourite stops yet. Tap the star on a stop to add it.")
+                          : String(localized: "No favourites yet. Tap the star on a stop or a line to add it."))
             }
         case .line:
             LineContent(model: model)
@@ -441,7 +441,7 @@ struct PanelContent: View {
             StationContent(model: model, id: id)
         case .stop(let stop):
             if !Flags.on(.placeInfo) {  // the number is in ⓘ
-                Text(String(localized: "Stop \(stop.id)").uppercased())
+                Text(String(localized: "Stop \(stop.id)"))
                     .font(.scaled(11, .semibold)).foregroundStyle(.secondary)
                     .accessibilityLabel(Speak.join([stop.title, String(localized: "Stop \(stop.id)")])).heading()
             }
@@ -555,3 +555,19 @@ struct PanelContent: View {
 }
 
 
+
+/// The bus button's fill: quiet grey, or while a bus is tracked a soft yellow that breathes slowly
+/// (it's live, so it moves; held still with Reduce Motion).
+struct TrackBreath: View {
+    let on: Bool
+    @State private var breathe = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    var body: some View {
+        Capsule().fill(on ? Color.yellow.opacity(breathe ? 0.42 : 0.22) : Color.primary.opacity(0.6 * 0.16))
+            .onChange(of: on, initial: true) { _, now in
+                breathe = false
+                guard now, !reduceMotion else { return }
+                withAnimation(.easeInOut(duration: 1.6).repeatForever(autoreverses: true)) { breathe = true }
+            }
+    }
+}

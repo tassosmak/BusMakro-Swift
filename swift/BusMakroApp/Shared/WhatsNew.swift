@@ -40,7 +40,7 @@ struct WhatsNewView: View {
         VStack(spacing: 0) {
             ScrollView {
                 VStack(spacing: 0) {
-                    Text("What's New in BusMakro \(WhatsNew.version)").font(.scaled(28, .bold)).multilineTextAlignment(.center)
+                    Text("What's New in BusMakro \(WhatsNew.version)").font(.scaled(28, .semibold)).multilineTextAlignment(.center)
                         .padding(.top, 48).appearing(0)
                     VStack(alignment: .leading, spacing: 18) {
                         ForEach(Array(items.enumerated()), id: \.offset) { i, f in

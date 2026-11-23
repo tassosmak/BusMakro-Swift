@@ -182,7 +182,7 @@ struct StationContent: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(open ? (every.map { String(localized: "A train about every \($0) min") } ?? String(localized: "Trains running"))
                                   : String(localized: "Closed"))
-                            .font(.scaled(15, .bold, design: .rounded))
+                            .font(.scaled(15, .semibold, design: .rounded))
                         Text(open ? String(localized: "Last trains around \(Self.hm.string(from: s.last))")
                                   : String(localized: "First train \(Self.hm.string(from: next))"))
                             .font(.scaled(11)).foregroundStyle(.subtle)
@@ -225,7 +225,7 @@ struct StationContent: View {
                                 .font(.scaled(13, .semibold))
                             Spacer()
                             if let n = rail.every(id, line: lid, direction: dir.d, at: now) {
-                                Text("every ~\(n) min").font(.scaled(15, .bold, design: .rounded)).monospacedDigit()
+                                Text("every ~\(n) min").font(.scaled(15, .semibold, design: .rounded)).monospacedDigit()
                             }
                         }
                         .padding(10)
@@ -275,7 +275,7 @@ struct TrainCard: View {
             if let first = departures.first {
                 VStack(alignment: typeSize.isAccessibilitySize ? .leading : .trailing, spacing: 0) {
                     Text(first.minutes == 0 ? String(localized: "Now") : String(localized: "\(first.minutes) min"))
-                        .font(.scaled(17, .bold, design: .rounded)).monospacedDigit()
+                        .font(.scaled(17, .semibold, design: .rounded)).monospacedDigit()
                     Text(first.at.formatted(date: .omitted, time: .shortened)).font(.scaled(10)).foregroundStyle(.subtle)
                 }
             }

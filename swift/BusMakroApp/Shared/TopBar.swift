@@ -75,9 +75,12 @@ struct RecentChips: View {
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 6) {
+                // "recent" said once, before the first chip (on every chip it added nothing)
+                Image(systemName: "clock.arrow.circlepath").font(.scaled(12, .medium)).foregroundStyle(.secondary)
+                    .padding(.leading, 4).accessibilityHidden(true)
                 ForEach(Array(stops.enumerated()), id: \.offset) { i, name in
                     Button { onTap(i) } label: {
-                        Label(name, systemImage: "clock.arrow.circlepath")
+                        Text(name)
                             .font(.scaled(11, .semibold)).lineLimit(1)
                             .padding(.horizontal, 10).padding(.vertical, 4).frame(minHeight: Style.chipHeight)
                             .glass(Capsule())

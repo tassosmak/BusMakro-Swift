@@ -87,6 +87,20 @@ extension Model {
         openLine(line, at: nil)
     }
 
+    /// The bus you're tracking: an alert still waiting to go off, or a ride (not a plain follow).
+    var tracked: (line: String, bus: String)? {
+        if let r = riding { return (r.watch.line, r.bus) }
+        return watches.first { $0.value.kind == .alert && !$0.value.notified }.map { ($0.value.line, $0.key) }
+    }
+
+    /// Open the tracked bus: its line, at the stop it's tracked to, following it on the map.
+    func openTracked() {
+        guard let t = tracked, let w = watches[t.bus] else { return }
+        let stop = stopIndex?.stops[w.stop].map { Stop(id: w.stop, name: $0.name, nameEnglish: "", street: "", latitude: $0.lat, longitude: $0.lon) }
+        pendingPin = t.bus
+        openLine(t.line, at: stop)
+    }
+
     func dismissOnBoard() {
         if let o = onBoard { rideDismissed.insert("\(o.line)|\(o.bus)") }
         withAnimation(.snappy) { onBoard = nil }

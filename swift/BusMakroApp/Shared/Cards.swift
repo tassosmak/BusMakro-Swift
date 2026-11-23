@@ -1,8 +1,7 @@
 import BusMakroKit
 import SwiftUI
 
-/// A stop: name and street on the left, distance and walk on the right; the nearest one's
-/// distance in orange (the Mac app's "near" card).
+/// A stop: name and street on the left, distance and walk on the right.
 struct StopCard: View {
     let stop: Stop
     let metres: Double?
@@ -30,7 +29,7 @@ struct StopCard: View {
             if let m = metres {
                 VStack(alignment: typeSize.isAccessibilitySize ? .leading : .trailing, spacing: 2) {
                     Text(Geo.format(metres: m)).font(Style.rounded(20))
-                        .foregroundStyle(closest ? Color.laterText : .primary)
+                        .foregroundStyle(.primary)  // orange is for "scheduled, not live", not for distance
                     if m <= 2500 {  // "~192 min walk" helped no one: farther stops show just the distance
                         Text("~\(max(1, Int((m / 80).rounded()))) min walk")
                             .font(.scaled(11)).foregroundStyle(.subtle)

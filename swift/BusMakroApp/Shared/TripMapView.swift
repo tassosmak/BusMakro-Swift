@@ -261,7 +261,7 @@ struct TripMapView: View {
             }
             Spacer(minLength: 0)
             if current {
-                Text("NOW").font(.scaled(10, .heavy)).foregroundStyle(.white)
+                Text("Now").font(.scaled(11, .semibold)).foregroundStyle(.white)
                     .padding(.horizontal, 6).padding(.vertical, 3).background(tint, in: Capsule())
             }
             Image(systemName: "chevron.down").font(.scaled(11, .semibold)).foregroundStyle(.tertiary).padding(.top, 3)
@@ -437,7 +437,7 @@ private struct TripPin: View {
     }
 }
 
-/// Where you set off: a blue dot with a soft ring breathing round it.
+/// Where you set off: a blue dot with a soft ring round it.
 private struct StartDot: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var breathe = false
@@ -447,10 +447,7 @@ private struct StartDot: View {
             Circle().fill(.blue.opacity(0.25)).frame(width: 34, height: 34).scaleEffect(breathe ? 1 : 0.5)
             Circle().fill(.blue).stroke(.white, lineWidth: 3).frame(width: 16, height: 16).shadow(radius: 2)
         }
-        .onAppear {
-            guard !reduceMotion else { breathe = true; return }
-            withAnimation(.easeInOut(duration: 1.4).repeatForever()) { breathe = true }
-        }
+        .onAppear { breathe = true }  // a still ring: it isn't live, so it doesn't breathe
     }
 }
 

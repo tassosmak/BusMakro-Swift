@@ -23,7 +23,7 @@ struct WelcomeView: View {
             Image("Logo").resizable().frame(width: 96, height: 96)
                 .clipShape(RoundedRectangle(cornerRadius: Style.sheetRadius, style: .continuous))
                 .appearing(0)
-            Text("Welcome to BusMakro").font(.scaled(28, .bold)).multilineTextAlignment(.center)
+            Text("Welcome to BusMakro").font(.scaled(28, .semibold)).multilineTextAlignment(.center)
                 .padding(.top, 18).appearing(1)
             VStack(alignment: .leading, spacing: 18) {
                 ForEach(Array(features.enumerated()), id: \.offset) { i, f in
@@ -55,7 +55,7 @@ struct WelcomeView: View {
 
     private var notificationTitle: LocalizedStringKey {
         switch notifications {
-        case .authorized, .provisional, .ephemeral: return "Notifications are on ✓"
+        case .authorized, .provisional, .ephemeral: return "Notifications are on"
         case .denied: return "Turn On Notifications in Settings…"
         default: return "Turn On Notifications"
         }
@@ -116,7 +116,7 @@ struct SavePlacesQuestion: View {
                     Image(systemName: SavedPlace.work.icon)
                 }
                 .font(.scaled(34, .semibold)).foregroundStyle(.tint)
-                Text("Save your places?").font(.scaled(28, .bold)).multilineTextAlignment(.center)
+                Text("Save your places?").font(.scaled(28, .semibold)).multilineTextAlignment(.center)
                 Text("Add Home and Work, and Take Me Home plans the trip there in one tap, from wherever you are. You can add them later in Settings.")
                     .font(.scaled(15)).foregroundStyle(.secondary).multilineTextAlignment(.center)
             }
@@ -145,7 +145,7 @@ struct PlaceQuestion: View {
             VStack(spacing: 0) {
                 VStack(spacing: 8) {
                     Image(systemName: place.icon).font(.scaled(34, .semibold)).foregroundStyle(.tint)
-                    Text(place.question).font(.scaled(22, .bold))
+                    Text(place.question).font(.scaled(22, .semibold))
                     Text(place == .home ? "Then Take Me Home plans the trip there in one tap, from wherever you are."
                                         : "Then Take Me to Work plans the trip there in one tap, from wherever you are.")
                         .font(.scaled(15)).foregroundStyle(.secondary).multilineTextAlignment(.center)

@@ -9,7 +9,7 @@
 "Nearby Stops" = "Κοντινές στάσεις";
 "Favourites" = "Αγαπημένα";
 "Finding stops near you…" = "Αναζήτηση κοντινών στάσεων…";
-"No favourite stops yet. Tap ☆ on a stop to add it." = "Δεν υπάρχουν αγαπημένες στάσεις. Πάτα ☆ σε μια στάση.";
+"No favourite stops yet. Tap the star on a stop to add it." = "Δεν υπάρχουν αγαπημένες στάσεις. Πάτα το αστεράκι σε μια στάση.";
 "Loading the lines at this stop…" = "Φόρτωση γραμμών της στάσης…";
 "No lines stop here." = "Καμία γραμμή δεν σταματά εδώ.";
 "Couldn't reach the bus service. Tap ↻ to try again." = "Δεν ήταν δυνατή η σύνδεση. Πάτα ↻ για νέα προσπάθεια.";
@@ -80,7 +80,7 @@
 "Bus alerts" = "Ειδοποιήσεις λεωφορείων";
 "Get a notification when your bus is a few stops away." = "Λάβε ειδοποίηση όταν το λεωφορείο σου είναι λίγες στάσεις μακριά.";
 "Continue" = "Συνέχεια";
-"Notifications are on ✓" = "Οι ειδοποιήσεις είναι ενεργές ✓";
+"Notifications are on" = "Οι ειδοποιήσεις είναι ενεργές";
 "Turn On Notifications in Settings…" = "Ενεργοποίηση ειδοποιήσεων στις Ρυθμίσεις…";
 "Turn On Notifications" = "Ενεργοποίηση ειδοποιήσεων";
 "2 together, then a %lld min gap" = "2 μαζί, μετά κενό %lld λεπ.";
@@ -157,8 +157,8 @@
 "All" = "Όλα";
 "Stops" = "Στάσεις";
 "Lines" = "Γραμμές";
-"No favourite lines yet. Tap ☆ on a line to add it." = "Δεν υπάρχουν αγαπημένες γραμμές. Πάτα ☆ σε μια γραμμή για να την προσθέσεις.";
-"No favourites yet. Tap ☆ on a stop or a line to add it." = "Δεν υπάρχουν αγαπημένα. Πάτα ☆ σε μια στάση ή γραμμή για να την προσθέσεις.";
+"No favourite lines yet. Tap the star on a line to add it." = "Δεν υπάρχουν αγαπημένες γραμμές. Πάτα το αστεράκι σε μια γραμμή για να την προσθέσεις.";
+"No favourites yet. Tap the star on a stop or a line to add it." = "Δεν υπάρχουν αγαπημένα. Πάτα το αστεράκι σε μια στάση ή γραμμή για να την προσθέσεις.";
 "Add to Favourites" = "Προσθήκη στα αγαπημένα";
 "Remove from Favourites" = "Αφαίρεση από τα αγαπημένα";
 "Rename…" = "Μετονομασία…";
@@ -695,3 +695,4 @@
 "Suburban trains moving on the map in real time." = "Τα τρένα του Προαστιακού κινούνται στον χάρτη σε πραγματικό χρόνο.";
 "Everywhere you are" = "Παντού μαζί σου";
 "Favourites and trips in sync on all your devices." = "Αγαπημένα και διαδρομές συγχρονισμένα σε όλες σου τις συσκευές.";
+"Tracking the %@. Open it" = "Παρακολουθείς το %@. Άνοιξέ το";

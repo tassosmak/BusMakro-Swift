@@ -12,7 +12,7 @@ struct StrikeBanner: View {
             HStack(alignment: .top, spacing: 10) {
                 Image(systemName: "xmark.octagon.fill").font(.title3).foregroundStyle(.red).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(alert.source == "stasy" ? "Metro and tram strike today" : "Bus strike today").font(.scaled(14, .bold))
+                    Text(alert.source == "stasy" ? "Metro and tram strike today" : "Bus strike today").font(.scaled(14, .semibold))
                     Text(alert.title).font(.scaled(12)).foregroundStyle(.subtle).lineLimit(3)
                     Text("Trips you plan leave it out.").font(.scaled(11, .semibold)).foregroundStyle(.red)
                 }

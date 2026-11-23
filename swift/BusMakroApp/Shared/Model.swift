@@ -478,9 +478,32 @@ enum Names {
     static var greek: Bool { Bundle.main.preferredLocalizations.first == "el" }
 
     static func place(_ greekName: String, _ english: String?) -> String {
-        if greek { return greekName.isEmpty ? (english ?? "") : greekName }
+        if greek { return greekName.isEmpty ? (english ?? "") : greekName }  // Greek capitals stay: OASA's have no accents, and "Συνταγμα" is wrong
         let e = (english ?? "").trimmingCharacters(in: .whitespaces)
-        if !e.isEmpty { return e }
+        if !e.isEmpty { return calm(e) }
+        return calm(latin(greekName))
+    }
+
+    /// OASA's ALL CAPS names in normal case for reading ("SYNTAGMA" → "Syntagma", "AG. FOTEINI" →
+    /// "Ag. Foteini"); acronyms like KTEL or IKEA, and words already in mixed case, stay as they are.
+    static func calm(_ s: String) -> String {
+        s.split(separator: " ", omittingEmptySubsequences: false).map { w -> String in
+            let word = String(w)
+            guard word == word.uppercased(), word.contains(where: \.isLetter) else { return word }
+            let letters = word.filter(\.isLetter)
+            if acronyms.contains(letters) { return word }
+            // each part after "-", "(" , "/" or "." starts with a capital: "N.SMYRNI" → "N.Smyrni"
+            var out = "", start = true
+            for c in word.lowercased() {
+                out.append(start && c.isLetter ? Character(c.uppercased()) : c)
+                if c.isLetter { start = false } else if "-(/.".contains(c) { start = true }
+            }
+            return out
+        }.joined(separator: " ")
+    }
+    private static let acronyms: Set<String> = ["KTEL", "IKEA", "OAKA", "OTE", "OSE", "OASA", "OSETH", "ATM", "EKAB", "TEI", "IKA", "EOT", "DEI", "AB", "II", "III", "IV"]
+
+    private static func latin(_ greekName: String) -> String {
         // OASA's notes on temporary routes, in words rather than transliterated ("PROSORINI LOGO ERGON")
         var g = greekName.replacingOccurrences(of: "(", with: " (")
         for (el, en) in notes { g = g.replacingOccurrences(of: el, with: " \(en) ") }

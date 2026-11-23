@@ -104,7 +104,7 @@ struct LineContent: View {
                                     dismiss: model.onBoard?.bus == bus ? { model.dismissOnBoard() } : nil)
                     }
                 Text(stopName.map { String(localized: "Buses to \($0)") } ?? String(localized: "Approaching buses"))
-                    .textCase(.uppercase).font(.scaled(11, .semibold)).foregroundStyle(.subtle).lineLimit(2).heading()
+                    .font(.scaled(11, .semibold)).foregroundStyle(.subtle).lineLimit(2).heading()
                         .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 2)
                     let rows = model.approaching
                     if rows.isEmpty && model.lineScreen.loading {
@@ -204,7 +204,7 @@ struct LineContent: View {
                         .animation(.snappy, value: left)
                     Spacer(minLength: 4)
                     if let s = r.watch.secondsLeft, (left ?? 0) > 0 {
-                        Text("~\(max(1, Int((s / 60).rounded()))) min").font(Style.rounded(18, .bold)).foregroundStyle(.subtle)
+                        Text("~\(max(1, Int((s / 60).rounded()))) min").font(Style.rounded(18, .semibold)).foregroundStyle(.subtle)
                     }
                 }
                 if let n = r.watch.nextStopName {
@@ -250,7 +250,7 @@ struct LineContent: View {
                     }
                     if let c = model.lineScreen.routeChange, !c.notServed.isEmpty {
                         // the usual stops it skips today, greyed: so you don't wait at one
-                        Text("Not served now").textCase(.uppercase).font(.scaled(11, .semibold)).foregroundStyle(.subtle)
+                        Text("Not served now").font(.scaled(11, .semibold)).foregroundStyle(.subtle)
                             .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 14).padding(.bottom, 4).heading()
                         ForEach(c.notServed, id: \.id) { s in
                             HStack(spacing: 14) {
@@ -615,7 +615,7 @@ struct ArrivalCard: View {
         HStack(alignment: .top, spacing: 12) {
             Image(systemName: symbol).font(.scaled(15)).foregroundStyle(.subtle).frame(width: 22)
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.scaled(11, .semibold)).foregroundStyle(.subtle).textCase(.uppercase)
+                Text(title).font(.scaled(11, .semibold)).foregroundStyle(.subtle)
                 Text(value).font(.scaled(17, .semibold))
                 Text(note).font(.scaled(12)).foregroundStyle(.subtle)
             }
@@ -678,7 +678,7 @@ struct RouteStopRow: View {
                 HStack(spacing: 6) {
                     Text("Stop \(id)").font(.scaled(11)).foregroundStyle(.subtle)
                     if temporary {
-                        Text("Temporary").font(.scaled(10, .bold)).textCase(.uppercase).foregroundStyle(Color.laterText)
+                        Text("Temporary").font(.scaled(11, .semibold)).foregroundStyle(Color.laterText)
                             .padding(.horizontal, 5).padding(.vertical, 1).background(Color.orange.opacity(0.15), in: Capsule())
                     }
                 }

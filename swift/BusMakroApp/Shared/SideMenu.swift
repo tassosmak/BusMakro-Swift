@@ -34,7 +34,7 @@ struct SideMenu: View {
                     Image("Logo").resizable().frame(width: 56, height: 56).accessibilityHidden(true)
                         .clipShape(RoundedRectangle(cornerRadius: Style.controlRadius, style: .continuous))
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("BusMakro").font(.scaled(22, .bold, design: .rounded))
+                        Text("BusMakro").font(.scaled(22, .semibold, design: .rounded))
                         Text(City.current == .thessaloniki ? "Thessaloniki buses, live" : "Athens buses, live").font(.scaled(13)).foregroundStyle(.secondary)
                         Text(version).font(.scaled(11)).foregroundStyle(.subtle)
                     }

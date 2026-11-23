@@ -170,7 +170,7 @@ struct NoticesSheet: View {
     @ViewBuilder private func group(_ title: String?, _ alerts: [ServiceAlert]) -> some View {
         if !alerts.isEmpty {
             if let title {
-                Text(title).textCase(.uppercase).font(.scaled(11, .semibold)).foregroundStyle(.subtle).padding(.top, 6).heading()
+                Text(title).font(.scaled(11, .semibold)).foregroundStyle(.subtle).padding(.top, 6).heading()
             }
             cards(alerts)
         }
@@ -217,14 +217,14 @@ struct NoticesCalendar<Cards: View>: View {
                 }
                 .padding(.horizontal, 2).padding(.vertical, 2)
             }
-            Text(title(ds[chosen])).textCase(.uppercase).font(.scaled(11, .semibold)).foregroundStyle(.subtle).heading()
+            Text(title(ds[chosen])).font(.scaled(11, .semibold)).foregroundStyle(.subtle).heading()
             if picked.isEmpty && (chosen != 0 || undated.isEmpty) {
                 Text(chosen == 0 ? "Nothing announced for today." : "Nothing announced for this day.")
                     .font(.scaled(13)).foregroundStyle(.secondary).padding(.vertical, 18).frame(maxWidth: .infinity)
             }
             cards(picked)
             if chosen == 0 && !undated.isEmpty {
-                Text("In force now, no date given").textCase(.uppercase).font(.scaled(11, .semibold)).foregroundStyle(.subtle)
+                Text("In force now, no date given").font(.scaled(11, .semibold)).foregroundStyle(.subtle)
                     .padding(.top, 6).heading()
                 cards(undated)
             }
