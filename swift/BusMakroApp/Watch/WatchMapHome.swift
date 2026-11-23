@@ -146,10 +146,10 @@ struct WatchMapHome: View {
             .modifier(TrackedFollow(model: model, showNow: $showNow) { focusTracked() })
             // not at your stop yet: the walk there, from Apple Maps (again when you've moved on)
             .task(id: walkKey) { await findWalk() }
-            // after looking around: back to the bus once you've left the map alone for 12 s
+            // after looking around: back to the bus once you've left the map alone for 7 s
             .task(id: lookedAround) {
                 guard lookedAround != nil else { return }
-                try? await Task.sleep(for: .seconds(12))
+                try? await Task.sleep(for: .seconds(7))
                 guard !Task.isCancelled else { return }
                 lookedAround = nil
                 focusTracked(force: true)
@@ -295,8 +295,8 @@ struct WatchMapHome: View {
     /// The tracked bus and its stop, both in view.
     private func focusTracked(force: Bool = false) {
         guard let t = model.now, let b = t.busAt else { return }
-        // you moved the map in the last 12 s: the bus's new position waits (the Crown brings it back at once)
-        if !force, let l = lookedAround, Date.now.timeIntervalSince(l) < 12 { return }
+        // you moved the map in the last 7 s: the bus's new position waits (the Crown brings it back at once)
+        if !force, let l = lookedAround, Date.now.timeIntervalSince(l) < 7 { return }
         // the bus, your stop and the road between, all in the space above the card
         let pts = t.road + [b] + [t.stopAt].compactMap { $0 } + (t.riding ? [] : (walk?.path ?? []))
         let lats = pts.map(\.latitude), lons = pts.map(\.longitude)
