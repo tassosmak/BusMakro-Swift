@@ -66,6 +66,7 @@ final class Model: NSObject, CLLocationManagerDelegate {
     var showWelcome = !UserDefaults.standard.bool(forKey: "onboarded")
     var showWhatsNew = WhatsNew.shouldShow(onboarded: UserDefaults.standard.bool(forKey: "onboarded"))
     var showSettings = false
+    var showPickBus = false
     var showTrip = false
     /// Your saved Home and Work, for "Take Me Home" / "Take Me to Work"; asked once after the welcome,
     /// set in Settings, or the first time you ask to go there.

@@ -4,6 +4,7 @@ import Foundation
 import SwiftUI
 
 struct OnBoard: Equatable { let line: String; let bus: String }
+struct NearBus: Identifiable { var id: String { bus }; let line: String; let bus: String; let metres: Double; let to: String? }
 struct RideHit { var count: Int; var at: Date; var place: CLLocationCoordinate2D }
 
 /// Noticing you're on a bus: you keep moving with one (within ~60 m of where it's drawn, for two
@@ -24,20 +25,36 @@ extension Model {
         if case .stop = screen { cands += stopScreen.buses.map { ($0.line, $0.vehicle) } }
         if !cands.isEmpty { match(cands, me: me, now: now); return }
         // home: the lines of the stops around you, asked for their buses
-        guard let ix = stopIndex else { return }
-        let near = stops.prefix(4).filter { Geo.distance(me.latitude, me.longitude, $0.latitude, $0.longitude) < 400 }
-        let lines = Array(Set(near.flatMap { ix.stops[$0.id]?.lines ?? [] })).prefix(8)
-        guard !lines.isEmpty else { return }
-        Task {
-            var found: [(line: String, v: Vehicle)] = []
-            await withTaskGroup(of: [(String, Vehicle)].self) { g in
-                for line in lines {
-                    g.addTask { ((try? await TransitClient().live(line: line).vehicles) ?? []).map { (line, $0) } }
-                }
-                for await r in g { found += r }
+        Task { self.match(await self.busesAround(me, lines: 8), me: me, now: now) }
+    }
+
+    /// The buses of the lines at the stops around you (at most `lines` lines).
+    func busesAround(_ me: CLLocationCoordinate2D, lines n: Int) async -> [(line: String, v: Vehicle)] {
+        guard let ix = stopIndex else { return [] }
+        let near = stops.prefix(6).filter { Geo.distance(me.latitude, me.longitude, $0.latitude, $0.longitude) < 500 }
+        let lines = Array(Set(near.flatMap { ix.stops[$0.id]?.lines ?? [] })).prefix(n)
+        var found: [(line: String, v: Vehicle)] = []
+        await withTaskGroup(of: [(String, Vehicle)].self) { g in
+            for line in lines {
+                g.addTask { ((try? await TransitClient().live(line: line).vehicles) ?? []).map { (line, $0) } }
             }
-            self.match(found.map { (line: $0.0, v: $0.1) }, me: me, now: now)
+            for await r in g { found += r.map { (line: $0.0, v: $0.1) } }
         }
+        return found
+    }
+
+    /// "On a bus?": the buses nearest you now, nearest first (where each is drawn now, not its old fix).
+    func nearestBuses() async -> [NearBus] {
+        guard let me = userLocation else { return [] }
+        let now = Date()
+        return await busesAround(me, lines: 14).map { c in
+            let p = Movement.position(c.v, route: Movement.route(for: c.v), hold: 0, now: now)
+            return NearBus(line: c.line, bus: c.v.id, metres: Geo.distance(me.latitude, me.longitude, p.0, p.1),
+                           to: c.v.tripLabel.map { Names.place($0, "") })
+        }
+        .filter { $0.metres < 1500 }
+        .sorted { $0.metres < $1.metres }
+        .prefix(10).map { $0 }
     }
 
     private func match(_ cands: [(line: String, v: Vehicle)], me: CLLocationCoordinate2D, now: Date) {
@@ -103,6 +120,7 @@ struct OnBoardCard: View {
     let detected: Bool
     let wake: () -> Void
     let dismiss: (() -> Void)?
+    var title: String? = nil
 
     var body: some View {
         HStack(spacing: 12) {
@@ -110,7 +128,7 @@ struct OnBoardCard: View {
                 .frame(width: 40, height: 40).background(Color.orange, in: Circle())
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                Text(detected ? String(localized: "On the \(line)?") : String(localized: "On this bus?"))
+                Text(title ?? (detected ? String(localized: "On the \(line)?") : String(localized: "On this bus?")))
                     .font(.scaled(15, .semibold)).fixedSize(horizontal: false, vertical: true)
                 Text("Get a buzz before your stop.").font(.scaled(12)).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -162,6 +180,47 @@ struct RideSheet: View {
             .navigationTitle(String(localized: "On the \(line)"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close", systemImage: "xmark") { choose(nil) } } }
+        }
+    }
+}
+
+/// "On a bus?" from the home screen: the buses nearest you, to pick the one you're on.
+struct PickBusSheet: View {
+    let model: Model
+    let close: () -> Void
+    @State private var buses: [NearBus]?
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if let buses, buses.isEmpty {
+                    Text(model.userLocation == nil ? "Turn on location to find the bus you're on." : "No buses near you right now.")
+                        .foregroundStyle(.secondary)
+                } else if let buses {
+                    Section {
+                        ForEach(buses) { b in
+                            Button { close(); model.offerRide(line: b.line, bus: b.bus) } label: {
+                                HStack(spacing: 12) {
+                                    LineBadge(line: b.line)
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(b.to ?? String(localized: "Bus \(b.bus)")).foregroundStyle(.primary).lineLimit(2)
+                                        Text(b.metres < 80 ? String(localized: "Here with you") : String(localized: "\(Int(b.metres.rounded())) m away"))
+                                            .font(.scaled(12)).foregroundStyle(.secondary)
+                                    }
+                                }
+                            }
+                            .tint(.primary)
+                        }
+                    } header: { Text("Which one are you on?") }
+                    footer: { Text("Nearest first. You'll get a buzz one stop before yours and at it.") }
+                } else {
+                    HStack { Spacer(); ProgressView(); Spacer() }.listRowBackground(Color.clear)
+                }
+            }
+            .navigationTitle("On a Bus?")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close", systemImage: "xmark") { close() } } }
+            .task { buses = await model.nearestBuses() }
         }
     }
 }

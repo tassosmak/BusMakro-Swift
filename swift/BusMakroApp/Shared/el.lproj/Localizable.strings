@@ -665,3 +665,11 @@
 "Not on it" = "Δεν είμαι μέσα";
 "On the %@" = "Στο %@";
 "next" = "επόμενη";
+"On a bus?" = "Σε λεωφορείο;";
+"On a Bus?" = "Σε λεωφορείο;";
+"Which one are you on?" = "Σε ποιο είσαι;";
+"Here with you" = "Εδώ μαζί σου";
+"%lld m away" = "%lld μ. μακριά";
+"Turn on location to find the bus you're on." = "Άνοιξε την τοποθεσία για να βρεθεί το λεωφορείο σου.";
+"No buses near you right now." = "Δεν υπάρχουν λεωφορεία κοντά σου τώρα.";
+"Nearest first. You'll get a buzz one stop before yours and at it." = "Τα πιο κοντινά πρώτα. Δόνηση μία στάση πριν από τη δική σου και σε αυτή.";

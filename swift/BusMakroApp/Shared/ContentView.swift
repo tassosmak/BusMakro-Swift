@@ -761,6 +761,9 @@ struct Presenters: ViewModifier {
             .sheet(isPresented: $model.showLineBrowser) { LineBrowser(model: model) }
             .sheet(isPresented: $model.showNotices) { NoticesSheet(model: model).task { await model.refreshAlerts() } }  // the latest when opened
             .sheet(isPresented: $model.showSettings) { SettingsView(model: model) }
+            .sheet(isPresented: $model.showPickBus) {
+                PickBusSheet(model: model) { model.showPickBus = false }.presentationDetents([.medium, .large])
+            }
             .sheet(isPresented: $model.showTrip) { TripView(model: model) }
             .sheet(isPresented: $showDebug) { DebugView(model: model) }
             .sheet(isPresented: $model.showWhatsNew, onDismiss: WhatsNew.markSeen) {

@@ -516,9 +516,14 @@ struct PanelContent: View {
             LazyVStack(spacing: 6) {
                 // strike mode: today's strike first, whatever tab
                 ForEach(model.strikesToday) { a in StrikeBanner(alert: a) }
-                if let o = model.onBoard, model.riding == nil {
-                    OnBoardCard(line: o.line, detected: true, wake: { model.offerRide(line: o.line, bus: o.bus) },
-                                dismiss: { model.dismissOnBoard() })
+                if model.riding == nil, model.homeTab == .nearby {
+                    if let o = model.onBoard {
+                        OnBoardCard(line: o.line, detected: true, wake: { model.offerRide(line: o.line, bus: o.bus) },
+                                    dismiss: { model.dismissOnBoard() })
+                    } else {
+                        // not noticed (yet): pick it from the buses around you
+                        OnBoardCard(line: "", detected: false, wake: { model.showPickBus = true }, dismiss: nil, title: String(localized: "On a bus?"))
+                    }
                 }
                 // your usual stop at this time of day (learned), with a weekday reminder
                 if model.homeTab == .nearby, let c = Commutes.now() {
