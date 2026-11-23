@@ -228,9 +228,9 @@ struct Sheet: View {
                             .symbolEffect(.bounce, value: noticed?.bus)
                         if let o = noticed, !on { Text(o.line).font(.scaled(12, .bold, design: .rounded)) }
                     }
-                    .font(.scaled(13)).foregroundStyle(Color.badgeOrange)
+                    .font(.scaled(13)).foregroundStyle(Color.quietText)
                     .padding(.horizontal, 12).frame(minHeight: Style.lineMenuHeight + 6)
-                    .background(Color.orange.opacity(noticed != nil || on ? 0.28 : 0.16), in: Capsule())
+                    .background(Color.primary.opacity(0.6 * 0.16), in: Capsule())
                     .frame(minHeight: 44).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)

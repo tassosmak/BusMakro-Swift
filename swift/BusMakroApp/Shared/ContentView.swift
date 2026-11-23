@@ -880,25 +880,19 @@ struct NoticeBar: View {
     let open: () -> Void
     var body: some View {
         let strike = alerts.contains(where: \.strike)
-        let first = alerts.first { $0.strike } ?? alerts[0]
         Button(action: open) {
-            HStack(spacing: 8) {
+            HStack(spacing: 5) {
                 Image(systemName: strike ? "xmark.octagon.fill" : "exclamationmark.triangle.fill")
-                    .foregroundStyle(strike ? Color.strikeText : Color.badgeOrange)
-                Text(first.title).font(.scaled(13, .semibold)).lineLimit(1).foregroundStyle(.primary)
-                Spacer(minLength: 4)
-                if alerts.count > 1 {
-                    Text("+\(alerts.count - 1)").font(.scaled(12, .bold, design: .rounded)).monospacedDigit().foregroundStyle(.secondary)
-                }
-                Image(systemName: "chevron.right").font(.scaled(11, .bold)).foregroundStyle(.tertiary)
+                Text("\(alerts.count)").font(.scaled(13, .bold, design: .rounded)).monospacedDigit()
             }
-            .padding(.horizontal, 14).frame(minHeight: 40)
+            .font(.scaled(13)).foregroundStyle(strike ? Color.strikeText : Color.badgeOrange)
+            .padding(.horizontal, 12).frame(minHeight: 32)
             .glass(Capsule())
-            .contentShape(Capsule())
+            .frame(minHeight: 44).contentShape(Capsule())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(Text(first.title))
-        .accessibilityValue(alerts.count > 1 ? Text("\(alerts.count) service notices") : Text(""))
+        .frame(maxWidth: .infinity, alignment: .leading)  // small, at the left: not the whole width
+        .accessibilityLabel(strike ? Text("Strike notice") : alerts.count == 1 ? Text("Service notice") : Text("\(alerts.count) service notices"))
         .accessibilityHint(Text("Shows all the notices"))
     }
 }
