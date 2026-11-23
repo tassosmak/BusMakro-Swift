@@ -265,7 +265,28 @@ struct ContentView: View {
 
     /// `expand`: the expand-the-map button (not in the wide layout, whose sidebar is always open).
     private func mapButtons(expand: Bool) -> some View {
-        HStack {
+        HStack(alignment: .bottom) {
+            // notices for you: a round button on the left, at the bottom (hidden with the panel folded)
+            if model.screen == .home && !model.badgeAlerts.isEmpty {
+                PanelReader(panel: panel) { p in
+                    let strike = model.badgeAlerts.contains(where: \.strike)
+                    Button { model.showNotices = true } label: {
+                        Image(systemName: strike ? "xmark.octagon.fill" : "exclamationmark.triangle.fill")
+                            .font(.scaled(15, .medium))  // plain, like the other map buttons
+                            .symbolEffect(.bounce, value: model.badgeAlerts.count)
+                            .frame(width: Style.roundButton, height: Style.roundButton)
+                            .contentShape(Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .glass(Circle())
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                    .accessibilityLabel(strike ? Text("Strike notice") : model.badgeAlerts.count == 1 ? Text("Service notice") : Text("\(model.badgeAlerts.count) service notices"))
+                    .opacity(p.height <= 66 || model.searchActive ? 0 : 1)
+                    .allowsHitTesting(p.height > 66 && !model.searchActive)
+                    .animation(.spring(response: 0.36, dampingFraction: 1), value: p.height <= 66)
+                }
+                .transition(.opacity)
+            }
             Spacer()
             GlassGroup { VStack(spacing: 10) {
                 if expand {
