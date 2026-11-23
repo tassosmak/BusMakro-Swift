@@ -33,6 +33,14 @@ final class Model: NSObject, CLLocationManagerDelegate {
     var favouriteLines: [String] = UserDefaults.standard.stringArray(forKey: City.current.key("favoriteLines")) ?? []
     var nicknames: [String: String] = Nicknames.all
     var userLocation: CLLocationCoordinate2D?
+    // riding detection (RideDetect.swift)
+    /// The bus you seem to be on: you've moved with it for two readings.
+    var onBoard: OnBoard?
+    /// "Wake me" asked for this bus: the line screen opens its stops ahead once it's loaded.
+    var askRide: String?
+    @ObservationIgnored var rideHits: [String: RideHit] = [:]
+    @ObservationIgnored var rideCheckAt = Date.distantPast
+    @ObservationIgnored var rideDismissed: Set<String> = []
     var error: String?
     var searchText = ""
     /// The search field is open (focused or holding text): results drop down under it, the panel hides.
@@ -406,8 +414,9 @@ final class Model: NSObject, CLLocationManagerDelegate {
     }
 
     nonisolated func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
-        guard let c = locations.last?.coordinate else { return }
-        Task { @MainActor in self.userLocation = c }
+        guard let l = locations.last else { return }
+        let c = l.coordinate
+        Task { @MainActor in self.userLocation = c; self.detectRide(l) }
     }
 
     nonisolated func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {}

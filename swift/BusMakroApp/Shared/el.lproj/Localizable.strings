@@ -656,3 +656,12 @@
 "On, %lld min before" = "Ενεργή, %lld λεπτά πριν";
 "You'll be notified %lld min before this bus gets here" = "Θα ειδοποιηθείς %lld λεπτά πριν φτάσει αυτό το λεωφορείο";
 "Bus %@ reaches %@ in %lld min." = "Το λεωφορείο %1$@ φτάνει στη στάση %2$@ σε %3$lld λεπτά.";
+
+/* On the bus: noticed from your location, or following one */
+"On the %@?" = "Είσαι στο %@;";
+"On this bus?" = "Είσαι σε αυτό το λεωφορείο;";
+"Get a buzz before your stop." = "Δόνηση πριν από τη στάση σου.";
+"Wake Me" = "Ξύπνα με";
+"Not on it" = "Δεν είμαι μέσα";
+"On the %@" = "Στο %@";
+"next" = "επόμενη";

@@ -8,6 +8,8 @@ struct LineContent: View {
     @Bindable var model: Model
     /// A circular line's half on the Route tab, once picked (nil: the one with your stop).
     @State private var loopHalf: Int?
+    /// "Wake me" on the bus you're on: its stops ahead, in a sheet.
+    @State private var rideSheet: String?
     /// "Wake me at my stop" chosen: the next stop tapped on the Route tab is where you get off.
 
     var body: some View {
@@ -56,7 +58,19 @@ struct LineContent: View {
             loading("Loading the line…")
         } else {
             switch model.lineScreen.tab {
-            case .arrivals: arrivals
+            case .arrivals:
+                arrivals
+                    .sheet(item: Binding(get: { rideSheet.map(RideBus.init) }, set: { rideSheet = $0?.id })) { r in
+                        RideSheet(line: currentLine, stops: rideStops(r.id)) { sid in
+                            rideSheet = nil
+                            if let sid { model.ride(r.id, to: sid); model.onBoard = nil }
+                        }
+                        .presentationDetents([.medium, .large])
+                    }
+                    // from the home or a stop's "On the 2?": its sheet once the bus is here
+                    .onChange(of: model.lineScreen.vehicles.map(\.id), initial: true) { _, ids in
+                        if let b = model.askRide, ids.contains(b), model.lineScreen.detail != nil { model.askRide = nil; rideSheet = b }
+                    }
             case .route: route
             case .timetable: TimetableList(model: model)
             }
@@ -83,6 +97,12 @@ struct LineContent: View {
             ScrollView {
                 LazyVStack(spacing: 6) {
                     ForEach(model.alerts(for: [currentLine])) { AlertCard(alert: $0, onHide: { model.hide($0) }) }
+                    // on a bus of this line (noticed from your location), or following one on the map: wake me at my stop
+                    if model.riding == nil, let bus = rideCandidate {
+                        OnBoardCard(line: currentLine, detected: model.onBoard?.bus == bus,
+                                    wake: { rideSheet = bus },
+                                    dismiss: model.onBoard?.bus == bus ? { model.dismissOnBoard() } : nil)
+                    }
                 Text(stopName.map { String(localized: "Buses to \($0)") } ?? String(localized: "Approaching buses"))
                     .textCase(.uppercase).font(.scaled(11, .semibold)).foregroundStyle(.subtle).lineLimit(2).heading()
                         .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 2)
@@ -261,6 +281,18 @@ struct LineContent: View {
         guard let stops = own?.contains(mine) == true ? own : d.variants.values.map(\.stops).first(where: { $0.contains(mine) }),
               let i = stops.firstIndex(of: mine) else { return [] }
         return stops[(i + 1)...].map { ($0, Names.place(d.stops[$0]?.name ?? $0, "")) }
+    }
+
+    private var rideCandidate: String? {
+        let here = Set(model.lineScreen.vehicles.map(\.id))
+        if let o = model.onBoard, o.line == currentLine, here.contains(o.bus) { return o.bus }
+        if let p = model.pinned, here.contains(p), model.watches[p] == nil || model.watches[p]?.kind == .follow { return p }
+        return nil
+    }
+
+    private func rideStops(_ bus: String) -> [(id: String, name: String)] {
+        guard let d = model.lineScreen.detail, let v = model.lineScreen.vehicles.first(where: { $0.id == bus }) else { return [] }
+        return model.stopsAhead(ofBus: v, detail: d)
     }
 
     private var currentLine: String {
@@ -859,3 +891,5 @@ extension Model {
                         turnName: Names.place(d.stops[v.stops[t]]?.name ?? "", ""), minutes: d.minutes(of: v, to: t))
     }
 }
+
+private struct RideBus: Identifiable { let id: String }

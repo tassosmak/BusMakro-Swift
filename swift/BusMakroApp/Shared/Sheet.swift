@@ -455,6 +455,10 @@ struct PanelContent: View {
                 let lines = all.filter { favs.contains($0.line) } + all.filter { !favs.contains($0.line) }
                 ScrollView {
                     LazyVStack(spacing: 6) {
+                        if let o = model.onBoard, model.riding == nil {
+                            OnBoardCard(line: o.line, detected: true, wake: { model.offerRide(line: o.line, bus: o.bus) },
+                                        dismiss: { model.dismissOnBoard() })
+                        }
                         if let a = model.stopScreen.askAbout {
                             FeedbackCard(line: a.line) { model.answerFeedback($0, stop: stop) }
                         }
@@ -512,6 +516,10 @@ struct PanelContent: View {
             LazyVStack(spacing: 6) {
                 // strike mode: today's strike first, whatever tab
                 ForEach(model.strikesToday) { a in StrikeBanner(alert: a) }
+                if let o = model.onBoard, model.riding == nil {
+                    OnBoardCard(line: o.line, detected: true, wake: { model.offerRide(line: o.line, bus: o.bus) },
+                                dismiss: { model.dismissOnBoard() })
+                }
                 // your usual stop at this time of day (learned), with a weekday reminder
                 if model.homeTab == .nearby, let c = Commutes.now() {
                     CommuteCard(commute: c) { model.open(c.stop) }
