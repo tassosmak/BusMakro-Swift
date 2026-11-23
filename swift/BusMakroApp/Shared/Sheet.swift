@@ -27,7 +27,8 @@ struct Sheet: View {
             // the row's 44 pt targets are taller than what shows: the extra overlaps the gaps above and
             // below, so the handle, the menu and the tabs sit evenly and closer
             header.padding(.vertical, -8).simultaneousGesture(drag, including: folded > 0.5 ? .subviews : .all)
-                .animation(.spring(response: 0.36, dampingFraction: 0.9), value: model.onBoard)  // the menu row drags the panel too (taps still work)
+                .animation(.spring(response: 0.36, dampingFraction: 0.9), value: model.onBoard)
+                .animation(.spring(response: 0.36, dampingFraction: 0.9), value: model.badgeAlerts.isEmpty)  // the menu row drags the panel too (taps still work)
             if !model.online || model.serviceDown { offline.transition(.opacity.combined(with: .move(edge: .top))) }
             // fades out as the panel nears the slim strip (the strip shows just the handle and the menu)
             // fades with the panel's height, so it follows the drag and the snap exactly
@@ -213,6 +214,22 @@ struct Sheet: View {
                     .sensoryFeedback(.impact(weight: .light), trigger: fullTitle) { _, on in on }
                     .accessibilityLabel(Text(menuTitle))
                     .accessibilityAddTraits(.isHeader)
+            }
+            if model.screen == .home && folded < 0.98 && !model.badgeAlerts.isEmpty {
+                // notices for you: just the sign, beside the bus button (all of them are in the menu too)
+                let strike = model.badgeAlerts.contains(where: \.strike)
+                Button { if !dragged { model.showNotices = true } } label: {
+                    Image(systemName: strike ? "xmark.octagon.fill" : "exclamationmark.triangle.fill")
+                        .symbolEffect(.bounce, value: model.badgeAlerts.count)
+                        .font(.scaled(13)).foregroundStyle(strike ? Color.strikeText : Color.badgeOrange)
+                        .padding(.horizontal, 12).frame(minHeight: Style.lineMenuHeight + 6)
+                        .background((strike ? Color.red : Color.orange).opacity(0.16), in: Capsule())
+                        .frame(minHeight: 44).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .opacity(1 - folded)
+                .accessibilityLabel(strike ? Text("Strike notice") : model.badgeAlerts.count == 1 ? Text("Service notice") : Text("\(model.badgeAlerts.count) service notices"))
+                .transition(.scale(scale: 0.6, anchor: .trailing).combined(with: .opacity))
             }
             if model.screen == .home && folded < 0.98 {
                 // on a bus? wake me at my stop: the one you're noticed on, else pick it from the buses around you

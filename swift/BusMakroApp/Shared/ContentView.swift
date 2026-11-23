@@ -217,10 +217,6 @@ struct ContentView: View {
                 RecentSearchList(model: model)
                     .transition(.opacity.combined(with: .move(edge: .top)))
             }
-            if model.screen == .home && !model.searchActive && !model.badgeAlerts.isEmpty {
-                NoticeBar(alerts: model.badgeAlerts) { model.showNotices = true }
-                    .transition(.opacity.combined(with: .move(edge: .top)))
-            }
             if showChips {
                 // two "SYNTAGMA"s (one each side of the road) were told apart by nothing: add their stop number
                 let titles = model.recents.map(\.title)
@@ -873,26 +869,3 @@ private struct SeeThrough: UIViewRepresentable {
     func updateUIView(_ uiView: UIView, context: Context) {}
 }
 
-/// While there are notices for you: a slim bar under the search bar, the first one's title and how
-/// many more; tap for them all.
-struct NoticeBar: View {
-    let alerts: [ServiceAlert]
-    let open: () -> Void
-    var body: some View {
-        let strike = alerts.contains(where: \.strike)
-        Button(action: open) {
-            HStack(spacing: 5) {
-                Image(systemName: strike ? "xmark.octagon.fill" : "exclamationmark.triangle.fill")
-                Text("\(alerts.count)").font(.scaled(13, .bold, design: .rounded)).monospacedDigit()
-            }
-            .font(.scaled(13)).foregroundStyle(strike ? Color.strikeText : Color.badgeOrange)
-            .padding(.horizontal, 12).frame(minHeight: 32)
-            .glass(Capsule())
-            .frame(minHeight: 44).contentShape(Capsule())
-        }
-        .buttonStyle(.plain)
-        .frame(maxWidth: .infinity, alignment: .leading)  // small, at the left: not the whole width
-        .accessibilityLabel(strike ? Text("Strike notice") : alerts.count == 1 ? Text("Service notice") : Text("\(alerts.count) service notices"))
-        .accessibilityHint(Text("Shows all the notices"))
-    }
-}
