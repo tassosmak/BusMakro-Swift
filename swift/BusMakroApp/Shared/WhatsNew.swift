@@ -8,14 +8,14 @@ enum WhatsNew {
 
     static let notes: [String: [(String, LocalizedStringKey, LocalizedStringKey)]] = [
         "1.2": [
-            ("building.2.fill", "Thessaloniki", "Its buses live, the metro, notices and fares. Picked by itself when you're there; switch in Settings."),
-            ("bell.badge.fill", "A new Live Activity", "Big minutes, a map of the bus's road to you, and a buzz when it's time to leave."),
-            ("clock.arrow.circlepath", "Your usual bus", "The stop you use at this time of day, with a weekday reminder."),
-            ("figure.seated.side", "On the bus", "Your stops counting down, \"Missed it?\" and a warning when a change is tight."),
-            ("calendar", "Notices calendar", "The next two weeks of notices, strikes in red; strike days plan around them."),
-            ("figure.roll", "Step-free trips", "Only stops with wheelchair access and stations with lifts."),
-            ("tram.fill", "Proastiakos", "The suburban railway's trains live on the map."),
-            ("icloud.fill", "iCloud", "Your favourites, Home and Work and saved trips on all your devices."),
+            ("building.2.fill", "Hello, Thessaloniki", "Live buses, the metro and OSETH's notices. BusMakro picks your city for you."),
+            ("bell.badge.fill", "Never miss your bus", "Get a heads-up a few stops or minutes before it arrives, even with your phone locked."),
+            ("bus.fill", "Sit back, we'll wake you", "On a bus? Pick where you get off and we'll buzz you one stop before."),
+            ("map.fill", "A Live Activity that shows the way", "Watch your bus come to you on the map, and know when it's time to leave."),
+            ("clock.arrow.circlepath", "Your usual stop, first", "BusMakro learns your routine and shows the right stop at the right time."),
+            ("figure.roll", "Step-free trips", "Routes for wheelchairs, prams and heavy bags."),
+            ("tram.fill", "The Proastiakos, live", "Suburban trains moving on the map in real time."),
+            ("icloud.fill", "Everywhere you are", "Favourites and trips in sync on all your devices."),
         ],
     ]
 

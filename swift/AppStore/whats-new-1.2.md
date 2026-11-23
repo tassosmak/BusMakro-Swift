@@ -2,57 +2,51 @@
 
 Paste into App Store Connect → BusMakro → 1.2 → What's New in This Version (max 4000 characters), or into TestFlight → What to Test.
 
-## For 1.2 (5): App Store text
+## For 1.2 (6): App Store text
 
 ### English
 
-Thessaloniki
-- BusMakro now covers Thessaloniki: live buses and arrivals, the metro, OSETH's notices and fares. It's picked by itself when you're there; switch city in Settings.
+Hello, Thessaloniki! 🚌
+BusMakro now works in Thessaloniki too: live buses, real arrival times, the metro and every notice from OSETH. The app picks your city by itself, and you can switch any time in Settings.
 
-On the way
-- A new Live Activity: big minutes, a map of the bus's road to your stop, a buzz when it's time to leave, and the next bus as a backup.
-- Your usual bus: the stop you use at this time of day appears first, with an optional weekday reminder.
-- On the bus: your stops counting down to where you get off.
-- Missed your bus? The next one, at once. And a warning when a change looks too tight.
-- Buses that may not come: a line whose predicted bus isn't on the live map says so.
-- Detours on the map: a diverted line shows its usual route and the stops it skips.
+Never miss your bus
+Tell BusMakro when to warn you, by stops or by minutes, and get a heads-up even with your phone locked. A beautiful Live Activity shows the bus heading your way on a map and tells you when it's time to leave.
 
-Planning
-- Step-free trips: only stops with wheelchair access and stations with lifts.
-- Strike mode: on a strike day, a clear banner and trips that leave out what's on strike.
-- Notices calendar: the next two weeks of notices, strikes in red.
-- Proastiakos: the suburban railway's trains live on the map.
+Sit back, we'll wake you
+Already on the bus? Tap "On a bus?", pick yours, choose where you get off, and BusMakro will buzz you one stop before. It can even notice by itself which bus you're riding.
 
-Also
-- iCloud sync of favourites, Home and Work, and saved trips.
-- What's New after each update; "Was this right?" after a bus comes.
-- A shared bus link now shows a live countdown for friends without the app.
-- Fixes: buses on a line opened from a stop move again, routes and timetables are kept again, saved times show offline, and many smaller fixes.
+Smarter every day
+• Your usual stop shows up first at the times you use it.
+• Missed it? The next bus, straight away.
+• Step-free trips for wheelchairs, prams and heavy bags.
+• Strike days handled for you, with a calendar of upcoming service changes.
+• The Proastiakos suburban railway, live on the map.
+• Your favourites and trips in sync on all your devices with iCloud.
+• Share your bus with a friend: they see a live countdown, no app needed.
+
+Plus a fresh look and lots of small improvements to make every trip smoother.
 
 ### Ελληνικά
 
-Θεσσαλονίκη
-- Το BusMakro καλύπτει πλέον τη Θεσσαλονίκη: λεωφορεία και αφίξεις σε πραγματικό χρόνο, το μετρό, ανακοινώσεις και κόμιστρα του ΟΣΕΘ. Επιλέγεται μόνη της όταν είσαι εκεί· αλλάζεις πόλη στις Ρυθμίσεις.
+Γεια σου, Θεσσαλονίκη! 🚌
+Το BusMakro έρχεται και στη Θεσσαλονίκη: λεωφορεία σε πραγματικό χρόνο, ακριβείς αφίξεις, το μετρό και όλες οι ανακοινώσεις του ΟΣΕΘ. Η εφαρμογή διαλέγει μόνη της την πόλη σου, κι εσύ την αλλάζεις όποτε θες από τις Ρυθμίσεις.
 
-Στον δρόμο
-- Νέο Live Activity: μεγάλα λεπτά, χάρτης της διαδρομής του λεωφορείου ως τη στάση σου, δόνηση όταν είναι ώρα να φύγεις και το επόμενο λεωφορείο ως εναλλακτική.
-- Το συνηθισμένο σου λεωφορείο: η στάση που χρησιμοποιείς αυτή την ώρα εμφανίζεται πρώτη, με προαιρετική υπενθύμιση τις καθημερινές.
-- Μέσα στο λεωφορείο: οι στάσεις μετρούν αντίστροφα ως εκεί που κατεβαίνεις.
-- Το έχασες; Το επόμενο αμέσως. Και προειδοποίηση όταν μια μετεπιβίβαση είναι οριακή.
-- Λεωφορεία που ίσως δεν έρθουν: όταν το λεωφορείο της πρόβλεψης δεν φαίνεται στον χάρτη, το λέει.
-- Παρακάμψεις στον χάρτη: η γραμμή σε προσωρινή διαδρομή δείχνει τη συνήθη και τις στάσεις που δεν εξυπηρετεί.
+Μην ξαναχάσεις λεωφορείο
+Πες στο BusMakro πότε να σε ειδοποιήσει, σε στάσεις ή σε λεπτά, και μάθε το εγκαίρως ακόμα και με κλειδωμένο κινητό. Ένα όμορφο Live Activity δείχνει το λεωφορείο να έρχεται στον χάρτη και σου λέει πότε να ξεκινήσεις.
 
-Σχεδιασμός
-- Διαδρομές χωρίς σκαλιά: μόνο στάσεις με πρόσβαση αμαξιδίου και σταθμοί με ανελκυστήρα.
-- Μέρες απεργίας: καθαρή ειδοποίηση και διαδρομές που παρακάμπτουν ό,τι απεργεί.
-- Ημερολόγιο ανακοινώσεων: οι επόμενες δύο εβδομάδες, οι απεργίες με κόκκινο.
-- Προαστιακός: τα τρένα ζωντανά στον χάρτη.
+Χαλάρωσε, θα σε ξυπνήσουμε
+Είσαι ήδη μέσα; Πάτα «Σε λεωφορείο;», διάλεξε το δικό σου και πού κατεβαίνεις, και το BusMakro θα σε ειδοποιήσει μία στάση πριν. Μπορεί μάλιστα να καταλάβει μόνο του σε ποιο λεωφορείο είσαι.
 
-Επίσης
-- Συγχρονισμός μέσω iCloud: αγαπημένα, Σπίτι και Δουλειά, αποθηκευμένες διαδρομές.
-- Τι νέο υπάρχει μετά από κάθε ενημέρωση· «Ήταν σωστό;» όταν έρθει ένα λεωφορείο.
-- Ο σύνδεσμος λεωφορείου που στέλνεις δείχνει πλέον αντίστροφη μέτρηση για φίλους χωρίς την εφαρμογή.
-- Διορθώσεις: τα λεωφορεία κινούνται ξανά σε γραμμή που άνοιξε από στάση, οι διαδρομές και τα δρομολόγια αποθηκεύονται ξανά, οι αποθηκευμένες ώρες φαίνονται χωρίς σήμα, και πολλές μικρότερες.
+Πιο έξυπνο κάθε μέρα
+• Η στάση που χρησιμοποιείς εμφανίζεται πρώτη τις ώρες που τη χρειάζεσαι.
+• Το έχασες; Το επόμενο λεωφορείο, αμέσως.
+• Διαδρομές χωρίς σκαλιά για αμαξίδια, καρότσια και βαριές τσάντες.
+• Οι απεργίες υπολογίζονται για σένα, με ημερολόγιο των αλλαγών που έρχονται.
+• Ο Προαστιακός ζωντανά στον χάρτη.
+• Αγαπημένα και διαδρομές σε όλες σου τις συσκευές μέσω iCloud.
+• Στείλε το λεωφορείο σου σε έναν φίλο: βλέπει αντίστροφη μέτρηση, χωρίς να έχει την εφαρμογή.
+
+Και μια ανανεωμένη εμφάνιση με πολλές μικρές βελτιώσεις για κάθε σου διαδρομή.
 
 ## Earlier: build 1.2 (4) notes
 
