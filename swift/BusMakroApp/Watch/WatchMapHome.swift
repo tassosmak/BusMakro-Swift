@@ -8,6 +8,29 @@ import SwiftUI
 /// Nearby and Favourites; the one top right opens the list.
 struct WatchMapHome: View {
     @Bindable var model: WatchModel
+    private var walkKey: String {
+        guard let t = model.now, !t.riding, let u = model.location else { return "" }
+        return "\(t.stop)|\(Int(u.latitude * 2000))|\(Int(u.longitude * 2000))"  // about every 50 m
+    }
+
+    private func findWalk() async {
+        guard let t = model.now, !t.riding, let s = t.stopAt, let u = model.location,
+              Geo.distance(u.latitude, u.longitude, s.latitude, s.longitude) > 80 else { walk = nil; model.walkMinutes = nil; return }
+        let r = MKDirections.Request()
+        r.source = MKMapItem(placemark: MKPlacemark(coordinate: u))
+        r.destination = MKMapItem(placemark: MKPlacemark(coordinate: s))
+        r.transportType = .walking
+        guard let route = try? await MKDirections(request: r).calculate().routes.first else { return }
+        var pts = [CLLocationCoordinate2D](repeating: .init(), count: route.polyline.pointCount)
+        route.polyline.getCoordinates(&pts, range: NSRange(location: 0, length: pts.count))
+        let m = max(1, Int((route.expectedTravelTime / 60).rounded()))
+        walk = (pts, m); model.walkMinutes = m
+    }
+
+    /// The whole road framed (the Crown zooms in from it).
+    @State private var trackedRegion: MKCoordinateRegion?
+    /// Walking to your stop, when you aren't there yet: the path and its minutes.
+    @State private var walk: (path: [CLLocationCoordinate2D], minutes: Int)?
     /// The tracked bus's page, opened from its card.
     @State private var showNow: PhoneTracked?
     @State private var index = 0
@@ -77,9 +100,11 @@ struct WatchMapHome: View {
             }
             .toolbar(.hidden, for: .navigationBar)
             .focusable()
-            .digitalCrownRotation($crown, from: 0, through: Double(max(0, stops.count - 1)), by: 1,
+            // the Crown: from stop to stop; while a bus is tracked, it zooms in on the bus instead
+            .digitalCrownRotation($crown, from: 0, through: model.now != nil ? 6 : Double(max(0, stops.count - 1)), by: model.now != nil ? nil : 1,
                                   sensitivity: .low, isContinuous: false, isHapticFeedbackEnabled: true)
             .onChange(of: crown) { _, v in
+                if model.now != nil { zoomTracked(); return }
                 let i = Int(v.rounded())
                 if i != index, stops.indices.contains(i) { withAnimation(.snappy) { index = i } }
             }
@@ -109,6 +134,8 @@ struct WatchMapHome: View {
             }
             .navigationDestination(item: $open) { WatchStopView(model: model, stop: $0) }
             .modifier(TrackedFollow(model: model, showNow: $showNow) { focusTracked() })
+            // not at your stop yet: the walk there, from Apple Maps (again when you've moved on)
+            .task(id: walkKey) { await findWalk() }
             .sheet(isPresented: $showList) { WatchRootView(model: model) }
         }
     }
@@ -171,7 +198,7 @@ struct WatchMapHome: View {
             if let t = model.trip { TripCard(trip: t).transition(.move(edge: .bottom).combined(with: .opacity)) }
             // what the iPhone is doing comes first: the bus you're waiting for or riding
             if let t = model.now {
-                NowCard(t: t) { showNow = t }.transition(.move(edge: .bottom).combined(with: .opacity))
+                NowCard(t: t, walk: model.walkMinutes) { showNow = t }.transition(.move(edge: .bottom).combined(with: .opacity))
                     .padding(.bottom, 22)  // where the pull bar would be: clear of the screen's rounded corners
             } else {
                 card
@@ -214,6 +241,10 @@ struct WatchMapHome: View {
     @MapContentBuilder private var trackedPin: some MapContent {
         if let t = model.now {
             // the road from the bus to your stop, then your stop, then the bus on top
+            // how to walk to your stop (waiting, and not there yet): dotted, as walking is on the iPhone
+            if !t.riding, let w = walk, w.path.count > 1 {
+                MapPolyline(coordinates: w.path).stroke(.white, style: StrokeStyle(lineWidth: 3, lineCap: .round, dash: [1, 6]))
+            }
             if t.road.count > 1 {
                 // as on the iPhone: a blue route with a white edge
                 MapPolyline(coordinates: t.road).stroke(.white, style: StrokeStyle(lineWidth: 7, lineCap: .round, lineJoin: .round))
@@ -247,14 +278,29 @@ struct WatchMapHome: View {
     private func focusTracked() {
         guard let t = model.now, let b = t.busAt else { return }
         // the bus, your stop and the road between, all in the space above the card
-        let pts = t.road + [b] + [t.stopAt].compactMap { $0 }
+        let pts = t.road + [b] + [t.stopAt].compactMap { $0 } + (t.riding ? [] : (walk?.path ?? []))
         let lats = pts.map(\.latitude), lons = pts.map(\.longitude)
         let pad = 0.0025  // room for the stop's sign, which stands above its point
         let latDelta = max(0.006, (lats.max()! - lats.min()!) + pad * 2) / 0.42
         let lonDelta = max(latDelta * 0.8, (lons.max()! - lons.min()!) / 0.7 + pad * 2)
         // the card covers the bottom ~45 %: the road sits between the clock and the card
         let center = CLLocationCoordinate2D(latitude: (lats.max()! + lats.min()!) / 2 - latDelta * 0.17, longitude: (lons.max()! + lons.min()!) / 2)
-        withAnimation(.easeInOut(duration: 0.6)) { camera = .region(MKCoordinateRegion(center: center, span: .init(latitudeDelta: latDelta, longitudeDelta: lonDelta))) }
+        trackedRegion = MKCoordinateRegion(center: center, span: .init(latitudeDelta: latDelta, longitudeDelta: lonDelta))
+        zoomTracked(animated: true)
+    }
+
+    /// The tracked view zoomed by the Crown: from the whole road (0) in towards the bus (6).
+    private func zoomTracked(animated: Bool = false) {
+        guard let r = trackedRegion else { return }
+        let t = min(max(crown, 0), 6) / 6
+        let k = pow(0.22, t)  // up to about 4.5× closer
+        var c = r.center
+        if let b = model.now?.busAt {  // drifting towards the bus as you zoom in
+            c = CLLocationCoordinate2D(latitude: r.center.latitude + (b.latitude - r.span.latitudeDelta * k * 0.17 - r.center.latitude) * t,
+                                       longitude: r.center.longitude + (b.longitude - r.center.longitude) * t)
+        }
+        let region = MKCoordinateRegion(center: c, span: .init(latitudeDelta: r.span.latitudeDelta * k, longitudeDelta: r.span.longitudeDelta * k))
+        if animated { withAnimation(.easeInOut(duration: 0.6)) { camera = .region(region) } } else { camera = .region(region) }
     }
 
     /// The map glides to the selected stop, with you in view when you're close.

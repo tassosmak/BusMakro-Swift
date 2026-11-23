@@ -76,6 +76,7 @@ extension WatchModel {
 /// stops are left. Tap for what you can do from the wrist.
 struct NowCard: View {
     let t: PhoneTracked
+    var walk: Int? = nil
     let open: () -> Void
 
     var body: some View {
@@ -88,7 +89,12 @@ struct NowCard: View {
                             Text(t.riding ? "On it" : "Waiting").font(.caption2.weight(.semibold)).foregroundStyle(.yellow)
                         }
                         Text(place).font(.caption2).foregroundStyle(WatchFormat.subtle).lineLimit(1).minimumScaleFactor(0.8)
-                        if let c = count { Text(c).font(.caption2.monospacedDigit()).foregroundStyle(WatchFormat.subtle).lineLimit(1) }
+                        if let w = walk, !t.riding {
+                            // the walk against the bus: go now when it takes as long as the bus has left
+                            let late = (t.minutes(at: ctx.date) ?? 99) <= w + 1
+                            Label(late ? String(localized: "Walk \(w) min · go now") : String(localized: "Walk \(w) min"), systemImage: "figure.walk")
+                                .font(.caption2.weight(late ? .semibold : .regular)).foregroundStyle(late ? Color.orange : WatchFormat.subtle).lineLimit(1)
+                        } else if let c = count { Text(c).font(.caption2.monospacedDigit()).foregroundStyle(WatchFormat.subtle).lineLimit(1) }
                     }
                     .layoutPriority(1)
                     Spacer(minLength: 2)

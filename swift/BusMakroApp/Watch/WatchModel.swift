@@ -33,6 +33,8 @@ final class WatchModel: NSObject, CLLocationManagerDelegate, WCSessionDelegate {
     var tracked: [PhoneTracked] = []
     /// Your usual stop at this time of day (learned on the iPhone).
     var usual: Stop?
+    /// Minutes on foot to the tracked bus's stop, when you aren't there yet (the home's walk).
+    var walkMinutes: Int?
     /// The bus alerts set on the iPhone: "stopID|line" → the bus.
     var phoneAlerts: [String: String] = [:]
     /// The trip followed on the iPhone, its current step.
