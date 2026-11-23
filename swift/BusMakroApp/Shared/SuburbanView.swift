@@ -57,11 +57,21 @@ struct SuburbanMapLayer: MapContent {
         }
         if stations {
             ForEach(Suburban.stations, id: \.name) { s in
-                Annotation(names ? s.shown : "", coordinate: s.coordinate) {
-                    Circle().fill(.white).frame(width: 10, height: 10)
-                        .overlay(Circle().stroke(Suburban.tint, lineWidth: 2.5))
-                        .accessibilityLabel(Text("Suburban railway station \(s.shown)"))
-                        .accessibilityIdentifier("mapMarker")
+                // the name in a solid pill of our own, not MapKit's title (drawn straight on the tiles, it failed contrast)
+                Annotation("", coordinate: s.coordinate, anchor: .top) {
+                    VStack(spacing: 2) {
+                        Circle().fill(.white).frame(width: 10, height: 10)
+                            .overlay(Circle().stroke(Suburban.tint, lineWidth: 2.5))
+                        if names {
+                            Text(s.shown).font(.scaled(11, .semibold)).foregroundStyle(.white)
+                                .padding(.horizontal, 6).padding(.vertical, 2)
+                                .background(Color(white: 0.2), in: Capsule())
+                        }
+                    }
+                    .padding(.top, -5)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(Text("Suburban railway station \(s.shown)"))
+                    .accessibilityIdentifier("mapMarker")
                 }
             }
         }
