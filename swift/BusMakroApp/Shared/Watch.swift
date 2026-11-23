@@ -37,6 +37,10 @@ struct BusWatch: Hashable {
     /// At the last reading: the next stop on the bus's way, and seconds until it reaches yours (riding mode).
     var nextStopName: String?
     var secondsLeft: Double?
+    /// An alert you'll board: where you get off. Once the bus has been at your stop, the alert turns into
+    /// "wake me" to it (a buzz one stop before and at it), with no need to set it on the bus.
+    var dropStop: String?
+    var dropName: String?
 }
 
 extension Model {
@@ -91,6 +95,13 @@ extension Model {
         AccessibilityNotification.Announcement(String(localized: "You'll be notified when this bus is \(Speak.stops(n))")).post()
     }
 
+    /// The stop you'll get off at, for an alert on a bus you're waiting for (nil: none).
+    func setDropoff(_ bus: String, stop: String?, name: String?) {
+        guard watches[bus]?.kind == .alert else { return }
+        watches[bus]?.dropStop = stop; watches[bus]?.dropName = name
+        if let name { AccessibilityNotification.Announcement(String(localized: "Tracking it to \(name) once you're on")).post() }
+    }
+
     /// Minutes on foot from you to a stop (streets aren't straight: ×1.3, at 80 m a minute); nil
     /// without a fix, under 2 minutes (you're there) or over an hour (you're not walking it).
     func walkMinutes(to s: LineDetail.StopInfo?) -> Int? {
@@ -120,6 +131,17 @@ extension Model {
                 if w.kind == .ride && !w.atStopSent && (w.lastAway ?? .max) <= 3 {
                     UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "ride-\(bus)",
                         content: Self.wake(stopName: w.stopName, now: true), trigger: nil))
+                }
+                // you were waiting for it with a drop-off chosen: now on it, tracked to where you get off
+                if w.kind == .alert, let s = w.dropStop {
+                    LiveBus.end(bus)
+                    watches[bus] = BusWatch(line: w.line, stop: s, stopName: w.dropName ?? s, stops: 1, kind: .ride)
+                    let c = UNMutableNotificationContent()
+                    c.title = String(localized: "On the \(w.line)? Tracking it to \(w.dropName ?? s)")
+                    c.body = String(localized: "You'll get a buzz one stop before, and at the stop.")
+                    c.sound = .default
+                    UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "boarded-\(bus)", content: c, trigger: nil))
+                    continue
                 }
                 watches[bus] = nil
                 LiveBus.end(bus, arrived: true)

@@ -630,3 +630,12 @@
 "iCloud" = "iCloud";
 "Your favourites, Home and Work and saved trips on all your devices." = "Τα αγαπημένα σου, Σπίτι και Δουλειά και οι αποθηκευμένες διαδρομές σε όλες τις συσκευές σου.";
 "Map layers" = "Επίπεδα χάρτη";
+"Track It After You Board?" = "Να το παρακολουθώ όταν ανέβεις;";
+"Tell me when this bus is…" = "Πες μου όταν το λεωφορείο είναι…";
+"stop away" = "στάση μακριά";
+"stops away" = "στάσεις μακριά";
+"A notification, with a Live Activity counting it down, even with the phone locked." = "Ειδοποίηση, με Live Activity που μετράει αντίστροφα, ακόμα και με κλειδωμένο κινητό.";
+"Once you're on, BusMakro follows it there: a buzz one stop before and at your stop." = "Μόλις ανέβεις, το BusMakro το ακολουθεί ως εκεί: δόνηση μία στάση πριν και στη στάση σου.";
+"On the %@? Tracking it to %@" = "Στο %@; Το παρακολουθώ ως %@";
+"You'll get a buzz one stop before, and at the stop." = "Θα νιώσεις δόνηση μία στάση πριν και στη στάση.";
+"Tracking it to %@ once you're on" = "Θα το παρακολουθώ ως %@ μόλις ανέβεις";

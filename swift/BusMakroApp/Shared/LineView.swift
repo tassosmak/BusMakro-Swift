@@ -97,6 +97,8 @@ struct LineContent: View {
                     ForEach(Array(rows.enumerated()), id: \.element.id) { i, a in
                         ArrivalCard(item: a, watching: model.watches[a.vehicle.id].flatMap { $0.kind != .alert || $0.notified ? nil : $0.stops },  // normal again once notified
                                     onWatch: { BusButtonsTip().invalidate(reason: .actionPerformed); model.watch(a.vehicle.id, stops: $0) },
+                                    dropoff: model.watches[a.vehicle.id].flatMap { $0.kind == .alert ? $0.dropName : nil },
+                                    onDropoff: { sid in model.setDropoff(a.vehicle.id, stop: sid, name: sid.map { s in stopsAhead(a.vehicle).first { $0.id == s }?.name ?? s }) },
                                     following: model.pinned == a.vehicle.id,
                                     onFollow: { BusButtonsTip().invalidate(reason: .actionPerformed); model.pinned = model.pinned == a.vehicle.id ? nil : a.vehicle.id },
                                     wakeStops: stopsAhead(a.vehicle),
@@ -265,6 +267,104 @@ struct LineContent: View {
     }
 }
 
+/// 🔔 Notify me: how many stops before your stop to be told, as big choices; then, since you're waiting
+/// to board it, where you get off, so it's tracked there once you're on (or not now).
+struct NotifySheet: View {
+    let watching: Int?
+    let dropoff: String?
+    let stops: [(id: String, name: String)]
+    let stopsAway: Int
+    let onWatch: (Int?) -> Void
+    let onDropoff: (String?) -> Void
+    let close: () -> Void
+    @State private var step: Int
+
+    init(watching: Int?, dropoff: String?, stops: [(id: String, name: String)], stopsAway: Int,
+         onWatch: @escaping (Int?) -> Void, onDropoff: @escaping (String?) -> Void, close: @escaping () -> Void) {
+        self.watching = watching; self.dropoff = dropoff; self.stops = stops; self.stopsAway = stopsAway
+        self.onWatch = onWatch; self.onDropoff = onDropoff; self.close = close
+        _step = State(initialValue: 0)
+    }
+
+    var body: some View {
+        NavigationStack {
+            Group { if step == 0 { howFar } else { whereOff } }
+                .animation(.snappy, value: step)
+                .navigationTitle(step == 0 ? "Notify Me" : "Track It After You Board?")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close", systemImage: "xmark") { close() } } }
+        }
+    }
+
+    /// Step 1: how many stops before.
+    private var howFar: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                Text("Tell me when this bus is…").font(.scaled(15, .semibold)).foregroundStyle(.subtle)
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+                    ForEach(Model.watchChoices, id: \.self) { n in
+                        let on = watching == n, gone = n > stopsAway && watching != n  // already closer than that
+                        Button {
+                            onWatch(n)
+                            withAnimation(.snappy) { step = stops.isEmpty ? 0 : 1 }
+                            if stops.isEmpty { close() }
+                        } label: {
+                            VStack(spacing: 2) {
+                                Text("\(n)").font(Style.rounded(30, .heavy)).monospacedDigit()
+                                Text(n == 1 ? String(localized: "stop away") : String(localized: "stops away")).font(.scaled(12, .semibold))
+                            }
+                            .frame(maxWidth: .infinity, minHeight: 84)
+                            .foregroundStyle(on ? Color.white : Color.primary)
+                            .background(on ? Color.orange : Color.subtleFill, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                            .opacity(gone ? 0.45 : 1)
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(gone)
+                        .accessibilityLabel(Text(Speak.stops(n)))
+                        .accessibilityAddTraits(on ? .isSelected : [])
+                    }
+                }
+                Text("A notification, with a Live Activity counting it down, even with the phone locked.")
+                    .font(.scaled(12)).foregroundStyle(.subtle)
+                if watching != nil {
+                    Button(role: .destructive) { onWatch(nil); close() } label: {
+                        Label("Don't Notify Me", systemImage: "bell.slash").frame(maxWidth: .infinity, minHeight: 44)
+                    }
+                    .buttonStyle(.bordered).tint(.red)
+                }
+            }
+            .padding(20)
+        }
+    }
+
+    /// Step 2: you'll board it, so where do you get off? It's tracked there once you're on.
+    private var whereOff: some View {
+        List {
+            Section {
+                ForEach(Array(stops.enumerated()), id: \.element.id) { i, st in
+                    Button { onDropoff(st.id); close() } label: {
+                        HStack {
+                            Text(st.name).foregroundStyle(.primary)
+                            Spacer()
+                            if dropoff == st.name { Image(systemName: "checkmark").foregroundStyle(Color.orange) }
+                            Text(i == 0 ? String(localized: "1 stop") : String(localized: "\(i + 1) stops"))
+                                .font(.scaled(13)).foregroundStyle(.secondary).monospacedDigit()
+                        }
+                    }
+                    .tint(.primary)
+                }
+            } header: {
+                Text("Where do you get off?")
+            } footer: {
+                Text("Once you're on, BusMakro follows it there: a buzz one stop before and at your stop.")
+            }
+            Section {
+                Button("Not Now") { onDropoff(nil); close() }
+            }
+        }
+    }
+}
+
 /// "Wake me at my stop": choose where you get off, from the stops this bus has ahead.
 struct WakeSheet: View {
     let stops: [(id: String, name: String)]
@@ -311,6 +411,9 @@ struct ArrivalCard: View {
     let item: Approaching
     var watching: Int? = nil
     var onWatch: (Int?) -> Void = { _ in }
+    /// Where you get off, for an alert on this bus (it's tracked there once you're on), and the choice.
+    var dropoff: String? = nil
+    var onDropoff: (String?) -> Void = { _ in }
     var following = false
     var onFollow: () -> Void = {}
     /// "Wake me at my stop": the stops ahead to choose from, the one chosen (its name), and the choice.
@@ -319,6 +422,7 @@ struct ArrivalCard: View {
     var onWake: (String?) -> Void = { _ in }
     @State private var showDetails = false
     @State private var showWake = false
+    @State private var showNotify = false
 
     var body: some View {
         HStack(alignment: .center, spacing: 10) {
@@ -338,10 +442,11 @@ struct ArrivalCard: View {
                                             following ? String(localized: "following on the map") : nil]))
             .accessibilityAction(named: Text("Bus details")) { showDetails = true }
             Spacer(minLength: 0)
-            // 🔔: notify me when this bus is N stops from my stop
-            Menu { watchMenu } label: {
+            // 🔔: notify me when this bus is N stops from my stop (a sheet of its own: how far, then where you get off)
+            Button { showNotify = true } label: {
                 circle(watching != nil ? "bell.fill" : "bell", on: watching != nil)
             }
+            .buttonStyle(.plain)
             .accessibilityLabel(Text("Notify Me"))
             .accessibilityValue(watching.map { Speak.join([String(localized: "On"), Speak.stops($0)]) } ?? String(localized: "Off"))
             // ⌖: follow this bus on the map
@@ -370,6 +475,12 @@ struct ArrivalCard: View {
             details.presentationCompactAdaptation(.popover)
         }
         // a sheet, not a menu: a menu was rebuilt by every countdown tick and jumped back to the top
+        .sheet(isPresented: $showNotify) {
+            NotifySheet(watching: watching, dropoff: dropoff, stops: wakeStops, stopsAway: item.stopsAway,
+                        onWatch: onWatch, onDropoff: onDropoff, close: { showNotify = false })
+                .presentationDetents([.medium, .large])
+                .presentationCornerRadius(28)
+        }
         .sheet(isPresented: $showWake) {
             WakeSheet(stops: wakeStops, waking: waking) { onWake($0); showWake = false }
                 .presentationDetents([.medium, .large])
@@ -408,14 +519,6 @@ struct ArrivalCard: View {
                 Text(note).font(.scaled(12)).foregroundStyle(.subtle)
             }
         }
-    }
-
-    @ViewBuilder private var watchMenu: some View {
-        Text("Notify me when this bus is…")
-        ForEach(Model.watchChoices, id: \.self) { n in
-            Button(n == 1 ? String(localized: "1 stop away") : String(localized: "\(n) stops away")) { onWatch(n) }
-        }
-        if watching != nil { Button("Don't Notify Me", role: .destructive) { onWatch(nil) } }
     }
 
     /// A round, finger-sized button face (44 pt), tinted orange while on.
