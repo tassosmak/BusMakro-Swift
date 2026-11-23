@@ -83,7 +83,7 @@ struct ContentView: View {
             }
             .accessibilityElement(children: .contain)
         }
-        .overlay { SideMenu(open: $menuOpen, onMetroMap: { model.showMetroMap = true }, onSettings: { model.showSettings = true }, onTrip: { model.showTrip = true }, onPlace: { model.takeMe(to: $0) }, trips: Flags.on(.savedTrips) ? model.savedTrips : [], onSavedTrip: { t in model.searchActive = false; model.pendingTrip = t; model.showTrip = true }, onDebug: { showDebug = true }) }
+        .overlay { SideMenu(open: $menuOpen, onMetroMap: { model.showMetroMap = true }, onSettings: { model.showSettings = true }, onTrip: { model.showTrip = true }, onPlace: { model.takeMe(to: $0) }, trips: Flags.on(.savedTrips) ? model.savedTrips : [], onSavedTrip: { t in model.searchActive = false; model.pendingTrip = t; model.showTrip = true }, onDebug: { showDebug = true }, onNotices: { model.showNotices = true }, notices: model.badgeAlerts.count) }
         .ignoresSafeArea(.keyboard)
         .preferredColorScheme(mapStyle == "light" ? .light : mapStyle == "dark" ? .dark : nil)
         .modifier(Presenters(model: model, showDebug: $showDebug))
@@ -217,6 +217,10 @@ struct ContentView: View {
                 RecentSearchList(model: model)
                     .transition(.opacity.combined(with: .move(edge: .top)))
             }
+            if model.screen == .home && !model.searchActive && !model.badgeAlerts.isEmpty {
+                NoticeBar(alerts: model.badgeAlerts) { model.showNotices = true }
+                    .transition(.opacity.combined(with: .move(edge: .top)))
+            }
             if showChips {
                 // two "SYNTAGMA"s (one each side of the road) were told apart by nothing: add their stop number
                 let titles = model.recents.map(\.title)
@@ -224,6 +228,7 @@ struct ContentView: View {
             }
         }
         .animation(.spring(response: 0.32, dampingFraction: 1), value: showResults)
+        .animation(.spring(response: 0.32, dampingFraction: 1), value: model.badgeAlerts.count)
         .animation(.spring(response: 0.32, dampingFraction: 1), value: showRecentSearches)
         .modifier(BarsFollowPanel(panel: panel, searching: model.searchActive))
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { topHeight = $0 }
@@ -866,4 +871,34 @@ private struct SeeThrough: UIViewRepresentable {
         return v
     }
     func updateUIView(_ uiView: UIView, context: Context) {}
+}
+
+/// While there are notices for you: a slim bar under the search bar, the first one's title and how
+/// many more; tap for them all.
+struct NoticeBar: View {
+    let alerts: [ServiceAlert]
+    let open: () -> Void
+    var body: some View {
+        let strike = alerts.contains(where: \.strike)
+        let first = alerts.first { $0.strike } ?? alerts[0]
+        Button(action: open) {
+            HStack(spacing: 8) {
+                Image(systemName: strike ? "xmark.octagon.fill" : "exclamationmark.triangle.fill")
+                    .foregroundStyle(strike ? Color.strikeText : Color.badgeOrange)
+                Text(first.title).font(.scaled(13, .semibold)).lineLimit(1).foregroundStyle(.primary)
+                Spacer(minLength: 4)
+                if alerts.count > 1 {
+                    Text("+\(alerts.count - 1)").font(.scaled(12, .bold, design: .rounded)).monospacedDigit().foregroundStyle(.secondary)
+                }
+                Image(systemName: "chevron.right").font(.scaled(11, .bold)).foregroundStyle(.tertiary)
+            }
+            .padding(.horizontal, 14).frame(minHeight: 40)
+            .glass(Capsule())
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(first.title))
+        .accessibilityValue(alerts.count > 1 ? Text("\(alerts.count) service notices") : Text(""))
+        .accessibilityHint(Text("Shows all the notices"))
+    }
 }

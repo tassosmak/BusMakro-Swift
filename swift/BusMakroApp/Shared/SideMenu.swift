@@ -12,6 +12,8 @@ struct SideMenu: View {
     var trips: [SavedTrip] = []
     var onSavedTrip: (SavedTrip) -> Void = { _ in }
     var onDebug: () -> Void = {}
+    var onNotices: () -> Void = {}
+    var notices = 0
     @Environment(\.openURL) private var openURL
     @State private var dragX: CGFloat = 0
     private let width: CGFloat = 290
@@ -56,6 +58,18 @@ struct SideMenu: View {
                     .buttonStyle(.plain)
                     row("arrow.triangle.turn.up.right.diamond.fill", "Plan a Trip") { close(); onTrip() }
                     if City.current.isAthens { row("tram.fill", "Metro Map") { close(); onMetroMap() } }  // STASY's map is Athens's
+                    Button { close(); onNotices() } label: {
+                        rowFace("exclamationmark.triangle.fill", "Service Notices", trailing: "chevron.right")
+                            .overlay(alignment: .trailing) {
+                                if notices > 0 {
+                                    Text("\(notices)").font(.scaled(12, .bold, design: .rounded)).foregroundStyle(.white)
+                                        .padding(.horizontal, 7).padding(.vertical, 2).background(Color.badgeOrange, in: Capsule())
+                                        .padding(.trailing, 26)
+                                }
+                            }
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityValue(notices > 0 ? Text("\(notices)") : Text(""))
                     row("gearshape.fill", "Settings") { close(); onSettings() }
                     row("envelope.fill", "Contact", external: true) {
                         close(); openURL(URL(string: "mailto:amakrostergios@icloud.com?subject=BusMakro")!)

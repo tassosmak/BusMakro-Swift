@@ -673,3 +673,7 @@
 "Turn on location to find the bus you're on." = "Άνοιξε την τοποθεσία για να βρεθεί το λεωφορείο σου.";
 "No buses near you right now." = "Δεν υπάρχουν λεωφορεία κοντά σου τώρα.";
 "Nearest first. You'll get a buzz one stop before yours and at it." = "Τα πιο κοντινά πρώτα. Δόνηση μία στάση πριν από τη δική σου και σε αυτή.";
+"Service Notices" = "Ανακοινώσεις";
+"On the %@? Wake me at my stop" = "Στο %@; Ξύπνα με στη στάση μου";
+"On a bus? Wake me at my stop" = "Σε λεωφορείο; Ξύπνα με στη στάση μου";
+"Shows all the notices" = "Δείχνει όλες τις ανακοινώσεις";

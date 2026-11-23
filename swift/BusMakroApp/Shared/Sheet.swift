@@ -27,7 +27,7 @@ struct Sheet: View {
             // the row's 44 pt targets are taller than what shows: the extra overlaps the gaps above and
             // below, so the handle, the menu and the tabs sit evenly and closer
             header.padding(.vertical, -8).simultaneousGesture(drag, including: folded > 0.5 ? .subviews : .all)
-                .animation(.spring(response: 0.36, dampingFraction: 0.9), value: model.badgeAlerts.count)  // the menu row drags the panel too (taps still work)
+                .animation(.spring(response: 0.36, dampingFraction: 0.9), value: model.onBoard)  // the menu row drags the panel too (taps still work)
             if !model.online || model.serviceDown { offline.transition(.opacity.combined(with: .move(edge: .top))) }
             // fades out as the panel nears the slim strip (the strip shows just the handle and the menu)
             // fades with the panel's height, so it follows the drag and the snap exactly
@@ -215,28 +215,27 @@ struct Sheet: View {
                     .accessibilityAddTraits(.isHeader)
             }
             if model.screen == .home && folded < 0.98 {
-                // OASA's whole-network notices: one tap away, not filling the panel (not in the folded pill)
-                let strike = model.badgeAlerts.contains(where: \.strike)
-                Button { if !dragged { model.showNotices = true } } label: {
+                // on a bus? wake me at my stop: the one you're noticed on, else pick it from the buses around you
+                // (the notices moved to the menu, and a bar under the search bar while there are any)
+                let on = model.riding != nil, noticed = model.onBoard
+                Button {
+                    guard !dragged else { return }
+                    if let o = noticed { model.offerRide(line: o.line, bus: o.bus) } else { model.showPickBus = true }
+                } label: {
                     HStack(spacing: 4) {
-                        Image(systemName: strike ? "xmark.octagon.fill" : "exclamationmark.triangle.fill")
+                        Image(systemName: on ? "alarm.fill" : "bus.fill")
                             .contentTransition(.symbolEffect(.replace))
-                            .symbolEffect(.bounce, value: model.badgeAlerts.count)  // a new notice: a small hop
-                        if !model.badgeAlerts.isEmpty {
-                            Text("\(model.badgeAlerts.count)").font(.scaled(12, .bold, design: .rounded)).monospacedDigit()
-                                .contentTransition(.numericText())
-                        }
+                            .symbolEffect(.bounce, value: noticed?.bus)
+                        if let o = noticed, !on { Text(o.line).font(.scaled(12, .bold, design: .rounded)) }
                     }
-                    // nothing for you: a quiet icon (the sheet still lists every line's notices)
-                    .font(.scaled(12)).foregroundStyle(strike ? Color.strikeText : model.badgeAlerts.isEmpty ? Color.quietText : Color.badgeOrange)  // darker red and orange: the bright ones on their own tint nearly failed the contrast audit
-                    .padding(.horizontal, 10).frame(minHeight: Style.lineMenuHeight + 6)
-                    .background((strike ? Color.red : model.badgeAlerts.isEmpty ? Color.primary.opacity(0.6) : .orange).opacity(0.16), in: Capsule())
+                    .font(.scaled(13)).foregroundStyle(Color.badgeOrange)
+                    .padding(.horizontal, 12).frame(minHeight: Style.lineMenuHeight + 6)
+                    .background(Color.orange.opacity(noticed != nil || on ? 0.28 : 0.16), in: Capsule())
                     .frame(minHeight: 44).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .opacity(1 - folded)
-                .accessibilityLabel(strike ? Text("Strike notice") : model.badgeAlerts.isEmpty ? Text("Service notices") : model.badgeAlerts.count == 1 ? Text("Service notice") : Text("\(model.badgeAlerts.count) service notices"))
-                .accessibilityHint(Text(City.current.isAthens ? "Shows OASA's notices" : "Shows OSETH's notices"))
+                .accessibilityLabel(noticed.map { Text("On the \($0.line)? Wake me at my stop") } ?? Text("On a bus? Wake me at my stop"))
                 .transition(.scale(scale: 0.6, anchor: .trailing).combined(with: .opacity))
             }
             if case .line(let id, _) = model.screen {
@@ -520,9 +519,6 @@ struct PanelContent: View {
                     if let o = model.onBoard {
                         OnBoardCard(line: o.line, detected: true, wake: { model.offerRide(line: o.line, bus: o.bus) },
                                     dismiss: { model.dismissOnBoard() })
-                    } else {
-                        // not noticed (yet): pick it from the buses around you
-                        OnBoardCard(line: "", detected: false, wake: { model.showPickBus = true }, dismiss: nil, title: String(localized: "On a bus?"))
                     }
                 }
                 // your usual stop at this time of day (learned), with a weekday reminder

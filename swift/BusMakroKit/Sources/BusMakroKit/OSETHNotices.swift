@@ -42,10 +42,16 @@ public enum OSETHNotices {
         return cal.date(from: c)
     }
 
-    static func unescape(_ s: String) -> String {
+    public static func unescape(_ s: String) -> String {
         var t = s
         for (a, b) in [("&amp;", "&"), ("&quot;", "\""), ("&#039;", "'"), ("&nbsp;", " "), ("\u{a0}", " "), ("&laquo;", "«"), ("&raquo;", "»")] {
             t = t.replacingOccurrences(of: a, with: b)
+        }
+        // numeric ones too: &#8220; “ and &#x2013; – (a notice's title showed them raw)
+        while let r = t.range(of: #"&#[xX]?[0-9a-fA-F]+;"#, options: .regularExpression) {
+            let code = t[r].dropFirst(2).dropLast()
+            let n = code.first == "x" || code.first == "X" ? UInt32(code.dropFirst(), radix: 16) : UInt32(code)
+            t.replaceSubrange(r, with: n.flatMap(Unicode.Scalar.init).map { String(Character($0)) } ?? "")
         }
         return t
     }

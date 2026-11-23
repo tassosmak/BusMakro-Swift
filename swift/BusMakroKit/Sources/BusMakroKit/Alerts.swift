@@ -13,6 +13,19 @@ public struct ServiceAlert: Identifiable, Hashable, Sendable, Codable {
     /// Who posted it: nil for OASA (buses, trolleys), "stasy" for the metro and tram.
     public var source: String? = nil
 
+    // the title with any HTML codes in the feed turned into their characters (&#8220; showed raw)
+    init(title: String, link: String, date: Date, lines: Set<String>, strike: Bool, source: String? = nil) {
+        self.title = OSETHNotices.unescape(title); self.link = link; self.date = date
+        self.lines = lines; self.strike = strike; self.source = source
+    }
+    enum CodingKeys: String, CodingKey { case title, link, date, lines, strike, source }
+    public init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        self.init(title: try c.decode(String.self, forKey: .title), link: try c.decode(String.self, forKey: .link),
+                  date: try c.decode(Date.self, forKey: .date), lines: try c.decode(Set<String>.self, forKey: .lines),
+                  strike: try c.decode(Bool.self, forKey: .strike), source: try c.decodeIfPresent(String.self, forKey: .source))
+    }
+
     /// The days it is about (from its title: "Τρίτη 17 Νοεμβρίου", "17/11"), or none it names.
     public var days: [Date] { Alerts.dates(in: title, posted: date) }
 }
