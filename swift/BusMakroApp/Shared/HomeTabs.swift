@@ -110,7 +110,7 @@ struct HomeTabsRow: View {
     /// Folded into the pill, as the shipped segmented one: a track with the two icons, the chosen one
     /// raised; wide apart from each other, close to the pill's edge.
     private var quietFolded: some View {
-        HStack(spacing: 14) {
+        HStack(spacing: 30) {  // wide apart from each other
             ForEach([Model.HomeTab.nearby, .favourites], id: \.self) { t in
                 let on = tab == t
                 Button { select(t) } label: {
