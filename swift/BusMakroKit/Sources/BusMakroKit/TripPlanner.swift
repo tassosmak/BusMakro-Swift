@@ -83,7 +83,7 @@ public struct TripPlanner: Sendable {
         if let rail {
             for (id, s) in rail.stations { places[id] = Place(id: id, name: s.name, lat: s.lat, lon: s.lon) }
             for l in rail.lines {
-                for d in l.dirs {
+                for d in l.dirs where d.stations.allSatisfy({ places[$0] != nil }) {  // a missing station crashed leg()
                     let per = l.kind == "tram" ? 2.5 : 2.0
                     patterns.append(Pattern(line: l.id, mode: l.kind == "tram" ? .tram : .metro, headsign: d.to, direction: d.d,
                                             stops: d.stations, cumulative: d.stations.indices.map { Double($0) * per }))

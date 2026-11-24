@@ -238,7 +238,9 @@ extension Model {
                     let content = Self.alert(line: line, bus: bus, stopsAway: stopsAway, stopName: stopName, minutes: mins)
                     try? await center.add(UNNotificationRequest(identifier: id, content: content, trigger: nil))
                 }
-                if LiveBus.running(bus) { watches[bus]?.notified = true }  // keep the countdown going to the stop
+                // keep it to the stop: for the countdown, and for a drop-off chosen (it turns into the ride
+                // when the bus has been at your stop; ended here, "track it after you board" never happened)
+                if LiveBus.running(bus) || w.dropStop != nil { watches[bus]?.notified = true }
                 else { watches[bus] = nil }
             }
         }

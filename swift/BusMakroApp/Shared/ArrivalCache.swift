@@ -42,8 +42,12 @@ enum ArrivalCache {
     /// A stop's last arrivals and when they were seen.
     static func load(stop: String) -> (at: Date, lines: [StopLine])? {
         guard let e = all[stop] else { return nil }
+        // counted down from when they were seen (offline, "3 min" from 8 minutes ago said 3 min still);
+        // buses due before now are gone
+        let gone = Int(Date.now.timeIntervalSince(e.at) / 60)
         return (e.at, e.lines.map {
-            StopLine(line: $0.line, name: $0.name, nameEnglish: $0.nameEnglish, lineCode: "", routeCodes: [], arrivalsMinutes: $0.minutes, vehicles: [])
+            StopLine(line: $0.line, name: $0.name, nameEnglish: $0.nameEnglish, lineCode: "", routeCodes: [],
+                     arrivalsMinutes: $0.minutes.compactMap { $0 - gone >= 0 ? $0 - gone : nil }, vehicles: [])
         })
     }
 }

@@ -128,7 +128,9 @@ public struct ThessClient: Sendable {
             rows[line] = StopLine(line: line, name: n?.name ?? "", nameEnglish: n?.nameEnglish ?? "", lineCode: "", routeCodes: [],
                                   arrivalsMinutes: [], vehicles: [])
         }
-        for x in a.arrivals ?? [] {
+        // soonest first, so each line's first minutes are its next bus
+        let arrivals = (a.arrivals ?? []).sorted { ($0.at ?? now.timeIntervalSince1970 + ($0.eta_s ?? 0)) < ($1.at ?? now.timeIntervalSince1970 + ($1.eta_s ?? 0)) }
+        for x in arrivals {
             if rows[x.line] == nil {
                 order.append(x.line)
                 rows[x.line] = StopLine(line: x.line, name: names[x.line]?.name ?? x.headsign ?? "", nameEnglish: names[x.line]?.nameEnglish ?? "",

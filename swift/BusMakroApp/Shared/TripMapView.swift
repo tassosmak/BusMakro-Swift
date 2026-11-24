@@ -339,6 +339,7 @@ struct TripMapView: View {
         guard let s = step else { withAnimation(.smooth(duration: 0.8)) { camera = .automatic }; return }
         let leg = trip.legs[s]
         let pts = coords(s)
+        guard !pts.isEmpty else { return }
         let lats = pts.map(\.latitude), lons = pts.map(\.longitude)
         let center = CLLocationCoordinate2D(latitude: (lats.min()! + lats.max()!) / 2, longitude: (lons.min()! + lons.max()!) / 2)
         let span = MKCoordinateSpan(latitudeDelta: max(0.003, (lats.max()! - lats.min()!) * 1.6),
