@@ -98,6 +98,9 @@ struct TripView: View {
     @State private var from: TripEnd = .here
     @State private var to: TripEnd?
     @State private var editing: Field?
+    /// Typing in the From or To field itself (the type-in-field flag).
+    @State private var searchText = ""
+    @FocusState private var fieldFocus: Field?
     @State private var trips: [TripPlanner.Trip]?
     @State private var open: String?
     @State private var leaving = Date()
@@ -123,28 +126,38 @@ struct TripView: View {
         NavigationStack {
             VStack(spacing: 0) {
                 ends.padding(.horizontal, Style.gap).padding(.top, Style.gap)
-                departure.padding(.horizontal, Style.gap).padding(.top, 8)
-                if Flags.on(.tripFilters) || Flags.on(.tripSort) { filters.padding(.horizontal, Style.gap).padding(.vertical, 8) } else { Color.clear.frame(height: 8) }
+                let picking = editing != nil && Flags.on(.tripFocusPick)
+                if !picking {
+                    departure.padding(.horizontal, Style.gap).padding(.top, 8)
+                        .transition(.opacity.combined(with: .move(edge: .top)))
+                    if Flags.on(.tripOptionsMenu) { Color.clear.frame(height: 8) }
+                    else if Flags.on(.tripFilters) || Flags.on(.tripSort) { filters.padding(.horizontal, Style.gap).padding(.vertical, 8) } else { Color.clear.frame(height: 8) }
+                } else { Color.clear.frame(height: 8) }
                 Divider()
                 if let editing {
                     if (Flags.on(.savedTrips) && !model.savedTrips.isEmpty) || !shownRecentTrips.isEmpty { savedRow.transition(.opacity.combined(with: .move(edge: .top))) }
-                    PlaceSearch(model: model, allowHere: model.pickingPlace == nil) { choice in
+                    PlaceSearch(model: model, allowHere: model.pickingPlace == nil, external: Flags.on(.tripTypeInField) ? $searchText : nil,
+                                focusOnAppear: !Flags.on(.tripChoicesFirst)) { choice in
                         // setting Home or Work first ("Take Me Home" with none yet): keep it, then go there
                         if let k = model.pickingPlace, case .place(let p) = choice { model[place: k] = p; model.pickingPlace = nil; from = .here }
                         if editing == .from { from = choice } else { to = choice }
-                        self.editing = nil
+                        self.editing = nil; searchText = ""
                         Task { await plan() }
                     }
                 } else {
                     results
                 }
             }
+            .animation(.snappy(duration: 0.25), value: editing)
             .navigationTitle("Plan a Trip")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Close", systemImage: "xmark") { dismiss() } }  // a symbol: the bar's text button didn't follow the largest text sizes
+                if Flags.on(.tripOptionsMenu), editing == nil {
+                    ToolbarItem(placement: .primaryAction) { optionsMenu }
+                }
                 ToolbarItem(placement: .primaryAction) {
                     if Flags.on(.savedTrips), let to, let b = point(to) {
                         let fromPlace: TripPlanner.Place? = { if case .place(let p) = from { return p }; return nil }()
@@ -336,12 +349,59 @@ struct TripView: View {
         .sensoryFeedback(.selection, trigger: modesRaw)
     }
 
+    /// Bus, metro, tram, step-free and sort in one menu (the options-menu flag): a dot on it when any is changed.
+    private var optionsMenu: some View {
+        Menu {
+            Section("Ways to go") {
+                ForEach([(TripPlanner.Mode.bus, "Bus", "bus.fill"), (.metro, "Metro", "tram.fill.tunnel"), (.tram, "Tram", "tram.fill")]
+                    .filter { City.current.isAthens || $0.0 != .tram }, id: \.0) { m, title, symbol in
+                    Toggle(isOn: Binding(get: { modes.contains(m) }, set: { on in
+                        var next = modes; if on { next.insert(m) } else { next.remove(m) }
+                        if !next.isEmpty { setModes(next) }
+                    })) { Label(LocalizedStringKey(title), systemImage: symbol) }
+                }
+            }
+            Toggle(isOn: Binding(get: { stepFree }, set: { stepFree = $0; Task { await plan() } })) {
+                Label("Step-free trips only", systemImage: "figure.roll")
+            }
+            if Flags.on(.tripSort) {
+                Picker("Sort", selection: $sortRaw) {
+                    ForEach(TripSort.allCases) { Label($0.title, systemImage: $0.symbol).tag($0.rawValue) }
+                }
+            }
+        } label: {
+            Image(systemName: "slider.horizontal.3")
+                .overlay(alignment: .topTrailing) {
+                    if !allModes || stepFree || sort != .fastest { Circle().fill(Color.accentColor).frame(width: 7, height: 7).offset(x: 3, y: -2) }
+                }
+        }
+        .accessibilityLabel(Text("Options"))
+    }
+
     private func setModes(_ m: Set<TripPlanner.Mode>) {
         modesRaw = [TripPlanner.Mode.bus, .metro, .tram].filter(m.contains).map(\.rawValue).joined(separator: ",")
         Task { await plan() }
     }
 
-    private func endButton(_ title: String?, placeholder: LocalizedStringKey, field: Field) -> some View {
+    @ViewBuilder private func endButton(_ title: String?, placeholder: LocalizedStringKey, field: Field) -> some View {
+        if Flags.on(.tripTypeInField), editing == field {
+            HStack {
+                TextField(String(localized: "Stop, station, address or place"), text: $searchText)
+                    .focused($fieldFocus, equals: field)
+                    .submitLabel(.search).autocorrectionDisabled()
+                Button { editing = nil; searchText = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.tertiary) }
+                    .buttonStyle(.plain).accessibilityLabel(Text("Cancel"))
+            }
+            .font(.scaled(15))
+            .padding(.horizontal, 12).frame(minHeight: 40)
+            .background(Color.strongFill, in: RoundedRectangle(cornerRadius: Style.controlRadius, style: .continuous))
+            .onAppear { if !Flags.on(.tripChoicesFirst) { fieldFocus = field } }
+        } else {
+            endButtonFace(title, placeholder: placeholder, field: field)
+        }
+    }
+
+    private func endButtonFace(_ title: String?, placeholder: LocalizedStringKey, field: Field) -> some View {
         Button { editing = field } label: {
             HStack {
                 if let title { Text(title).foregroundStyle(title == String(localized: "My Location") ? .blue : .primary) }
@@ -635,22 +695,27 @@ struct TripCard: View {
 struct PlaceSearch: View {
     @Bindable var model: Model
     var allowHere = true
+    /// The From or To field types here (no field of its own).
+    var external: Binding<String>? = nil
+    var focusOnAppear = true
     let onPick: (TripEnd) -> Void
-    @State private var text = ""
+    @State private var ownText = ""
+    private var text: String { external?.wrappedValue ?? ownText }
     @State private var completer = PlaceCompleter()
     @FocusState private var focused: Bool
 
     var body: some View {
         VStack(spacing: 0) {
-            TextField("Stop, station, address or place", text: $text, axis: .vertical)
-                .lineLimit(1...3)
-                .submitLabel(.search)
-                .textFieldStyle(.plain).focused($focused)
-                .autocorrectionDisabled()  // place names aren't words: "Kifisia" became "Kiwis is"
-                .padding(.horizontal, 12).frame(minHeight: 40)
-                .background(.subtleFill, in: RoundedRectangle(cornerRadius: Style.controlRadius, style: .continuous))
-                .padding(Style.gap)
-                .onChange(of: text) { completer.query(text) }
+            if external == nil {
+                TextField("Stop, station, address or place", text: $ownText, axis: .vertical)
+                    .lineLimit(1...3)
+                    .submitLabel(.search)
+                    .textFieldStyle(.plain).focused($focused)
+                    .autocorrectionDisabled()  // place names aren't words: "Kifisia" became "Kiwis is"
+                    .padding(.horizontal, 12).frame(minHeight: 40)
+                    .background(.subtleFill, in: RoundedRectangle(cornerRadius: Style.controlRadius, style: .continuous))
+                    .padding(Style.gap)
+            }
             List {
                 if allowHere && text.isEmpty {
                     row("location.fill", String(localized: "My Location"), nil, tint: .blue) { onPick(.here) }
@@ -688,8 +753,10 @@ struct PlaceSearch: View {
                 }
             }
             .listStyle(.plain)
+            .contentMargins(.top, external == nil ? nil : 4, for: .scrollContent)  // no field above: no empty band
         }
-        .onAppear { focused = true }
+        .onChange(of: text) { completer.query(text) }
+        .onAppear { if focusOnAppear { focused = true } }
     }
 
     private var stations: [(id: String, station: Rail.Station)] {

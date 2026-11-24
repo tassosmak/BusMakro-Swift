@@ -32,6 +32,7 @@ enum Flag: String, CaseIterable, Identifiable {
     case tripFilters
     case tripFares
     case tripSort
+    case tripTypeInField, tripFocusPick, tripChoicesFirst, tripOptionsMenu
     case recents
     case shareTrip
     case stationExits
@@ -70,6 +71,10 @@ enum Flag: String, CaseIterable, Identifiable {
         case .tripFilters: "Trip filters"
         case .tripFares: "Trip fares"
         case .tripSort: "Sort trips"
+        case .tripTypeInField: "Plan: type in From/To"
+        case .tripFocusPick: "Plan: only the field while picking"
+        case .tripChoicesFirst: "Plan: choices before the keyboard"
+        case .tripOptionsMenu: "Plan: modes in one Options button"
         case .recents: "Recent trips and searches"
         case .shareTrip: "Share a trip"
         case .stationExits: "Station exits on the map"
@@ -103,6 +108,10 @@ enum Flag: String, CaseIterable, Identifiable {
         case .mapStopNames: "Zoomed in, the stops on the map show their names."
         case .tripFares: "Each planned trip shows what it costs: €1.20 for a 90-minute ticket, the airport fares for the airport."
         case .tripSort: "Sort planned trips by fastest, fewest changes or least walking."
+        case .tripTypeInField: "The From or To field itself is where you type (no second search box under it)."
+        case .tripFocusPick: "While choosing a place, the time and the mode chips step aside: just the field and the list."
+        case .tripChoicesFirst: "The list of places opens without the keyboard; it comes up when you tap the field."
+        case .tripOptionsMenu: "Bus, metro, tram, step-free and sort in one Options button instead of a row of chips."
         case .recents: "The last trips planned show in the planner, and the last lines, stations and stops chosen show when the search at home opens."
         case .shareTrip: "A share button on the trip map: the steps in words, and a link that opens the planner to the same place."
         case .stationExits: "A station's screen shows the entrances, exits and lifts around it on the map (Apple's transit points)."
@@ -126,7 +135,7 @@ enum Flag: String, CaseIterable, Identifiable {
     /// Where it sits in Debug → Feature Flags.
     var category: FlagCategory {
         switch self {
-        case .savedTrips, .twoChangeTrips, .tripMap, .tripFilters, .tripFares, .tripSort, .shareTrip, .followTrip: .trips
+        case .savedTrips, .twoChangeTrips, .tripMap, .tripFilters, .tripFares, .tripSort, .tripTypeInField, .tripFocusPick, .tripChoicesFirst, .tripOptionsMenu, .shareTrip, .followTrip: .trips
         case .serviceAlerts, .noticeNotifications, .swipeToHide, .routeChanges: .notices
         case .circularLines, .weekdayTabs, .lastBus, .railFrequencies, .missedRuns: .lines
         case .stationExits, .placeInfo, .mapStopNames, .shareStop, .recents: .stops
@@ -138,7 +147,8 @@ enum Flag: String, CaseIterable, Identifiable {
     var shipped: Bool {
         switch self {
         // 1.2 (5) ships Thessaloniki and the Proastiakos; the Apple Watch app waits for 1.3
-        case .circularLines, .nativeTabBar, .weekdayTabs, .railFrequencies, .feedGliding, .missedRuns, .citybus: false
+        case .circularLines, .nativeTabBar, .weekdayTabs, .railFrequencies, .feedGliding, .missedRuns, .citybus,
+             .tripTypeInField, .tripFocusPick, .tripChoicesFirst, .tripOptionsMenu: false
         default: true
         }
     }
