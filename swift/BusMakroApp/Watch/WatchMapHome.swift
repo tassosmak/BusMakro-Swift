@@ -1,6 +1,7 @@
 import BusMakroKit
 import MapKit
 import SwiftUI
+import WatchKit
 
 /// Prototype of a map-first home, after Find My on the Watch: the map fills the screen with the stops as
 /// pins; turning the Digital Crown goes from stop to stop (the map glides to each); a card at the bottom
@@ -29,6 +30,8 @@ struct WatchMapHome: View {
 
     /// The whole road framed (the Crown zooms in from it).
     @State private var trackedRegion: MKCoordinateRegion?
+    /// The bus "go now" already buzzed for.
+    @State private var goNowFor: String?
     /// Where zoomTracked() last put the map, and when you last moved it yourself: the map leaves you
     /// alone for a while after you pan, then glides back to the bus.
     @State private var trackedPlaced: CLLocationCoordinate2D?
@@ -146,6 +149,18 @@ struct WatchMapHome: View {
             .modifier(TrackedFollow(model: model, showNow: $showNow) { focusTracked() })
             // not at your stop yet: the walk there, from Apple Maps (again when you've moved on)
             .task(id: walkKey) { await findWalk() }
+            // "go now": a firm tap on the wrist once per bus, when the walk takes as long as the bus has left
+            .task(id: model.now?.bus) {
+                while !Task.isCancelled, let t = model.now, !t.riding {
+                    if let w = model.walkMinutes, let m = t.minutes(), m <= w + 1, goNowFor != t.bus {
+                        goNowFor = t.bus
+                        WKInterfaceDevice.current().play(.directionUp)
+                        try? await Task.sleep(for: .milliseconds(450))
+                        WKInterfaceDevice.current().play(.directionUp)
+                    }
+                    try? await Task.sleep(for: .seconds(10))
+                }
+            }
             // after looking around: back to the bus once you've left the map alone for 7 s
             .task(id: lookedAround) {
                 guard lookedAround != nil else { return }
@@ -216,7 +231,7 @@ struct WatchMapHome: View {
             if let t = model.trip { TripCard(trip: t).transition(.move(edge: .bottom).combined(with: .opacity)) }
             // what the iPhone is doing comes first: the bus you're waiting for or riding
             if let t = model.now {
-                NowCard(t: t, walk: model.walkMinutes) { showNow = t }.transition(.move(edge: .bottom).combined(with: .opacity))
+                NowCard(t: t, walk: model.walkMinutes, open: { showNow = t }, board: !t.riding && t.drop != nil ? { model.board(t) } : nil).transition(.move(edge: .bottom).combined(with: .opacity))
                     .padding(.bottom, 22)  // where the pull bar would be: clear of the screen's rounded corners
             } else {
                 card

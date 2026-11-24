@@ -48,6 +48,12 @@ struct BusWatch: Hashable {
     var busLon: Double?
     /// The road from the bus to the stop at the last reading (for the Watch's map), [lat, lon] pairs.
     var road: [[Double]]?
+    /// A ride: the stops it had to go when it was first seen (the Watch's progress bar).
+    var rideTotal: Int?
+    /// The bus after this one at the stop (if you miss it, the alert moves to it).
+    var backupBus: String?
+    /// This alert is the one after a bus you missed.
+    var afterMissed = false
 }
 
 extension Model {
@@ -154,8 +160,27 @@ extension Model {
                     UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "ride-\(bus)",
                         content: Self.wake(stopName: w.stopName, now: true), trigger: nil))
                 }
+                // gone past while you weren't on it (you're more than 150 m from it): missed. The alert moves to
+                // the next bus, and the Watch follows it ("Missed it: the next one in 12 min")
+                let missed: Bool = {
+                    guard w.kind == .alert, let u = userLocation, let la = w.busLat, let lo = w.busLon else { return false }
+                    return Geo.distance(u.latitude, u.longitude, la, lo) > 150
+                }()
+                if missed, let next = w.backupBus, watches[next] == nil {
+                    LiveBus.end(bus)
+                    watches[bus] = nil
+                    var n = BusWatch(line: w.line, stop: w.stop, stopName: w.stopName, stops: w.stops)
+                    n.minutes = w.minutes; n.dropStop = w.dropStop; n.dropName = w.dropName; n.afterMissed = true
+                    watches[next] = n
+                    let c = UNMutableNotificationContent()
+                    c.title = String(localized: "Missed the \(w.line)?")
+                    c.body = String(localized: "The next one is on its way to \(w.stopName): following that one now.")
+                    c.sound = .default
+                    UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "missed-\(bus)", content: c, trigger: nil))
+                    continue
+                }
                 // you were waiting for it with a drop-off chosen: now on it, tracked to where you get off
-                if w.kind == .alert, let s = w.dropStop {
+                if w.kind == .alert, !missed, let s = w.dropStop {
                     LiveBus.end(bus)
                     watches[bus] = BusWatch(line: w.line, stop: s, stopName: w.dropName ?? s, stops: 1, kind: .ride)
                     let c = UNMutableNotificationContent()
@@ -186,6 +211,8 @@ extension Model {
             let others = LineMath.approaching(w.stop, detail: detail, live: vehicles.filter { $0.id != bus }, official: w.stop == lineScreen.stop ? lineScreen.official : [:])
             let backup = others.filter { $0.seconds > a.seconds + 30 }.min { $0.seconds < $1.seconds }
             let then = backup.map { Int(($0.seconds / 60).rounded()) }
+            watches[bus]?.backupBus = backup?.vehicle.id
+            if w.kind == .ride, w.rideTotal == nil { watches[bus]?.rideTotal = max(a.stopsAway, 1) }
             // where it is: the next stop ahead of it on its way to yours (the nearest of all the line's
             // stops could be across the road, going the other way, or one it had already passed)
             let ahead = detail.variants.values.filter { $0.stops.contains(w.stop) }.lazy.compactMap { var0 in

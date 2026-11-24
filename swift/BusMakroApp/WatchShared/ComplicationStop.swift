@@ -50,6 +50,10 @@ struct TrackedBus: Codable, Equatable {
 
     @discardableResult
     static func save(_ t: TrackedBus?) -> Bool {
+        // only a change worth redrawing for: another bus, on it or not, or the time moved a whole minute
+        // (watchOS rations reloads; every 20 s reading would spend them)
+        if let t, let c = current, t.line == c.line, t.riding == c.riding, t.stop == c.stop,
+           abs((t.arrive ?? .distantPast).timeIntervalSince(c.arrive ?? .distantPast)) < 60 { return false }
         guard t != current, let defaults = UserDefaults(suiteName: ComplicationStop.group) else { return false }
         if let t, let d = try? JSONEncoder().encode(t) { defaults.set(d, forKey: key) } else { defaults.removeObject(forKey: key) }
         return true

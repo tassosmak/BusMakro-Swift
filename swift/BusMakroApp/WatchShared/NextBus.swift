@@ -47,7 +47,8 @@ struct NextBusProvider: TimelineProvider {
         if let t = TrackedBus.current, let a = t.arrive {
             return (0..<15).map { i in
                 NextBusEntry(date: now.addingTimeInterval(Double(i) * 60), stop: t.stop, line: t.line, arrivals: [a],
-                             relevance: TimelineEntryRelevance(score: 100, duration: 60))
+                             // the Smart Stack puts it on top until the bus has come
+                             relevance: TimelineEntryRelevance(score: 100, duration: max(60, a.timeIntervalSinceNow + 120)))
             }
         }
         guard let stop = ComplicationStop.current else { return [NextBusEntry(date: now)] }

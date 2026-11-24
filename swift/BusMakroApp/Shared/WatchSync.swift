@@ -62,6 +62,8 @@ final class WatchSync: NSObject, WCSessionDelegate {
                 if let s = w.secondsLeft { a["arrive"] = Date().addingTimeInterval(s).timeIntervalSince1970 }
                 if let n = w.nextStopName { a["next"] = n }
                 if let d = w.dropName { a["drop"] = d }
+                if let t = w.rideTotal { a["total"] = t }
+                if w.afterMissed { a["afterMissed"] = true }
                 if let la = w.busLat, let lo = w.busLon { a["busLat"] = la; a["busLon"] = lo }
                 if let s = m.stopIndex?.stops[w.stop] { a["stopLat"] = s.lat; a["stopLon"] = s.lon }
                 // the road to your stop, thinned to at most 60 points (the message stays small)
