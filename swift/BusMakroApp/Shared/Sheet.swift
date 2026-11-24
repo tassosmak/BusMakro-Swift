@@ -5,12 +5,12 @@ import SwiftUI
 /// lines. One inset (Style.gap) for everything, as in the Mac app.
 struct Sheet: View {
     /// Debug: the home tabs' look (redrawn at once when it's changed there).
-    @AppStorage(HomeTabsStyle.key) private var tabsStyleRaw = HomeTabsStyle.system.rawValue
+    @AppStorage(HomeTabsStyle.key) private var tabsStyleRaw = HomeTabsStyle.quiet.rawValue
     private var tabsStyle: HomeTabsStyle {
         #if DEBUG
-        HomeTabsStyle(rawValue: tabsStyleRaw) ?? .system
+        HomeTabsStyle(rawValue: tabsStyleRaw) ?? .quiet
         #else
-        .system
+        .quiet
         #endif
     }
     @Bindable var model: Model
@@ -50,7 +50,7 @@ struct Sheet: View {
         .padding(.bottom, 16)  // clear of the rounded bottom corners and the home indicator
         .frame(height: height - 18 * folded, alignment: .top)  // the pill hugs the tabs: same margin above and below as at the sides
         // folded at home: just the two tabs, a pill in the middle (it narrows as it comes down)
-        .frame(maxWidth: 480 - 180 * folded)
+        .frame(maxWidth: 480 - (model.screen == .home && tabsStyle == .quiet ? 336 : 180) * folded)  // two icons: a small pill
         // what doesn't fit stays inside the panel (dragged small, the tabs and list were drawn below it)
         .clipShape(Style.panelShape)
         .panelGlass(Style.panelShape)
@@ -189,7 +189,7 @@ struct Sheet: View {
                                     withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) { height = target }
                                 }
                             },
-                            bus: busAction)
+                            bus: busAction, folded: folded)
                     .padding(.horizontal, 4 * folded)
                     .scaleEffect(1 + 0.08 * folded)
                     .offset(y: -20 * folded)

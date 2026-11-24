@@ -14,19 +14,19 @@ enum HomeTabsStyle: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .system: "Segmented (shipped)"
+        case .system: "Segmented (old)"
         case .pill: "A · One pill, bus included"
         case .icons: "B · Icons only"
-        case .quiet: "C · Quiet text tabs"
+        case .quiet: "C · Quiet text tabs (shipped)"
         }
     }
     static let key = "homeTabsStyle"
     /// The chosen one; releases always draw the shipped one.
     static var current: HomeTabsStyle {
         #if DEBUG
-        return UserDefaults.standard.string(forKey: key).flatMap(HomeTabsStyle.init) ?? .system
+        return UserDefaults.standard.string(forKey: key).flatMap(HomeTabsStyle.init) ?? .quiet
         #else
-        return .system
+        return .quiet
         #endif
     }
 }
@@ -40,7 +40,10 @@ struct HomeTabsRow: View {
     let tracking: Bool
     let select: (Model.HomeTab) -> Void
     let bus: () -> Void
+    /// 0 open, 1 folded into the pill.
+    var folded: Double = 0
     @Environment(\.colorScheme) private var scheme
+    @Namespace private var chip
 
     private let height: CGFloat = 36
 
@@ -98,45 +101,67 @@ struct HomeTabsRow: View {
         .accessibilityLabel(busLine.map { Text(tracking ? "Tracking the \($0). Open it" : "On the \($0)? Wake me at my stop") } ?? Text("On a bus? Wake me at my stop"))
     }
 
-    /// C: two text tabs with no track (the chosen one on a soft chip), the bus a round button at the end.
+    /// C: two text tabs with no track, the chosen one on a soft chip that slides across; the bus a round
+    /// button at the end. Folded into the pill: the tabs turn to their icons, and the bus goes.
     private var quiet: some View {
-        HStack(spacing: 4) {
+        let small = folded > 0.5
+        return HStack(spacing: 4) {
             ForEach([Model.HomeTab.nearby, .favourites], id: \.self) { t in
                 let on = tab == t
                 Button { select(t) } label: {
-                    Text(t == .nearby ? "Nearby Stops" : "Favourites")
-                        .font(.scaled(14, on ? .semibold : .regular)).lineLimit(1)
-                        .foregroundStyle(on ? Color.primary : Color.quietText)
-                        .padding(.horizontal, 14).frame(minHeight: height - 4)
-                        .background { if on { Capsule().fill(Color.primary.opacity(scheme == .dark ? 0.16 : 0.08)) } }
-                        .contentShape(Capsule())
+                    Group {
+                        if small {
+                            Image(systemName: t == .nearby ? "location.fill" : "star.fill").font(.scaled(15, .medium))
+                                .frame(width: 44)
+                        } else {
+                            Text(t == .nearby ? "Nearby Stops" : "Favourites").font(.scaled(14, on ? .semibold : .regular)).lineLimit(1)
+                                .padding(.horizontal, 14)
+                        }
+                    }
+                    .foregroundStyle(on ? Color.primary : Color.quietText)
+                    .frame(minHeight: height - 4)
+                    .background {
+                        // the chip slides from tab to tab, with a hairline catching the light
+                        if on {
+                            Capsule().fill(Color.primary.opacity(scheme == .dark ? 0.16 : 0.08))
+                                .overlay(Capsule().strokeBorder(Color.primary.opacity(scheme == .dark ? 0.14 : 0.08), lineWidth: 0.5))
+                                .matchedGeometryEffect(id: "chip", in: chip)
+                        }
+                    }
+                    .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel(t == .nearby ? Text("Nearby Stops") : Text("Favourites"))
                 .accessibilityAddTraits(on ? [.isSelected] : [])
-                .animation(.snappy(duration: 0.2), value: tab)
             }
-            Spacer(minLength: 4)
-            Button(action: bus) {
-                HStack(spacing: 3) {
-                    Image(systemName: "bus.fill")
-                    if let l = busLine { Text(l).font(.scaled(12, .semibold, design: .rounded)) }
+            if !small {
+                Spacer(minLength: 4)
+                Button(action: bus) {
+                    HStack(spacing: 3) {
+                        Image(systemName: "bus.fill")
+                        if let l = busLine { Text(l).font(.scaled(12, .semibold, design: .rounded)) }
+                    }
+                    .font(.scaled(14)).foregroundStyle(tracking ? Color.trackText : Color.quietText)
+                    .padding(.horizontal, busLine == nil ? 0 : 10)
+                    .frame(minWidth: height, minHeight: height)
+                    .background { TrackBreath(on: tracking) }
+                    .contentShape(Capsule())
                 }
-                .font(.scaled(14)).foregroundStyle(tracking ? Color.trackText : Color.quietText)
-                .padding(.horizontal, busLine == nil ? 0 : 10)
-                .frame(minWidth: height, minHeight: height)
-                .background { TrackBreath(on: tracking) }
-                .contentShape(Capsule())
+                .buttonStyle(.plain)
+                .transition(.opacity.combined(with: .scale(scale: 0.6)))
+                .accessibilityLabel(busLine.map { Text(tracking ? "Tracking the \($0). Open it" : "On the \($0)? Wake me at my stop") } ?? Text("On a bus? Wake me at my stop"))
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel(busLine.map { Text(tracking ? "Tracking the \($0). Open it" : "On the \($0)? Wake me at my stop") } ?? Text("On a bus? Wake me at my stop"))
         }
-        .frame(maxWidth: .infinity, minHeight: 44)
+        .animation(.snappy(duration: 0.25, extraBounce: 0.05), value: tab)
+        .animation(.snappy(duration: 0.22), value: small)
+        .frame(maxWidth: small ? nil : .infinity, minHeight: 44)
+        .frame(maxWidth: .infinity)  // centred in the pill
     }
 }
 
 /// Debug → the home tabs' look.
 struct HomeTabsPicker: View {
-    @AppStorage(HomeTabsStyle.key) private var style = HomeTabsStyle.system.rawValue
+    @AppStorage(HomeTabsStyle.key) private var style = HomeTabsStyle.quiet.rawValue
     var body: some View {
         Picker("Home tabs", selection: $style) {
             ForEach(HomeTabsStyle.allCases) { Text($0.title).tag($0.rawValue) }
