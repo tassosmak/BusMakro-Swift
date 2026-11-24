@@ -116,7 +116,7 @@ struct WatchMapHome: View {
             .onChange(of: crown) { _, v in
                 if model.now != nil { lookedAround = nil; zoomTracked(); return }
                 let i = Int(v.rounded())
-                if i != index, stops.indices.contains(i) { withAnimation(.snappy(duration: 0.22)) { index = i } }
+                if i != index, stops.indices.contains(i) { withAnimation(.snappy(duration: 0.18, extraBounce: 0)) { index = i } }
             }
             .onChange(of: index) { if keepCamera { keepCamera = false } else { focus() } }
             .onChange(of: stops.map(\.id)) { old, new in
@@ -349,7 +349,8 @@ struct WatchMapHome: View {
            abs(r.span.latitudeDelta - latDelta) / latDelta < 0.15 { return }
         lastRegion = region
         placed = center
-        withAnimation(.easeOut(duration: 0.32)) { camera = .region(region) }
+        // tight, no drift at the end: each Crown step lands on its stop (the ease-out felt loose)
+        withAnimation(.snappy(duration: 0.24, extraBounce: 0)) { camera = .region(region) }
     }
 }
 
@@ -373,7 +374,7 @@ struct StopPin: View {
         .shadow(color: .black.opacity(0.35), radius: 2, y: 1)
         .opacity(selected ? 1 : 0.7)
         .padding(12).contentShape(Rectangle())  // a bigger target than the 20 pt sign
-        .animation(.snappy(duration: 0.2), value: selected)
+        .animation(.snappy(duration: 0.18, extraBounce: 0), value: selected)
     }
 }
 
