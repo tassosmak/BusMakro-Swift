@@ -510,14 +510,16 @@ struct StopPin: View {
     var favourite = false
 
     var body: some View {
-        let tint = selected ? Color.orange : favourite ? Color(red: 0.91, green: 0.27, blue: 0.49) : Color(red: 0.09, green: 0.47, blue: 1.0)
+        // one colour for stops, the iPhone's stop blue: the chosen one bigger with a heavier ring, not a new hue
+        // (orange means "not live", yellow the bus you track; pink favourites meant nothing on their own)
+        let tint = Color(red: 0.09, green: 0.47, blue: 1.0)
         let size: CGFloat = selected ? 28 : 16  // the others small, so the chosen stop and its buses stand out
         VStack(spacing: 0) {
             Image(systemName: "bus.fill")
                 .font(.system(size: size * 0.48, weight: .semibold)).foregroundStyle(.white)
                 .frame(width: size, height: size)
                 .background(tint, in: RoundedRectangle(cornerRadius: size * 0.3, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: size * 0.3, style: .continuous).stroke(.white, lineWidth: 1.5))
+                .overlay(RoundedRectangle(cornerRadius: size * 0.3, style: .continuous).stroke(.white, lineWidth: selected ? 2.5 : 1.5))
             Rectangle().fill(tint).frame(width: 2, height: selected ? 7 : 4)
         }
         .shadow(color: .black.opacity(0.35), radius: 2, y: 1)
@@ -534,7 +536,7 @@ struct TripCard: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Image(systemName: trip.symbol).font(.system(size: 16, weight: .semibold)).foregroundStyle(.cyan)
+            Image(systemName: trip.symbol).font(.system(size: 16, weight: .semibold)).foregroundStyle(.white)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
                 Text(trip.headline).font(.system(.footnote, design: .rounded).weight(.semibold)).lineLimit(2)

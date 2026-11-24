@@ -376,10 +376,26 @@ enum WatchNames {
     }
 
     static func place(_ greekName: String, _ english: String?) -> String {
-        if greek { return greekName }
-        if let e = english, !e.isEmpty { return e }
-        return Translit.latin(greekName)
+        if greek { return greekName }  // Greek capitals stay, as on the iPhone (OASA's have no accents)
+        if let e = english, !e.isEmpty { return calm(e) }
+        return calm(Translit.latin(greekName))
     }
+
+    /// OASA's ALL CAPS in normal case, as on the iPhone ("SYNTAGMA" → "Syntagma"); acronyms stay.
+    static func calm(_ s: String) -> String {
+        s.split(separator: " ", omittingEmptySubsequences: false).map { w -> String in
+            let word = String(w)
+            guard word == word.uppercased(), word.contains(where: \.isLetter) else { return word }
+            if acronyms.contains(word.filter(\.isLetter)) { return word }
+            var out = "", start = true
+            for c in word.lowercased() {
+                out.append(start && c.isLetter ? Character(c.uppercased()) : c)
+                if c.isLetter { start = false } else if "-(/.".contains(c) { start = true }
+            }
+            return out
+        }.joined(separator: " ")
+    }
+    private static let acronyms: Set<String> = ["KTEL", "IKEA", "OAKA", "OTE", "OSE", "OASA", "OSETH", "ATM", "EKAB", "TEI", "IKA", "EOT", "DEI", "AB", "II", "III", "IV"]
 }
 
 

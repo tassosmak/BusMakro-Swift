@@ -26,16 +26,16 @@ enum WatchFlag: String, CaseIterable, Identifiable {
 
     var about: String {
         switch self {
-        case .crownZoom: "Tracking a bus, the Crown zooms from the whole road in to the bus. Off: it does nothing then."
-        case .walkToStop: "Not at your stop yet: the walk there on the map and its minutes on the card."
-        case .goNowBuzz: "Two firm taps when the walk takes as long as the bus has left."
-        case .rideProgress: "On the bus: a bar filling up as you pass stops, and the next stop."
-        case .doubleTap: "Pinch twice for I'm On It while waiting."
-        case .trackedRoad: "The bus's road to your stop, blue as on the iPhone."
-        case .onlyTrackedBus: "Tracking a bus hides your other stops (no Crown scrolling). Off: they stay."
-        case .stopHere: "Within 70 m of a stop, it comes first on the home and the complication."
-        case .wristRide: "The bus button and On the 810?: pick where you get off from the wrist; taps one stop before and at it."
-        case .tripSteps: "A trip followed on the iPhone: its step big, a different tap for each moment."
+        case .crownZoom: "Tracking a bus, the Crown zooms from the whole road in to the bus. Off: it does nothing then"
+        case .walkToStop: "Not at your stop yet: the walk there on the map and its minutes on the card"
+        case .goNowBuzz: "Two firm taps when the walk takes as long as the bus has left"
+        case .rideProgress: "On the bus: a bar filling up as you pass stops, and the next stop"
+        case .doubleTap: "Pinch twice for I'm On It while waiting"
+        case .trackedRoad: "The bus's road to your stop, blue as on the iPhone"
+        case .onlyTrackedBus: "Tracking a bus hides your other stops (no Crown scrolling). Off: they stay"
+        case .stopHere: "Within 70 m of a stop, it comes first on the home and the complication"
+        case .wristRide: "The bus button and On the 810?: pick where you get off from the wrist; taps one stop before and at it"
+        case .tripSteps: "A trip followed on the iPhone: its step big, a different tap for each moment"
         }
     }
 

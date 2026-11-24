@@ -155,7 +155,8 @@ struct TripStepCard: View {
         .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(tint.opacity(0.6), lineWidth: 1))
         .accessibilityElement(children: .combine)
     }
-    private var tint: Color { trip.kind == "getoff" ? .yellow : trip.kind == "walk" ? .white : .cyan }
+    /// Yellow only when it's time to act (get off next); otherwise quiet white.
+    private var tint: Color { trip.kind == "getoff" ? .yellow : .white }
 }
 
 extension Color {

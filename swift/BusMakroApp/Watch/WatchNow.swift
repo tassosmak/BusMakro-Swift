@@ -132,7 +132,7 @@ struct NowCard: View {
                     // the walk against the bus: go now when it takes as long as the bus has left
                     let late = (t.minutes(at: now) ?? 99) <= w + 1
                     Label(late ? String(localized: "Walk \(w) min · go now") : String(localized: "Walk \(w) min"), systemImage: "figure.walk")
-                        .font(.caption2.weight(late ? .semibold : .regular)).foregroundStyle(late ? Color.orange : WatchFormat.subtle).lineLimit(1)
+                        .font(.caption2.weight(late ? .semibold : .regular)).foregroundStyle(late ? Color.yellow : WatchFormat.subtle).lineLimit(1)
                 } else if let c = count { Text(c).font(.caption2.monospacedDigit()).foregroundStyle(WatchFormat.subtle).lineLimit(1) }
             }
             .layoutPriority(1)
@@ -202,7 +202,7 @@ struct NowPage: View {
 struct TrackedBusPin: View {
     let line: String
     var body: some View {
-        Text(line).font(.system(size: 10, weight: .bold, design: .rounded)).foregroundStyle(.black)
+        Text(line).font(.system(size: 10, weight: .semibold, design: .rounded)).foregroundStyle(.black)
             .minimumScaleFactor(0.6).lineLimit(1)
             .frame(width: 26, height: 26).background(.yellow, in: Circle())
             .overlay(Circle().stroke(.white, lineWidth: 1.5))

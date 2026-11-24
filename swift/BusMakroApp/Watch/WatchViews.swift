@@ -67,7 +67,7 @@ struct StopRow: View {
                 if let m = metres {
                     Text(m <= 2500 ? "\(WatchFormat.distance(m)) · ~\(max(1, Int((m / 80).rounded()))) min" : WatchFormat.distance(m))
                         .font(.caption2.monospacedDigit())
-                        .foregroundStyle(closest ? Color.orange : WatchFormat.subtle)
+                        .foregroundStyle(WatchFormat.subtle)  // distance isn't a warning: no orange
                 }
                 if let n = next { LineBadge(line: n.line) }
             }
@@ -225,7 +225,7 @@ struct LinePage: View {
                     Button(action: toggleAlert) {
                         Image(systemName: alertOn ? "bell.fill" : "bell")
                             .font(.system(size: 15, weight: .semibold))
-                            .foregroundStyle(alertOn ? Color.orange : .white)
+                            .foregroundStyle(alertOn ? Color.yellow : .white)  // yellow: a bus you're following
                             .frame(width: 32, height: 32)
                             .glass(in: Circle())
                             .padding(6).contentShape(Rectangle())  // 44 pt to hit
@@ -267,7 +267,7 @@ struct IdlePage: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 6) {
-                Text("No bus on its way").font(.system(.footnote, design: .rounded).bold()).foregroundStyle(WatchFormat.subtle)
+                Text("No bus on its way").font(.system(.footnote, design: .rounded).weight(.semibold)).foregroundStyle(WatchFormat.subtle)
                 ForEach(lines) { l in
                     HStack(spacing: 6) {
                         LineBadge(line: l.line)
@@ -289,7 +289,7 @@ struct LineBadge: View {
 
     var body: some View {
         Text(line)
-            .font(.system(large ? .body : .footnote, design: .rounded).bold())
+            .font(.system(large ? .body : .footnote, design: .rounded).weight(.semibold))
             .lineLimit(1).fixedSize()  // never broken over two lines ("X9 / 5")
             .foregroundStyle(.white)
             .padding(.horizontal, large ? 8 : 6).padding(.vertical, 2)
