@@ -112,11 +112,11 @@ struct WatchMapHome: View {
             .focusable()
             // the Crown: from stop to stop; while a bus is tracked, it zooms in on the bus instead
             .digitalCrownRotation($crown, from: 0, through: model.now != nil ? 6 : Double(max(0, stops.count - 1)), by: model.now != nil ? nil : 1,
-                                  sensitivity: .low, isContinuous: false, isHapticFeedbackEnabled: true)
+                                  sensitivity: model.now != nil ? .medium : .low, isContinuous: false, isHapticFeedbackEnabled: true)
             .onChange(of: crown) { _, v in
                 if model.now != nil { lookedAround = nil; zoomTracked(); return }
                 let i = Int(v.rounded())
-                if i != index, stops.indices.contains(i) { withAnimation(.snappy) { index = i } }
+                if i != index, stops.indices.contains(i) { withAnimation(.snappy(duration: 0.22)) { index = i } }
             }
             .onChange(of: index) { if keepCamera { keepCamera = false } else { focus() } }
             .onChange(of: stops.map(\.id)) { old, new in
@@ -183,7 +183,7 @@ struct WatchMapHome: View {
                             LineBadge(line: "000").redacted(reason: .placeholder)  // loading: a badge's room, so nothing jumps
                         }
                     }
-                    .animation(.snappy, value: cardLine(s)?.line)
+                    .animation(.snappy(duration: 0.22), value: cardLine(s)?.line)
                     Spacer(minLength: 2)
                     if let m = cardLine(s)?.arrivalsMinutes.first {
                         Text(WatchFormat.minutes(model.minutesNow(m, at: s.id)))
@@ -321,7 +321,7 @@ struct WatchMapHome: View {
         }
         let region = MKCoordinateRegion(center: c, span: .init(latitudeDelta: r.span.latitudeDelta * k, longitudeDelta: r.span.longitudeDelta * k))
         trackedPlaced = c
-        if animated { withAnimation(.easeInOut(duration: 0.6)) { camera = .region(region) } } else { camera = .region(region) }
+        withAnimation(animated ? .easeOut(duration: 0.32) : .linear(duration: 0.12)) { camera = .region(region) }
     }
 
     /// The map glides to the selected stop, with you in view when you're close.
@@ -330,7 +330,7 @@ struct WatchMapHome: View {
         guard let s = selected else {
             // nothing to show (no favourites yet): the map around you, not somewhere at random
             if let u = model.location {
-                withAnimation(.easeInOut(duration: 0.6)) {
+                withAnimation(.easeOut(duration: 0.32)) {
                     camera = .region(MKCoordinateRegion(center: u, span: MKCoordinateSpan(latitudeDelta: 0.006, longitudeDelta: 0.006)))
                 }
             }
@@ -349,7 +349,7 @@ struct WatchMapHome: View {
            abs(r.span.latitudeDelta - latDelta) / latDelta < 0.15 { return }
         lastRegion = region
         placed = center
-        withAnimation(.easeInOut(duration: 0.6)) { camera = .region(region) }
+        withAnimation(.easeOut(duration: 0.32)) { camera = .region(region) }
     }
 }
 
@@ -373,7 +373,7 @@ struct StopPin: View {
         .shadow(color: .black.opacity(0.35), radius: 2, y: 1)
         .opacity(selected ? 1 : 0.7)
         .padding(12).contentShape(Rectangle())  // a bigger target than the 20 pt sign
-        .animation(.snappy, value: selected)
+        .animation(.snappy(duration: 0.2), value: selected)
     }
 }
 
@@ -441,7 +441,7 @@ private struct TrackedFollow: ViewModifier {
     func body(content: Content) -> some View {
         content
             .navigationDestination(item: $showNow) { t in NowPage(model: model, t: model.tracked.first(where: { $0.bus == t.bus }) ?? t) }
-            .animation(.snappy, value: model.now?.bus)
+            .animation(.snappy(duration: 0.25), value: model.now?.bus)
             .onChange(of: model.now) { follow() }
     }
 }
