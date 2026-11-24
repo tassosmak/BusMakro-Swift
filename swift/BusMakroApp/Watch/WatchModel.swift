@@ -35,6 +35,8 @@ final class WatchModel: NSObject, CLLocationManagerDelegate, WCSessionDelegate {
     var usual: Stop?
     /// Minutes on foot to the tracked bus's stop, when you aren't there yet (the home's walk).
     var walkMinutes: Int?
+    /// The bus the iPhone thinks you're on (moving with it): the home offers "Wake me".
+    var onBoard: (line: String, bus: String)?
     /// The bus alerts set on the iPhone: "stopID|line" → the bus.
     var phoneAlerts: [String: String] = [:]
     /// The trip followed on the iPhone, its current step.
@@ -91,7 +93,7 @@ final class WatchModel: NSObject, CLLocationManagerDelegate, WCSessionDelegate {
 
     /// The home's stops: your usual one now, then your favourites; the nearest ones only when you have none.
     var homeStops: [Stop] {
-        let mine = ([usual].compactMap { $0 } + favourites).reduce(into: [Stop]()) { out, s in if !out.contains(where: { $0.id == s.id }) { out.append(s) } }
+        let mine = ([hereStop, usual].compactMap { $0 } + favourites).reduce(into: [Stop]()) { out, s in if !out.contains(where: { $0.id == s.id }) { out.append(s) } }
         return mine.isEmpty ? Array(nearby.prefix(3)) : mine
     }
 
@@ -101,7 +103,7 @@ final class WatchModel: NSObject, CLLocationManagerDelegate, WCSessionDelegate {
         // else the nearest stop
         let atFavourite = favourites.compactMap { s in distance(to: s).map { (s, $0) } }
             .filter { $0.1 < 600 }.min { $0.1 < $1.1 }?.0
-        let stop = atFavourite ?? favourites.first ?? nearby.first
+        let stop = hereStop ?? atFavourite ?? favourites.first ?? nearby.first
         let near = stop.flatMap { distance(to: $0) }.map { $0 < 600 }
         if ComplicationStop.save(stop.map { ComplicationStop(id: $0.id, title: title($0), near: near, city: City.current.rawValue) }) {
             WidgetCenter.shared.reloadAllTimelines()
@@ -161,8 +163,21 @@ final class WatchModel: NSObject, CLLocationManagerDelegate, WCSessionDelegate {
         switch manager.authorizationStatus {
         case .notDetermined: manager.requestWhenInUseAuthorization()
         case .denied, .restricted: problem = String(localized: "Allow location in Settings to see stops near you.")
-        default: manager.requestLocation()
+        default: follow()
         }
+    }
+
+    /// While the app is open: your location as you walk (every 25 m), so the stop you reach comes up by itself.
+    private func follow() {
+        manager.distanceFilter = 25
+        manager.startUpdatingLocation()
+    }
+
+    /// The stop you're at (within 70 m of it), if any: the home and the complication show it first.
+    var hereStop: Stop? {
+        guard WatchFlag.on(.stopHere), let u = location else { return nil }
+        return nearby.lazy.map { ($0, Geo.distance(u.latitude, u.longitude, $0.latitude, $0.longitude)) }
+            .filter { $0.1 < 70 }.min { $0.1 < $1.1 }?.0
     }
 
     func refreshNearby() { manager.requestLocation() }
@@ -170,7 +185,7 @@ final class WatchModel: NSObject, CLLocationManagerDelegate, WCSessionDelegate {
     nonisolated func locationManagerDidChangeAuthorization(_ m: CLLocationManager) {
         let status = m.authorizationStatus
         MainActor.assumeIsolated {
-            if status == .authorizedWhenInUse || status == .authorizedAlways { problem = nil; manager.requestLocation() }
+            if status == .authorizedWhenInUse || status == .authorizedAlways { problem = nil; follow() }
             else if status == .denied { problem = String(localized: "Allow location in Settings to see stops near you.") }
         }
     }
@@ -179,6 +194,9 @@ final class WatchModel: NSObject, CLLocationManagerDelegate, WCSessionDelegate {
         guard let c = locations.last?.coordinate else { return }
         MainActor.assumeIsolated {
             location = c
+            // the stops around you again only after you've moved 120 m (each update is 25 m)
+            if let l = lastLoadAt, Geo.distance(l.latitude, l.longitude, c.latitude, c.longitude) < 120 { updateComplication(); return }
+            lastLoadAt = c
             lastLookAt = c
             Task { await loadNearby(c) }
         }
@@ -296,6 +314,7 @@ final class WatchModel: NSObject, CLLocationManagerDelegate, WCSessionDelegate {
         Task { await loadNearby(c) }
     }
     @ObservationIgnored private var lastLookAt: CLLocationCoordinate2D?
+    @ObservationIgnored private var lastLoadAt: CLLocationCoordinate2D?
 
     /// The stops nearest a point: OASA's in Athens; elsewhere from the city's stop index in the app.
     private func closestStops(_ c: CLLocationCoordinate2D) async throws -> [Stop] {

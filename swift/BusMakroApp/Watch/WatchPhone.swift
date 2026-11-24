@@ -7,6 +7,11 @@ import WatchConnectivity
 struct PhoneTrip: Equatable {
     let symbol: String, headline: String, detail: String, line: String, destination: String
     let arrive: Date
+    /// The moment: "walk", "board", "ride" or "getoff" (each has its own tap on the wrist).
+    var kind = "walk"
+    var step = 0, steps = 1
+    var color = ""
+    var stopsLeft: Int?
 }
 
 /// BusMakro on the Watch talking to BusMakro on the iPhone (see the iPhone's WatchSync.swift).
@@ -15,6 +20,7 @@ extension WatchModel {
     func readPhoneExtras() {
         guard let p = phone else { return }
         usual = (p["usual"] as? [String: Any]).flatMap(Self.stop)
+        onBoard = (p["onBoard"] as? [String: Any]).flatMap { d in (d["line"] as? String).flatMap { l in (d["bus"] as? String).map { (l, $0) } } }
         let t = (p["alerts"] as? [[String: Any]] ?? []).compactMap(PhoneTracked.init)
         if t != tracked { tracked = t }
         saveTrackedForComplication()
@@ -25,7 +31,9 @@ extension WatchModel {
             trip = PhoneTrip(symbol: t["symbol"] as? String ?? "arrow.triangle.turn.up.right.circle", headline: h,
                              detail: t["detail"] as? String ?? "", line: t["line"] as? String ?? "",
                              destination: t["destination"] as? String ?? "",
-                             arrive: Date(timeIntervalSince1970: t["arrive"] as? Double ?? 0))
+                             arrive: Date(timeIntervalSince1970: t["arrive"] as? Double ?? 0),
+                             kind: t["kind"] as? String ?? "walk", step: t["step"] as? Int ?? 0, steps: t["steps"] as? Int ?? 1,
+                             color: t["color"] as? String ?? "", stopsLeft: (t["stopsLeft"] as? Int).flatMap { $0 < 0 ? nil : $0 })
         } else { trip = nil }
     }
 

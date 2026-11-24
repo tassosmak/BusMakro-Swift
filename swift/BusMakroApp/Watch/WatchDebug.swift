@@ -6,7 +6,7 @@ import WidgetKit
 /// The Watch's own feature flags: what each new Watch feature does can be switched off here to compare,
 /// in Debug and TestFlight-from-Xcode builds only. Releases use each flag's shipped value.
 enum WatchFlag: String, CaseIterable, Identifiable {
-    case crownZoom, walkToStop, goNowBuzz, rideProgress, doubleTap, trackedRoad, onlyTrackedBus
+    case crownZoom, walkToStop, goNowBuzz, rideProgress, doubleTap, trackedRoad, onlyTrackedBus, stopHere, wristRide, tripSteps
     var id: String { rawValue }
 
     var title: String {
@@ -18,6 +18,9 @@ enum WatchFlag: String, CaseIterable, Identifiable {
         case .doubleTap: "Double tap: I'm On It"
         case .trackedRoad: "Road to your stop"
         case .onlyTrackedBus: "Only the tracked bus"
+        case .stopHere: "Your stop as you arrive"
+        case .wristRide: "On a bus? from the wrist"
+        case .tripSteps: "Trip steps with wrist taps"
         }
     }
 
@@ -30,6 +33,9 @@ enum WatchFlag: String, CaseIterable, Identifiable {
         case .doubleTap: "Pinch twice for I'm On It while waiting."
         case .trackedRoad: "The bus's road to your stop, blue as on the iPhone."
         case .onlyTrackedBus: "Tracking a bus hides your other stops (no Crown scrolling). Off: they stay."
+        case .stopHere: "Within 70 m of a stop, it comes first on the home and the complication."
+        case .wristRide: "The bus button and On the 810?: pick where you get off from the wrist; taps one stop before and at it."
+        case .tripSteps: "A trip followed on the iPhone: its step big, a different tap for each moment."
         }
     }
 

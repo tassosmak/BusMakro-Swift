@@ -32,6 +32,9 @@ struct WatchMapHome: View {
     @State private var trackedRegion: MKCoordinateRegion?
     /// The bus "go now" already buzzed for.
     @State private var goNowFor: String?
+    /// "On a bus?" from the wrist, and the bus you said you're on (its stops to pick from).
+    @State private var pickBus = false
+    @State private var pickRide: RideChoice?
     /// Where zoomTracked() last put the map, and when you last moved it yourself: the map leaves you
     /// alone for a while after you pan, then glides back to the bus.
     @State private var trackedPlaced: CLLocationCoordinate2D?
@@ -57,7 +60,10 @@ struct WatchMapHome: View {
     /// Companion to the iPhone: your usual stop and favourites (the nearest only when you have none).
     private var favourites: Bool { !model.favourites.isEmpty || model.usual != nil }
     /// While the iPhone tracks a bus the home is about that bus only: no stops to scroll through.
-    private var stops: [Stop] { model.now == nil || !WatchFlag.on(.onlyTrackedBus) ? model.homeStops : [] }
+    private var stops: [Stop] {
+        let busy = (model.now != nil && WatchFlag.on(.onlyTrackedBus)) || (model.trip != nil && WatchFlag.on(.tripSteps))
+        return busy ? [] : model.homeStops
+    }
     private var selected: Stop? { stops.indices.contains(index) ? stops[index] : nil }
 
     var body: some View {
@@ -110,6 +116,15 @@ struct WatchMapHome: View {
                 }
 
                 bottom
+                // "On a bus?" from the wrist, where Find My has its button (nothing tracked, no trip)
+                if model.now == nil && model.trip == nil && WatchFlag.on(.wristRide) {
+                    VStack {
+                        HStack { RoundButton(symbol: "bus.fill", label: "On a bus?") { pickBus = true }; Spacer() }
+                        Spacer()
+                    }
+                    .padding(.leading, 4).padding(.top, 5)
+                    .ignoresSafeArea(edges: .top)
+                }
             }
             .toolbar(.hidden, for: .navigationBar)
             .focusable()
@@ -147,6 +162,7 @@ struct WatchMapHome: View {
             }
             .navigationDestination(item: $open) { WatchStopView(model: model, stop: $0) }
             .modifier(TrackedFollow(model: model, showNow: $showNow) { focusTracked() })
+            .modifier(WristMoments(model: model, pickBus: $pickBus, pickRide: $pickRide))
             // not at your stop yet: the walk there, from Apple Maps (again when you've moved on)
             .task(id: walkKey) { await findWalk() }
             // "go now": a firm tap on the wrist once per bus, when the walk takes as long as the bus has left
@@ -228,9 +244,18 @@ struct WatchMapHome: View {
     private var bottom: some View {
         VStack {
             Spacer()
-            if let t = model.trip { TripCard(trip: t).transition(.move(edge: .bottom).combined(with: .opacity)) }
+            if let t = model.trip, WatchFlag.on(.tripSteps) {
+                // a trip followed on the iPhone: its step, big; nothing else competes with it
+                TripStepCard(trip: t).transition(.move(edge: .bottom).combined(with: .opacity)).padding(.bottom, 22)
+            } else if let t = model.trip {
+                TripCard(trip: t).transition(.move(edge: .bottom).combined(with: .opacity))
+            } else if model.now == nil, let o = model.onBoard, WatchFlag.on(.wristRide) {
+                OnBoardWatchCard(line: o.line) { pickRide = RideChoice(line: o.line, bus: o.bus) }
+            }
             // what the iPhone is doing comes first: the bus you're waiting for or riding
-            if let t = model.now {
+            if model.trip != nil && WatchFlag.on(.tripSteps) {
+                EmptyView()
+            } else if let t = model.now {
                 NowCard(t: t, walk: model.walkMinutes, open: { showNow = t }, board: !t.riding && t.drop != nil ? { model.board(t) } : nil).transition(.move(edge: .bottom).combined(with: .opacity))
                     .padding(.bottom, 22)  // where the pull bar would be: clear of the screen's rounded corners
             } else {
@@ -459,5 +484,31 @@ private struct TrackedFollow: ViewModifier {
             .navigationDestination(item: $showNow) { t in NowPage(model: model, t: model.tracked.first(where: { $0.bus == t.bus }) ?? t) }
             .animation(.snappy(duration: 0.25), value: model.now?.bus)
             .onChange(of: model.now) { follow() }
+    }
+}
+
+struct RideChoice: Hashable, Identifiable { var id: String { bus }; let line: String; let bus: String }
+
+/// The wrist's own moments: the pickers for "On a bus?", and a tap for each step of a ride or a trip.
+private struct WristMoments: ViewModifier {
+    let model: WatchModel
+    @Binding var pickBus: Bool
+    @Binding var pickRide: RideChoice?
+    @State private var lastAway: Int?
+    func body(content: Content) -> some View {
+        content
+            .navigationDestination(isPresented: $pickBus) { BusPickPage(model: model) }
+            .navigationDestination(item: $pickRide) { r in RidePickPage(model: model, line: r.line, bus: r.bus) }
+            // riding: one stop before, and at your stop
+            .onChange(of: model.now?.away) { _, a in
+                guard WatchFlag.on(.wristRide), let t = model.now, t.riding, let a, a != lastAway else { lastAway = model.now?.away; return }
+                lastAway = a
+                if a == 1 { WristTap.play("getoff") } else if a == 0 { WristTap.play("here") }
+            }
+            // a trip: each new step its own tap
+            .onChange(of: model.trip.map { "\($0.step)|\($0.kind)" }) { old, new in
+                guard WatchFlag.on(.tripSteps), old != nil, new != nil, let t = model.trip else { return }
+                WristTap.play(t.kind == "walk" && t.step > 0 ? "change" : t.kind)
+            }
     }
 }

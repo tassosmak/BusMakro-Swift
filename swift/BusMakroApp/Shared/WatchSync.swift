@@ -74,6 +74,8 @@ final class WatchSync: NSObject, WCSessionDelegate {
                 }
                 return a
             }
+            // the bus you seem to be on (iPhone's location moving with it): the Watch offers to wake you
+            if let o = m.onBoard, m.riding == nil { p["onBoard"] = ["line": o.line, "bus": o.bus] }
             // nothing tracked: your usual stop for this time of day comes first on the Watch
             if let c = Commutes.now() {
                 p["usual"] = ["id": c.stop.id, "name": c.stop.name, "name_en": c.stop.nameEnglish, "street": c.stop.street,
@@ -82,7 +84,11 @@ final class WatchSync: NSObject, WCSessionDelegate {
             if let f = m.followed {
                 let t = Model.describe(f)
                 p["trip"] = ["symbol": t.symbol, "headline": t.headline, "detail": t.detail, "line": t.line,
-                             "destination": f.destination, "arrive": f.arrive.timeIntervalSince1970]
+                             "destination": f.destination, "arrive": f.arrive.timeIntervalSince1970,
+                             // which moment it is, for the Watch's wrist taps: walk, board, ride, get off
+                             "step": f.step, "steps": f.trip.legs.count, "color": t.color,
+                             "kind": f.leg.mode == .walk ? "walk" : (t.stopsLeft == nil ? "board" : (t.stopsLeft! <= 1 ? "getoff" : "ride")),
+                             "stopsLeft": t.stopsLeft ?? -1]
             }
         }
         return p
@@ -185,6 +191,25 @@ final class WatchSync: NSObject, WCSessionDelegate {
                 out.append(e)
             }
             return ["ok": true, "lines": out]
+        case "nearBuses":
+            // "On a bus?" from the Watch: the buses nearest the iPhone, nearest first
+            guard let model else { return ["buses": []] }
+            let b = await model.nearestBuses()
+            return ["buses": b.map { ["line": $0.line, "bus": $0.bus, "to": $0.to ?? "", "metres": $0.metres] }]
+        case "rideStops":
+            // where you could get off: the stops ahead of that bus, from where it is now
+            guard let line = m["line"] as? String, let bus = m["bus"] as? String, let model,
+                  let d = try? await TransitClient().detail(line: line),
+                  let v = try? await TransitClient().live(line: line).vehicles.first(where: { $0.id == bus }) else { return ["stops": []] }
+            return ["stops": model.stopsAhead(ofBus: v, detail: d).prefix(30).map { ["id": $0.id, "name": $0.name] }]
+        case "ride":
+            // wake me at my stop, set on the Watch: the iPhone follows the bus there
+            guard let line = m["line"] as? String, let bus = m["bus"] as? String, let stop = m["stop"] as? String, let model else { break }
+            LiveBus.end(bus)
+            model.watches[bus] = BusWatch(line: line, stop: stop, stopName: m["stopName"] as? String ?? stop, stops: 1, kind: .ride)
+            model.onBoard = nil
+            UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
+            model.startWatchLoop()
         case "board":
             // "I'm on it" from the Watch: the alert becomes the ride to where you get off
             guard let bus = m["bus"] as? String, let model, let w = model.watches[bus], let s = w.dropStop else { break }
