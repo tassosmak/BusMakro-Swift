@@ -101,6 +101,20 @@ extension Model {
         openLine(t.line, at: stop)
     }
 
+    /// The bus you're on now: the one you ride with a wake-me set, else the one you were noticed on.
+    var currentBus: (line: String, bus: String)? {
+        riding.map { ($0.watch.line, $0.bus) } ?? onBoard.map { ($0.line, $0.bus) }
+    }
+
+    /// The trip planner from the bus you're on: where it is, and its stops still ahead.
+    func busForPlanner(line: String, bus: String) async -> (place: TripPlanner.Place, onBus: TripPlanner.OnBus)? {
+        guard let d = try? await TransitClient().detail(line: line),
+              let v = try? await TransitClient().live(line: line).vehicles.first(where: { $0.id == bus }) else { return nil }
+        let ahead = stopsAhead(ofBus: v, detail: d).map(\.id)
+        guard !ahead.isEmpty else { return nil }
+        return (TripPlanner.Place(name: String(localized: "On the \(line)"), lat: v.latitude, lon: v.longitude), .init(line: line, ahead: ahead))
+    }
+
     func dismissOnBoard() {
         if let o = onBoard { rideDismissed.insert("\(o.line)|\(o.bus)") }
         withAnimation(.snappy) { onBoard = nil }

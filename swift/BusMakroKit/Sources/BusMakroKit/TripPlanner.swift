@@ -118,9 +118,17 @@ public struct TripPlanner: Sendable {
     /// A typical wait before boarding (replaced by the real one for the first ride).
     static func typicalWait(_ mode: Mode) -> Double { mode == .metro ? 3 : mode == .tram ? 5 : 7 }
 
+    /// You're on a bus already: its line and the stops still ahead of it, the next one first.
+    public struct OnBus: Sendable, Hashable {
+        public let line: String
+        public let ahead: [String]
+        public init(line: String, ahead: [String]) { self.line = line; self.ahead = ahead }
+    }
+
     /// The best few trips, fastest first, each with a different set of lines.
     /// `modes`: the kinds of ride allowed (nil: all); walking is always allowed.
-    public func plan(from a: Place, to b: Place, modes: Set<Mode>? = nil, limit: Int = 5) -> [Trip] {
+    /// `onBus`: planned from the bus you're on: the first ride is that bus, to any stop ahead (no walk, no wait).
+    public func plan(from a: Place, to b: Place, modes: Set<Mode>? = nil, limit: Int = 5, onBus: OnBus? = nil) -> [Trip] {
         // the lines at a stop, of the allowed kinds
         func on(_ stop: String) -> [(pattern: Int, index: Int)] {
             let all = at[stop] ?? []
@@ -155,7 +163,26 @@ public struct TripPlanner: Sendable {
             if found[key].map({ total < $0.0 }) ?? true { found[key] = (total, legs) }
         }
 
-        for (o, m0) in origins {
+        // on a bus: its own route from the next stop on is the first ride
+        if let bus = onBus, let first0 = bus.ahead.first,
+           // the way of its line whose stops from here go on as the bus's do (the first few agree)
+           let (p, i) = (at[first0] ?? []).first(where: { hit in
+               let pat = patterns[hit.pattern], n = min(3, bus.ahead.count)
+               return pat.line == bus.line && Array(pat.stops.dropFirst(hit.index).prefix(n)) == Array(bus.ahead.prefix(n))
+           }) {
+            let pat = patterns[p]
+            for k in stride(from: i, to: pat.stops.count, by: 1) {
+                let t = 1 + pat.cumulative[k] - pat.cumulative[i]  // about a minute to the next stop
+                let s = pat.stops[k]
+                if first[s].map({ t < $0.minutes }) ?? true {
+                    first[s] = Arrival(minutes: t, pattern: p, board: i, alight: k, walk0: 0, origin: first0)
+                }
+                if let m = dests[s] {
+                    keep(t + Self.walkMinutes(m), [walk(a, places[first0]!, 0), leg(p, i, k), walk(places[s]!, b, m)])
+                }
+            }
+        }
+        for (o, m0) in origins where onBus == nil {
             for (p, i) in on(o) {
                 let pat = patterns[p]
                 let start = Self.walkMinutes(m0) + Self.typicalWait(pat.mode)
@@ -191,7 +218,9 @@ public struct TripPlanner: Sendable {
             }
         }
         // two changes, only when one wasn't enough (slower to work out, and slower to ride)
-        if found.isEmpty, Self.twoChanges {
+        // (always looked for: in Athens bus → metro → another metro line is two changes, and it was never
+        // tried while any slower one-change trip existed)
+        if Self.twoChanges {
             struct Board { var minutes: Double; var from: String; var walk: Double }
             var boards: [Int: [Int: Board]] = [:]   // pattern → stop index → best time to board there
             for (s, arr) in first {
@@ -242,9 +271,18 @@ public struct TripPlanner: Sendable {
             }
         }
         var trips = found.values.sorted { $0.0 < $1.0 }.map { Trip(legs: $0.1.filter { $0.mode != .walk || $0.minutes > 0 }) }
-        // walking can be the best way
+        if onBus != nil {
+            // on the bus already: no walk to it, no wait for it
+            trips = trips.map { t in
+                var legs = t.legs
+                if legs.first?.mode == .walk { legs.removeFirst() }
+                if !legs.isEmpty, legs[0].line == onBus!.line { legs[0].wait = 0; legs[0].waitIsLive = true }
+                return Trip(legs: legs)
+            }
+        }
+        // walking can be the best way (not off a moving bus)
         let direct = Geo.distance(a.lat, a.lon, b.lat, b.lon)
-        if direct < 2500 {
+        if direct < 2500, onBus == nil {
             let w = Trip(legs: [walk(a, b, direct)])
             // a ride that's no quicker than walking there, or has you walk more than the walk itself,
             // isn't worth offering ("walk 6 min, the 230 for 2 stops, walk 5 min" to a place 1 min away)
@@ -254,7 +292,7 @@ public struct TripPlanner: Sendable {
         // not ten variations of the same ride: one trip per first line, and none far slower than the best
         let best = trips.first?.minutes ?? 0
         var seen = Set<String>(), out: [Trip] = []
-        for t in trips where t.minutes <= best + 40 && seen.insert(t.rides.first.map { $0.line } ?? "walk").inserted {
+        for t in trips where t.minutes <= best + 40 && seen.insert(t.rides.prefix(2).map(\.line).joined(separator: ">").isEmpty ? "walk" : t.rides.prefix(2).map(\.line).joined(separator: ">")).inserted {
             out.append(t)
             if out.count == limit { break }
         }

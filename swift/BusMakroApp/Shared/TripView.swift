@@ -77,13 +77,17 @@ extension Model {
 
 /// Where a trip starts or ends.
 enum TripEnd: Equatable {
+    var isBus: Bool { if case .bus = self { return true }; return false }
     case here
     case place(TripPlanner.Place)
+    /// The bus you're on (riding it, or noticed on it): planned from its stops ahead.
+    case bus(line: String, id: String)
 
     var title: String {
         switch self {
         case .here: String(localized: "My Location")
         case .place(let p): p.name
+        case .bus(let line, _): String(localized: "On the \(line)")
         }
     }
 }
@@ -164,8 +168,11 @@ struct TripView: View {
             .onChange(of: model.pendingTrip) { _, t in if let t { use(t); model.pendingTrip = nil } }
         }
         .onAppear {
+            // on a bus: the trip starts from it (stay on, then change), not from where you are on the road
+            let here: TripEnd = model.currentBus.map { .bus(line: $0.line, id: $0.bus) } ?? .here
+            if from == .here { from = here }
             if let t = model.pendingTrip { use(t); model.pendingTrip = nil }
-            else if let t = model.tripTo { from = .here; to = .place(t); model.tripTo = nil; Task { await plan() } }
+            else if let t = model.tripTo { from = here; to = .place(t); model.tripTo = nil; Task { await plan() } }
             else if to == nil { editing = .to }
         }
         .onDisappear { model.pickingPlace = nil }
@@ -405,6 +412,7 @@ struct TripView: View {
         switch end {
         case .here: model.userLocation.map { TripPlanner.Place(name: String(localized: "My Location"), lat: $0.latitude, lon: $0.longitude) }
         case .place(let p): p
+        case .bus: model.userLocation.map { TripPlanner.Place(name: end.title, lat: $0.latitude, lon: $0.longitude) }
         }
     }
 
@@ -421,8 +429,14 @@ struct TripView: View {
             if model.userLocation == nil { noLocation = true; return }
         }
         noLocation = false
-        guard let a = point(from), let b = point(to) else { return }
+        guard var a = point(from) ?? (from.isBus ? TripPlanner.Place(name: from.title, lat: 0, lon: 0) : nil), let b = point(to) else { return }
         trips = nil
+        // on a bus: its stops ahead, from where it is now
+        var onBus: TripPlanner.OnBus?
+        if case .bus(let line, let id) = from {
+            guard let found = await model.busForPlanner(line: line, bus: id) else { trips = []; return }
+            a = found.place; onBus = found.onBus
+        }
         for _ in 0..<60 where model.planner == nil { try? await Task.sleep(for: .milliseconds(500)) }  // the index is still loading
         guard let planner = model.planner else { trips = []; return }
         leaving = max(Date(), departAt ?? Date())
@@ -431,7 +445,8 @@ struct TripView: View {
         let left = (allowed ?? [.bus, .metro, .tram]).subtracting(model.strikeModes)
         if !model.strikeModes.isEmpty, !left.isEmpty { allowed = left }
         let wantStepFree = stepFree
-        var rough = await Task.detached { planner.plan(from: a, to: b, modes: allowed, limit: wantStepFree ? 12 : 5) }.value
+        let start = a, bus = onBus
+        var rough = await Task.detached { planner.plan(from: start, to: b, modes: allowed, limit: wantStepFree ? 12 : 5, onBus: bus) }.value
         stepFreeNone = false
         if wantStepFree {
             let ok = rough.filter(StepFree.ok)
@@ -637,6 +652,10 @@ struct PlaceSearch: View {
             List {
                 if allowHere && text.isEmpty {
                     row("location.fill", String(localized: "My Location"), nil, tint: .blue) { onPick(.here) }
+                    // on a bus: plan from it (stay on, then change)
+                    if let b = model.currentBus {
+                        row("bus.fill", String(localized: "On the \(b.line)"), String(localized: "From the bus you're on"), tint: .orange) { onPick(.bus(line: b.line, id: b.bus)) }
+                    }
                 }
                 if text.isEmpty, model.pickingPlace == nil {
                     ForEach(SavedPlace.allCases) { k in

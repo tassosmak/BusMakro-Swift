@@ -47,4 +47,31 @@ final class TripPlannerTests: XCTestCase {
         let trips = p.plan(from: .init(name: "here", lat: 40.5919, lon: 22.9500), to: .init(name: "there", lat: 40.6401, lon: 22.9500))
         XCTAssertEqual(trips.first?.rides.first?.line, "M1")
     }
+
+    /// A bus to a metro line, then a change to another metro line: two changes, found even though a
+    /// slower one-change trip (the bus alone, then a long walk) exists.
+    func testTwoChangesWithMetro() throws {
+        let json = ##"{"lines":[{"id":"M1","name":"M1","name_en":"M1","kind":"metro","color":"#00A651","dirs":[{"d":"0","to":"C","stations":["R1","R2","R3"]},{"d":"1","to":"A","stations":["R3","R2","R1"]}]},{"id":"M2","name":"M2","name_en":"M2","kind":"metro","color":"#E2231A","dirs":[{"d":"0","to":"E","stations":["R3","R4","R5"]},{"d":"1","to":"C","stations":["R5","R4","R3"]}]}],"stations":{"R1":{"name":"A","name_en":"A","lat":37.9800,"lon":23.7300,"lines":["M1"]},"R2":{"name":"B","name_en":"B","lat":38.0000,"lon":23.7300,"lines":["M1"]},"R3":{"name":"C","name_en":"C","lat":38.0200,"lon":23.7300,"lines":["M1","M2"]},"R4":{"name":"D","name_en":"D","lat":38.0200,"lon":23.7600,"lines":["M2"]},"R5":{"name":"E","name_en":"E","lat":38.0200,"lon":23.7900,"lines":["M2"]}},"departures":{},"headways":{"R1":3,"R2":3,"R3":3,"R4":3,"R5":3}}"##
+        let rail = try Rail.load(Data(json.utf8))
+        // a bus from far from A (2 km south) to A's station
+        var stops: [String: StopIndex.Entry] = [:]
+        let lats = [37.9620, 37.9660, 37.9700, 37.9740, 37.9780, 37.9799]
+        for (i, lat) in lats.enumerated() {
+            stops["b\(i)"] = try JSONDecoder().decode(StopIndex.Entry.self, from: Data(#"{"name":"b\#(i)","lat":\#(lat),"lon":23.7300,"lines":["100"]}"#.utf8))
+        }
+        let index = StopIndex(stops: stops, routes: [StopIndex.Route(line: "100", headsign: "A", stops: stops.keys.sorted())])
+        let p = TripPlanner(index: index, rail: rail)
+        let trips = p.plan(from: .init(name: "here", lat: 37.9620, lon: 23.7301), to: .init(name: "there", lat: 38.0201, lon: 23.7900))
+        XCTAssertEqual(trips.first?.rides.map(\.line), ["100", "M1", "M2"])
+    }
+
+    /// Planned from the bus you're on: the first ride is that bus, with no walk and no wait.
+    func testFromTheBusYoureOn() throws {
+        let p = try planner()
+        let trips = p.plan(from: .init(name: "bus", lat: 37.9720, lon: 23.7200), to: .init(name: "there", lat: 37.9880, lon: 23.7201),
+                           onBus: .init(line: "100", ahead: ["2", "3", "4", "5", "6"]))
+        XCTAssertEqual(trips.first?.legs.first?.mode, .bus)
+        XCTAssertEqual(trips.first?.legs.first?.wait, 0)
+        XCTAssertEqual(trips.first?.legs.first?.from.id, "2")
+    }
 }
