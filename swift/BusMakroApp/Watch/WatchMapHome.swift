@@ -9,6 +9,39 @@ import WatchKit
 /// Nearby and Favourites; the one top right opens the list.
 struct WatchMapHome: View {
     @Bindable var model: WatchModel
+    private var tripKey: String {
+        guard let t = model.trip, let u = model.location else { return "" }
+        return "\(t.step)|\(t.kind)|\(Int(u.latitude * 2000))|\(Int(u.longitude * 2000))"
+    }
+
+    private func findTripWalk() async {
+        guard let t = model.trip, t.kind == "walk", let to = t.to, let u = model.location else { tripWalk = nil; return }
+        let r = MKDirections.Request()
+        r.source = MKMapItem(placemark: MKPlacemark(coordinate: u))
+        r.destination = MKMapItem(placemark: MKPlacemark(coordinate: to))
+        r.transportType = .walking
+        guard let route = try? await MKDirections(request: r).calculate().routes.first else { tripWalk = [u, to]; return }
+        var pts = [CLLocationCoordinate2D](repeating: .init(), count: route.polyline.pointCount)
+        route.polyline.getCoordinates(&pts, range: NSRange(location: 0, length: pts.count))
+        tripWalk = pts
+    }
+
+    /// You, the stop and the way between, above the step's card.
+    private func focusTrip() {
+        guard let t = model.trip else { return }
+        var pts: [CLLocationCoordinate2D] = (t.kind == "walk" ? (tripWalk ?? []) : t.path) + [t.to, model.location].compactMap { $0 }
+        if pts.isEmpty { return }
+        if t.kind != "walk", let u = model.location { pts.append(u) }
+        let lats = pts.map(\.latitude), lons = pts.map(\.longitude)
+        let pad = 0.0025
+        let latDelta = max(0.005, (lats.max()! - lats.min()!) + pad * 2) / 0.45
+        let lonDelta = max(latDelta * 0.8, (lons.max()! - lons.min()!) / 0.75 + pad * 2)
+        let center = CLLocationCoordinate2D(latitude: (lats.max()! + lats.min()!) / 2 - latDelta * 0.2, longitude: (lons.max()! + lons.min()!) / 2)
+        withAnimation(.snappy(duration: 0.3, extraBounce: 0)) {
+            camera = .region(MKCoordinateRegion(center: center, span: .init(latitudeDelta: latDelta, longitudeDelta: lonDelta)))
+        }
+    }
+
     private var walkKey: String {
         guard let t = model.now, !t.riding, let u = model.location else { return "" }
         return "\(t.stop)|\(Int(u.latitude * 2000))|\(Int(u.longitude * 2000))"  // about every 50 m
@@ -34,6 +67,8 @@ struct WatchMapHome: View {
     @State private var goNowFor: String?
     /// "On a bus?" from the wrist, and the bus you said you're on (its stops to pick from).
     @State private var pickBus = false
+    /// A trip's walk to its stop (Apple Maps), for the map.
+    @State private var tripWalk: [CLLocationCoordinate2D]?
     @State private var pickRide: RideChoice?
     /// Where zoomTracked() last put the map, and when you last moved it yourself: the map leaves you
     /// alone for a while after you pan, then glides back to the bus.
@@ -73,6 +108,7 @@ struct WatchMapHome: View {
                 Map(position: $camera, interactionModes: [.pan]) {  // drag to look around; the Crown moves between stops
                     UserAnnotation()
                     trackedPin
+                    tripMarks
                     // favourites last, so their pins sit on top of the others (as on the iPhone)
                     stopPins
                 }
@@ -163,6 +199,8 @@ struct WatchMapHome: View {
             .navigationDestination(item: $open) { WatchStopView(model: model, stop: $0) }
             .modifier(TrackedFollow(model: model, showNow: $showNow) { focusTracked() })
             .modifier(WristMoments(model: model, pickBus: $pickBus, pickRide: $pickRide))
+            // a trip's step: the way to walk (from Apple Maps) and the map framing you, the stop and the road
+            .task(id: tripKey) { await findTripWalk(); focusTrip() }
             // not at your stop yet: the walk there, from Apple Maps (again when you've moved on)
             .task(id: walkKey) { await findWalk() }
             // "go now": a firm tap on the wrist once per bus, when the walk takes as long as the bus has left
@@ -246,7 +284,7 @@ struct WatchMapHome: View {
             Spacer()
             if let t = model.trip, WatchFlag.on(.tripSteps) {
                 // a trip followed on the iPhone: its step, big; nothing else competes with it
-                TripStepCard(trip: t).transition(.move(edge: .bottom).combined(with: .opacity)).padding(.bottom, 22)
+                TripStepCard(trip: t).transition(.move(edge: .bottom).combined(with: .opacity)).padding(.bottom, 14)
             } else if let t = model.trip {
                 TripCard(trip: t).transition(.move(edge: .bottom).combined(with: .opacity))
             } else if model.now == nil, let o = model.onBoard, WatchFlag.on(.wristRide) {
@@ -264,7 +302,7 @@ struct WatchMapHome: View {
                     .simultaneousGesture(DragGesture(minimumDistance: 12).onEnded { if $0.translation.height < -20 { showList = true } })
             }
             // the pull bar, as Find My: drag it up (or tap it) for the whole list (not while tracking a bus)
-            if model.now == nil {
+            if model.now == nil && model.trip == nil {
             Capsule().fill(.white.opacity(0.55)).frame(width: 36, height: 5)
                 .frame(maxWidth: .infinity, minHeight: 22)
                 .contentShape(Rectangle())
@@ -296,6 +334,22 @@ struct WatchMapHome: View {
     }
 
     /// The bus you're tracking on the iPhone, where it is now.
+    @MapContentBuilder private var tripMarks: some MapContent {
+        if let t = model.trip, WatchFlag.on(.tripSteps) {
+            // walking: the way there, dotted; riding: the road, in the line's colour
+            if t.kind == "walk", let w = tripWalk, w.count > 1 {
+                MapPolyline(coordinates: w).stroke(.white, style: StrokeStyle(lineWidth: 3.5, lineCap: .round, dash: [1, 6]))
+            }
+            if t.kind != "walk", t.path.count > 1 {
+                MapPolyline(coordinates: t.path).stroke(.white, style: StrokeStyle(lineWidth: 7, lineCap: .round, lineJoin: .round))
+                MapPolyline(coordinates: t.path).stroke(Color(hex: t.color) ?? .blue, style: StrokeStyle(lineWidth: 4.5, lineCap: .round, lineJoin: .round))
+            }
+            if let to = t.to {
+                Annotation(t.toName, coordinate: to, anchor: .bottom) { StopPin(selected: true) }
+            }
+        }
+    }
+
     @MapContentBuilder private var trackedPin: some MapContent {
         if let t = model.now {
             // the road from the bus to your stop, then your stop, then the bus on top
@@ -366,6 +420,7 @@ struct WatchMapHome: View {
 
     /// The map glides to the selected stop, with you in view when you're close.
     private func focus() {
+        if model.trip != nil && WatchFlag.on(.tripSteps) { focusTrip(); return }
         if model.now?.busAt != nil { focusTracked(); return }
         guard let s = selected else {
             // nothing to show (no favourites yet): the map around you, not somewhere at random

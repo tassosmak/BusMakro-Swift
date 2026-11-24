@@ -152,3 +152,12 @@ struct TripStepCard: View {
     }
     private var tint: Color { trip.kind == "getoff" ? .yellow : trip.kind == "walk" ? .white : .cyan }
 }
+
+extension Color {
+    /// "#1F6BF2" → a colour (the iPhone sends each line's colour so).
+    init?(hex: String) {
+        let h = hex.trimmingCharacters(in: CharacterSet(charactersIn: "#"))
+        guard h.count == 6, let v = UInt32(h, radix: 16) else { return nil }
+        self.init(red: Double((v >> 16) & 0xFF) / 255, green: Double((v >> 8) & 0xFF) / 255, blue: Double(v & 0xFF) / 255)
+    }
+}

@@ -88,7 +88,10 @@ final class WatchSync: NSObject, WCSessionDelegate {
                              // which moment it is, for the Watch's wrist taps: walk, board, ride, get off
                              "step": f.step, "steps": f.trip.legs.count, "color": t.color,
                              "kind": f.leg.mode == .walk ? "walk" : (t.stopsLeft == nil ? "board" : (t.stopsLeft! <= 1 ? "getoff" : "ride")),
-                             "stopsLeft": t.stopsLeft ?? -1]
+                             "stopsLeft": t.stopsLeft ?? -1,
+                             // where this step goes (the stop to walk to, or where to get off) and the ride's road
+                             "toLat": f.leg.to.lat, "toLon": f.leg.to.lon, "toName": Names.place(f.leg.to.name, nil),
+                             "path": Array(f.leg.path.prefix(80).flatMap { [$0.lat, $0.lon] })]
             }
         }
         return p

@@ -12,6 +12,15 @@ struct PhoneTrip: Equatable {
     var step = 0, steps = 1
     var color = ""
     var stopsLeft: Int?
+    /// Where this step goes, and a ride's road (the stops in order).
+    var to: CLLocationCoordinate2D?
+    var toName = ""
+    var path: [CLLocationCoordinate2D] = []
+
+    static func == (a: Self, b: Self) -> Bool {
+        a.headline == b.headline && a.detail == b.detail && a.kind == b.kind && a.step == b.step && a.stopsLeft == b.stopsLeft
+            && a.to?.latitude == b.to?.latitude && a.to?.longitude == b.to?.longitude && a.path.count == b.path.count
+    }
 }
 
 /// BusMakro on the Watch talking to BusMakro on the iPhone (see the iPhone's WatchSync.swift).
@@ -33,7 +42,10 @@ extension WatchModel {
                              destination: t["destination"] as? String ?? "",
                              arrive: Date(timeIntervalSince1970: t["arrive"] as? Double ?? 0),
                              kind: t["kind"] as? String ?? "walk", step: t["step"] as? Int ?? 0, steps: t["steps"] as? Int ?? 1,
-                             color: t["color"] as? String ?? "", stopsLeft: (t["stopsLeft"] as? Int).flatMap { $0 < 0 ? nil : $0 })
+                             color: t["color"] as? String ?? "", stopsLeft: (t["stopsLeft"] as? Int).flatMap { $0 < 0 ? nil : $0 },
+                             to: (t["toLat"] as? Double).flatMap { la in (t["toLon"] as? Double).map { CLLocationCoordinate2D(latitude: la, longitude: $0) } },
+                             toName: t["toName"] as? String ?? "",
+                             path: { let r = t["path"] as? [Double] ?? []; return stride(from: 0, to: r.count - 1, by: 2).map { CLLocationCoordinate2D(latitude: r[$0], longitude: r[$0 + 1]) } }())
         } else { trip = nil }
     }
 
