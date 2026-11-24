@@ -141,8 +141,9 @@ public struct OASAClient: Sendable {
         for r in routes where Self.str(r["hidden"]) != "1" {
             let id = Self.str(r["LineID"]), code = Self.str(r["RouteCode"])
             guard !id.isEmpty else { continue }
-            var ln = lines[id] ?? StopLine(line: id, name: Self.str(r["RouteDescr"] ?? r["LineDescr"]),
-                                           nameEnglish: Self.str(r["RouteDescrEng"] ?? r["LineDescrEng"]),
+            // a null RouteDescr (NSNull) stopped `??` reaching LineDescr: the line came up nameless
+            var ln = lines[id] ?? StopLine(line: id, name: Self.opt(r["RouteDescr"]) ?? Self.str(r["LineDescr"]),
+                                           nameEnglish: Self.opt(r["RouteDescrEng"]) ?? Self.str(r["LineDescrEng"]),
                                            lineCode: Self.str(r["LineCode"]), routeCodes: [], arrivalsMinutes: [], vehicles: [])
             if !ln.routeCodes.contains(code) {  // OASA repeats routes
                 ln.routeCodes.append(code)
@@ -155,7 +156,19 @@ public struct OASAClient: Sendable {
             lines[id] = ln
         }
         return lines.values
-            .map { var l = $0; l.arrivalsMinutes = Array(Set(l.arrivalsMinutes)).sorted(); return l }
+            .map { l -> StopLine in
+                // soonest first, each bus with its own minutes: deduping the minutes alone left the bus list
+                // in OASA's order, so "the next bus" (alerts, the Watch) could be the wrong one
+                var l = l
+                let pairs = arrivals.filter { a in l.routeCodes.contains(a.route) }
+                    .reduce(into: [(Int, String)]()) { out, a in
+                        if a.vehicle.isEmpty || !out.contains(where: { $0.1 == a.vehicle }) { out.append((a.minutes, a.vehicle)) }
+                    }
+                    .sorted { $0.0 < $1.0 }
+                l.arrivalsMinutes = pairs.map(\.0)
+                l.vehicles = pairs.map(\.1).filter { !$0.isEmpty }
+                return l
+            }
             .sorted { ($0.arrivalsMinutes.first ?? .max, $0.line) < ($1.arrivalsMinutes.first ?? .max, $1.line) }
     }
 }

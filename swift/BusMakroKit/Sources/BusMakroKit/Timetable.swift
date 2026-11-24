@@ -123,10 +123,10 @@ extension OASAClient {
     /// A route's stops in order: (stop code, latitude, longitude).
     public func routeStops(routeCode: String) async throws -> [(String, Double, Double)] {
         let rows = (try await call("webGetStops", [routeCode])) as? [[String: Any]] ?? []
-        return rows.sorted { Int("\($0["RouteStopOrder"] ?? 0)") ?? 0 < Int("\($1["RouteStopOrder"] ?? 0)") ?? 0 }
+        return rows.sorted { Int(Self.str($0["RouteStopOrder"])) ?? 0 < Int(Self.str($1["RouteStopOrder"])) ?? 0 }
             .compactMap { r in
-                guard let lat = Double("\(r["StopLat"] ?? "")"), let lon = Double("\(r["StopLng"] ?? "")") else { return nil }
-                return ("\(r["StopCode"] ?? "")", lat, lon)
+                guard let lat = Double(Self.str(r["StopLat"])), let lon = Double(Self.str(r["StopLng"])) else { return nil }
+                return (Self.str(r["StopCode"]), lat, lon)
             }
     }
 
