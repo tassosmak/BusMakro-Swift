@@ -5,6 +5,8 @@ import SwiftUI
 /// card. Tap one for its buses.
 struct WatchRootView: View {
     @Bindable var model: WatchModel
+    @AppStorage("tripCompass") private var followCompass = true
+    @AppStorage("trip3D") private var thirdPerson = true
 
     var body: some View {
         NavigationStack {
@@ -17,6 +19,11 @@ struct WatchRootView: View {
                     NavigationLink(value: s) {
                         row(s, favourite: model.favourites.contains { $0.id == s.id }, closest: false)
                     }
+                }
+                // directions on a followed trip: how the map moves
+                Section("Directions") {
+                    Toggle("Turn with the compass", isOn: $followCompass)
+                    Toggle("3D view behind you", isOn: $thirdPerson)
                 }
                 #if DEBUG
                 // Debug and TestFlight-from-Xcode builds only: the Watch's flags and its link to the iPhone

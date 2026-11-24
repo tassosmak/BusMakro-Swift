@@ -132,6 +132,8 @@ struct OnBoardWatchCard: View {
 /// A followed trip's step, big: what to do now, and how far along the trip you are.
 struct TripStepCard: View {
     let trip: PhoneTrip
+    /// Walking: the turn coming up ("In 80 m: Turn left onto Ermou").
+    var turn: String? = nil
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 6) {
@@ -142,6 +144,9 @@ struct TripStepCard: View {
             }
             Text(trip.headline).font(.system(.footnote, design: .rounded).weight(.semibold)).lineLimit(3)
                 .fixedSize(horizontal: false, vertical: true)
+            if let turn {
+                Label(turn, systemImage: "arrow.turn.up.right").font(.caption2.weight(.semibold)).foregroundStyle(.white).lineLimit(2)
+            }
             Text(trip.detail).font(.caption2).foregroundStyle(trip.kind == "getoff" ? .yellow : WatchFormat.subtle).lineLimit(1)
         }
         .padding(.horizontal, 12).padding(.vertical, 9)

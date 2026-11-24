@@ -9,6 +9,9 @@ import WatchKit
 /// Nearby and Favourites; the one top right opens the list.
 struct WatchMapHome: View {
     @Bindable var model: WatchModel
+    /// The Crown zooms (a tracked bus, or a trip) instead of going from stop to stop.
+    private var zooming: Bool { model.now != nil || (model.trip != nil && WatchFlag.on(.tripSteps)) }
+
     private var tripKey: String {
         guard let t = model.trip, let u = model.location else { return "" }
         return "\(t.step)|\(t.kind)|\(Int(u.latitude * 2000))|\(Int(u.longitude * 2000))"
@@ -20,14 +23,52 @@ struct WatchMapHome: View {
         r.source = MKMapItem(placemark: MKPlacemark(coordinate: u))
         r.destination = MKMapItem(placemark: MKPlacemark(coordinate: to))
         r.transportType = .walking
-        guard let route = try? await MKDirections(request: r).calculate().routes.first else { tripWalk = [u, to]; return }
+        guard let route = try? await MKDirections(request: r).calculate().routes.first else { tripWalk = [u, to]; turns = []; return }
         var pts = [CLLocationCoordinate2D](repeating: .init(), count: route.polyline.pointCount)
         route.polyline.getCoordinates(&pts, range: NSRange(location: 0, length: pts.count))
         tripWalk = pts
+        // each turn: its instruction ("Turn left onto Ermou") and where it starts
+        turns = route.steps.compactMap { st in
+            guard !st.instructions.isEmpty, st.polyline.pointCount > 0 else { return nil }
+            var c = CLLocationCoordinate2D()
+            st.polyline.getCoordinates(&c, range: NSRange(location: 0, length: 1))
+            return (st.instructions, c)
+        }
+        turnIndex = turns.count > 1 ? 1 : 0  // the first is "start"
+    }
+
+    /// The turn coming up, with the metres to it ("In 80 m: turn left onto Ermou").
+    private var nextTurn: String? {
+        guard model.trip?.kind == "walk", turns.indices.contains(turnIndex), let u = model.location else { return nil }
+        let t = turns[turnIndex]
+        let m = Geo.distance(u.latitude, u.longitude, t.at.latitude, t.at.longitude)
+        return m < 15 ? t.text : String(localized: "In \(WatchFormat.distance(m)): \(t.text)")
+    }
+
+    /// Past a turn (within 15 m of it): on to the next, with a tap.
+    private func advanceTurn() {
+        guard model.trip?.kind == "walk", let u = model.location, turns.indices.contains(turnIndex) else { return }
+        let t = turns[turnIndex]
+        if Geo.distance(u.latitude, u.longitude, t.at.latitude, t.at.longitude) < 15, turnIndex + 1 < turns.count {
+            turnIndex += 1
+            WristTap.play("change")
+        }
+    }
+
+    /// Following you (compass or 3D on): the camera behind you, turned the way you face, the Crown zooming.
+    private var following: Bool { model.trip != nil && WatchFlag.on(.tripSteps) && (followCompass || thirdPerson) }
+
+    private func followCamera(animated: Bool = true) {
+        guard following, let u = model.location else { return }
+        let zoom = pow(0.3, min(max(crown, 0), 6) / 6)  // Crown: 1 (wide) to about 0.3 (close)
+        let cam = MapCamera(centerCoordinate: u, distance: 900 * zoom,
+                            heading: followCompass ? (model.heading ?? 0) : 0, pitch: thirdPerson ? 55 : 0)
+        if animated { withAnimation(.easeOut(duration: 0.25)) { camera = .camera(cam) } } else { camera = .camera(cam) }
     }
 
     /// You, the stop and the way between, above the step's card.
     private func focusTrip() {
+        if following { followCamera(); return }
         guard let t = model.trip else { return }
         var pts: [CLLocationCoordinate2D] = (t.kind == "walk" ? (tripWalk ?? []) : t.path) + [t.to, model.location].compactMap { $0 }
         if pts.isEmpty { return }
@@ -37,8 +78,11 @@ struct WatchMapHome: View {
         let latDelta = max(0.005, (lats.max()! - lats.min()!) + pad * 2) / 0.45
         let lonDelta = max(latDelta * 0.8, (lons.max()! - lons.min()!) / 0.75 + pad * 2)
         let center = CLLocationCoordinate2D(latitude: (lats.max()! + lats.min()!) / 2 - latDelta * 0.2, longitude: (lons.max()! + lons.min()!) / 2)
+        let k = pow(0.25, min(max(crown, 0), 6) / 6)  // the Crown zooms in towards you
+        let c = model.location.map { u in CLLocationCoordinate2D(latitude: center.latitude + (u.latitude - center.latitude) * (1 - k),
+                                                                   longitude: center.longitude + (u.longitude - center.longitude) * (1 - k)) } ?? center
         withAnimation(.snappy(duration: 0.3, extraBounce: 0)) {
-            camera = .region(MKCoordinateRegion(center: center, span: .init(latitudeDelta: latDelta, longitudeDelta: lonDelta)))
+            camera = .region(MKCoordinateRegion(center: c, span: .init(latitudeDelta: latDelta * k, longitudeDelta: lonDelta * k)))
         }
     }
 
@@ -69,6 +113,12 @@ struct WatchMapHome: View {
     @State private var pickBus = false
     /// A trip's walk to its stop (Apple Maps), for the map.
     @State private var tripWalk: [CLLocationCoordinate2D]?
+    /// The walk's turns (Apple Maps): each instruction and where it starts; the one coming up.
+    @State private var turns: [(text: String, at: CLLocationCoordinate2D)] = []
+    @State private var turnIndex = 0
+    /// Directions: the map turns with you (compass) and tilts behind you (3D); both can be turned off.
+    @AppStorage("tripCompass") private var followCompass = true
+    @AppStorage("trip3D") private var thirdPerson = true
     @State private var pickRide: RideChoice?
     /// Where zoomTracked() last put the map, and when you last moved it yourself: the map leaves you
     /// alone for a while after you pan, then glides back to the bus.
@@ -165,9 +215,10 @@ struct WatchMapHome: View {
             .toolbar(.hidden, for: .navigationBar)
             .focusable()
             // the Crown: from stop to stop; while a bus is tracked, it zooms in on the bus instead
-            .digitalCrownRotation($crown, from: 0, through: model.now != nil ? 6 : Double(max(0, stops.count - 1)), by: model.now != nil ? nil : 1,
-                                  sensitivity: model.now != nil ? .medium : .low, isContinuous: false, isHapticFeedbackEnabled: true)
+            .digitalCrownRotation($crown, from: 0, through: zooming ? 6 : Double(max(0, stops.count - 1)), by: zooming ? nil : 1,
+                                  sensitivity: zooming ? .medium : .low, isContinuous: false, isHapticFeedbackEnabled: true)
             .onChange(of: crown) { _, v in
+                if model.trip != nil, WatchFlag.on(.tripSteps) { following ? followCamera(animated: false) : focusTrip(); return }
                 if model.now != nil, WatchFlag.on(.crownZoom), stops.isEmpty { lookedAround = nil; zoomTracked(); return }
                 let i = Int(v.rounded())
                 if i != index, stops.indices.contains(i) { withAnimation(.snappy(duration: 0.18, extraBounce: 0)) { index = i } }
@@ -201,6 +252,9 @@ struct WatchMapHome: View {
             .modifier(WristMoments(model: model, pickBus: $pickBus, pickRide: $pickRide))
             // a trip's step: the way to walk (from Apple Maps) and the map framing you, the stop and the road
             .task(id: tripKey) { await findTripWalk(); focusTrip() }
+            .onChange(of: model.location?.latitude) { advanceTurn(); if following { followCamera() } }
+            .onChange(of: model.heading.map { Int($0 / 4) }) { if following && followCompass { followCamera() } }
+            .onChange(of: model.trip != nil && followCompass, initial: true) { _, on in model.compass(on) }
             // not at your stop yet: the walk there, from Apple Maps (again when you've moved on)
             .task(id: walkKey) { await findWalk() }
             // "go now": a firm tap on the wrist once per bus, when the walk takes as long as the bus has left
@@ -284,7 +338,7 @@ struct WatchMapHome: View {
             Spacer()
             if let t = model.trip, WatchFlag.on(.tripSteps) {
                 // a trip followed on the iPhone: its step, big; nothing else competes with it
-                TripStepCard(trip: t).transition(.move(edge: .bottom).combined(with: .opacity)).padding(.bottom, 14)
+                TripStepCard(trip: t, turn: nextTurn).transition(.move(edge: .bottom).combined(with: .opacity)).padding(.bottom, 14)
             } else if let t = model.trip {
                 TripCard(trip: t).transition(.move(edge: .bottom).combined(with: .opacity))
             } else if model.now == nil, let o = model.onBoard, WatchFlag.on(.wristRide) {

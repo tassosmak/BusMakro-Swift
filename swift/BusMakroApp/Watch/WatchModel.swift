@@ -35,6 +35,8 @@ final class WatchModel: NSObject, CLLocationManagerDelegate, WCSessionDelegate {
     var usual: Stop?
     /// Minutes on foot to the tracked bus's stop, when you aren't there yet (the home's walk).
     var walkMinutes: Int?
+    /// Which way you face (compass), while a trip is followed.
+    var heading: Double?
     /// The bus the iPhone thinks you're on (moving with it): the home offers "Wake me".
     var onBoard: (line: String, bus: String)?
     /// The bus alerts set on the iPhone: "stopID|line" → the bus.
@@ -200,6 +202,17 @@ final class WatchModel: NSObject, CLLocationManagerDelegate, WCSessionDelegate {
             lastLookAt = c
             Task { await loadNearby(c) }
         }
+    }
+
+    /// Which way you face (degrees), while a trip is followed: the map turns with you.
+    func compass(_ on: Bool) {
+        if on, CLLocationManager.headingAvailable() { manager.headingFilter = 4; manager.startUpdatingHeading() }
+        else { manager.stopUpdatingHeading(); heading = nil }
+    }
+
+    nonisolated func locationManager(_ m: CLLocationManager, didUpdateHeading h: CLHeading) {
+        let v = h.trueHeading >= 0 ? h.trueHeading : h.magneticHeading
+        MainActor.assumeIsolated { heading = v }
     }
 
     nonisolated func locationManager(_ m: CLLocationManager, didFailWithError error: Error) {
