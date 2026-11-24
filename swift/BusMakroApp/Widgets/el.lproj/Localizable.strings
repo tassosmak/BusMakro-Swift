@@ -41,3 +41,11 @@
 "then %lld min" = "μετά σε %lld λεπτά";
 "%lld stops · %@ %lld min" = "%lld στάσεις · %@ %lld λεπτά";
 "Arriving" = "Φτάνει";
+
+/* 1.3 */
+"1 stop" = "1 στάση";
+"%lld stops" = "%lld στάσεις";
+"Today" = "Σήμερα";
+"No timetable for this day" = "Δεν υπάρχουν δρομολόγια αυτή τη μέρα";
+"No more today" = "Τίποτα άλλο σήμερα";
+"Stop %@" = "Στάση %@";
