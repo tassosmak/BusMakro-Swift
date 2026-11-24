@@ -10,8 +10,10 @@ extension Model {
     var planner: TripPlanner? {
         guard let stopIndex else { return nil }
         if let p = cachedPlanner { return p }
-        let p = TripPlanner(index: stopIndex, rail: Rail.shared)
-        cachedPlanner = p
+        let rail = Rail.shared
+        let p = TripPlanner(index: stopIndex, rail: rail)
+        // kept only once it has the metro (a planner made without it offered buses only, all run long)
+        if rail != nil || City.current.isCityBus { cachedPlanner = p }
         return p
     }
 

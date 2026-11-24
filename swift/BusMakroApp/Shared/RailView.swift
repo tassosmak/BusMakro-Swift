@@ -9,10 +9,23 @@ import SwiftUI
 extension Rail {
     /// The newest timetable the phone has: the one shipped with the app (Rail.json, from
     /// tools/build_rail.py), or a later one downloaded by `refresh()`.
-    static var shared: Rail? { CityMemo.value("rail") {  // per city: a switch of city loads the new one's
+    /// Per city, and kept only once loaded: a memo that kept an empty answer (asked once too early)
+    /// left the metro out of the trip planner for the whole run.
+    nonisolated(unsafe) private static var loaded: [City: Rail] = [:]
+    private static let loadLock = NSLock()
+    static var shared: Rail? {
+        let city = City.current
+        loadLock.lock(); if let r = loaded[city] { loadLock.unlock(); return r }; loadLock.unlock()
+        let r = load(for: city)
+        if let r { loadLock.lock(); loaded[city] = r; loadLock.unlock() }
+        NSLog("BusMakro rail for %@: %@", city.rawValue, r == nil ? "none" : "\(r!.stations.count) stations")
+        return r
+    }
+
+    private static func load(for city: City) -> Rail? {
         // Thessaloniki: its metro's lines and stations (tools/thess_metro.py), no timetable
-        guard City.current.isAthens else {
-            guard City.current == .thessaloniki else { return nil }  // citybus.gr cities: buses only
+        guard city.isAthens else {
+            guard city == .thessaloniki else { return nil }  // citybus.gr cities: buses only
             return Bundle.main.url(forResource: "ThessRail", withExtension: "json")
                 .flatMap { try? Data(contentsOf: $0) }.flatMap { try? Rail.load($0) }
         }
@@ -21,7 +34,7 @@ extension Rail {
         let saved = (try? Data(contentsOf: savedURL)).flatMap { try? Rail.load($0) }
         guard let saved, newer(saved, than: shipped) else { return shipped }
         return saved
-    } }
+    }
 
     /// Rebuilt from STASY's feed every week by a GitHub Action and published with the website.
     private static let remote = URL(string: "https://tassosmak.github.io/BusMakro-Swift/rail.json")!
