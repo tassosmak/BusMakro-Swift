@@ -2,6 +2,28 @@
 
 Paste into App Store Connect → BusMakro → 1.2 → What's New in This Version (max 4000 characters), or into TestFlight → What to Test.
 
+## For 1.2.1 (7): App Store text
+
+### English
+
+Fixes
+• Trip planning offers the metro and tram again.
+• The next bus at a stop is always the right one, with its own minutes.
+• Saved times count down properly when you're offline.
+• "Track it after you board" now keeps following your bus.
+• The bus button no longer turns into a clock.
+• Steadier trip map and trip planner, and a few smaller fixes.
+
+### Ελληνικά
+
+Διορθώσεις
+• Ο σχεδιασμός διαδρομής προτείνει ξανά μετρό και τραμ.
+• Το επόμενο λεωφορείο σε μια στάση είναι πάντα το σωστό, με τα δικά του λεπτά.
+• Οι αποθηκευμένες ώρες μετρούν σωστά αντίστροφα όταν δεν έχεις σήμα.
+• Το «Παρακολούθησέ το όταν ανέβεις» συνεχίζει πλέον να ακολουθεί το λεωφορείο σου.
+• Το κουμπί λεωφορείου δεν γίνεται πια ρολόι.
+• Πιο σταθερός χάρτης και σχεδιασμός διαδρομής, και μερικές μικρότερες διορθώσεις.
+
 ## For 1.2 (6): App Store text
 
 ### English

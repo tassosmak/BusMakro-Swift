@@ -223,7 +223,7 @@ struct Sheet: View {
                     if let o = noticed { model.offerRide(line: o.line, bus: o.bus) } else { model.showPickBus = true }
                 } label: {
                     HStack(spacing: 4) {
-                        Image(systemName: on ? "alarm.fill" : "bus.fill")
+                        Image(systemName: "bus.fill")  // always the bus (it turned into a clock with a ride set)
                             .contentTransition(.symbolEffect(.replace))
                             .symbolEffect(.bounce, value: noticed?.bus)
                         if let o = noticed, !on { Text(o.line).font(.scaled(12, .bold, design: .rounded)) }

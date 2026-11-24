@@ -5,6 +5,10 @@ import SwiftUI
 enum WhatsNew {
     static let seenKey = "whatsNewSeen"
     static var version: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "" }
+    /// This version's notes, or its feature release's (1.2.1 shows 1.2's: a fix release has none of its own).
+    static var current: [(String, LocalizedStringKey, LocalizedStringKey)]? {
+        notes[version] ?? notes[version.split(separator: ".").prefix(2).joined(separator: ".")]
+    }
 
     static let notes: [String: [(String, LocalizedStringKey, LocalizedStringKey)]] = [
         "1.2": [
@@ -25,7 +29,7 @@ enum WhatsNew {
         if ProcessInfo.processInfo.arguments.contains("-noWhatsNew") { return false }
         guard onboarded else { d.set(version, forKey: seenKey); return false }
         guard d.string(forKey: seenKey) != version else { return false }
-        guard notes[version] != nil else { d.set(version, forKey: seenKey); return false }
+        guard current != nil else { d.set(version, forKey: seenKey); return false }
         return true
     }
 
@@ -36,7 +40,7 @@ struct WhatsNewView: View {
     var onContinue: () -> Void
 
     var body: some View {
-        let items = WhatsNew.notes[WhatsNew.version] ?? []
+        let items = WhatsNew.current ?? []
         VStack(spacing: 0) {
             ScrollView {
                 VStack(spacing: 0) {
