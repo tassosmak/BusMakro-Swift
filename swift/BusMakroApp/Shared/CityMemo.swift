@@ -11,7 +11,9 @@ enum CityMemo {
     static func value<T>(_ key: String, _ make: () -> T) -> T {
         let k = City.current.rawValue + "." + key
         lock.lock()
-        if let v = store[k] as? T { lock.unlock(); return v }
+        // present first, then the cast: for an optional T, a missing entry cast `as? T` came out as a
+        // stored nil, so nothing was ever built (the metro timetable, station exits, lifts: all empty)
+        if let any = store[k], let v = any as? T { lock.unlock(); return v }
         lock.unlock()
         let v = make()
         lock.lock(); store[k] = v; lock.unlock()
