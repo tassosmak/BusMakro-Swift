@@ -50,7 +50,7 @@ struct Sheet: View {
         .padding(.bottom, 16)  // clear of the rounded bottom corners and the home indicator
         .frame(height: height - 18 * folded, alignment: .top)  // the pill hugs the tabs: same margin above and below as at the sides
         // folded at home: just the two tabs, a pill in the middle (it narrows as it comes down)
-        .frame(maxWidth: 480 - (model.screen == .home && tabsStyle == .quiet ? 336 : 180) * folded)  // two icons: a small pill
+        .frame(maxWidth: 480 - (model.screen == .home && tabsStyle == .quiet ? 300 : 180) * folded)  // two icons: a small pill hugging them
         // what doesn't fit stays inside the panel (dragged small, the tabs and list were drawn below it)
         .clipShape(Style.panelShape)
         .panelGlass(Style.panelShape)

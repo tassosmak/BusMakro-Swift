@@ -104,7 +104,40 @@ struct HomeTabsRow: View {
     /// C: two text tabs with no track, the chosen one on a soft chip that slides across; the bus a round
     /// button at the end. Folded into the pill: the tabs turn to their icons, and the bus goes.
     private var quiet: some View {
-        let small = folded > 0.5
+        Group { if folded > 0.5 { quietFolded } else { quietOpen } }
+    }
+
+    /// Folded into the pill, as the shipped segmented one: a track with the two icons, the chosen one
+    /// raised; wide apart from each other, close to the pill's edge.
+    private var quietFolded: some View {
+        HStack(spacing: 14) {
+            ForEach([Model.HomeTab.nearby, .favourites], id: \.self) { t in
+                let on = tab == t
+                Button { select(t) } label: {
+                    Image(systemName: t == .nearby ? "location.fill" : "star.fill").font(.scaled(15, .medium))
+                        .foregroundStyle(on ? Color.primary : Color.quietText)
+                        .frame(width: 54, height: height - 6)
+                        .background {
+                            if on {
+                                Capsule().fill(Color(uiColor: .systemBackground).opacity(scheme == .dark ? 0.28 : 0.95))
+                                    .matchedGeometryEffect(id: "chip", in: chip)
+                            }
+                        }
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(t == .nearby ? Text("Nearby Stops") : Text("Favourites"))
+                .accessibilityAddTraits(on ? [.isSelected] : [])
+            }
+        }
+        .padding(3)
+        .background(Color.primary.opacity(scheme == .dark ? 0.12 : 0.07), in: Capsule())
+        .animation(.snappy(duration: 0.25, extraBounce: 0.05), value: tab)
+        .frame(maxWidth: .infinity, minHeight: 44)
+    }
+
+    private var quietOpen: some View {
+        let small = false
         return HStack(spacing: 4) {
             ForEach([Model.HomeTab.nearby, .favourites], id: \.self) { t in
                 let on = tab == t
