@@ -4,6 +4,15 @@ import SwiftUI
 /// The bottom panel: handle, "Browse a line…" menu, then the home tabs and stop cards, or a stop's
 /// lines. One inset (Style.gap) for everything, as in the Mac app.
 struct Sheet: View {
+    /// Debug: the home tabs' look (redrawn at once when it's changed there).
+    @AppStorage(HomeTabsStyle.key) private var tabsStyleRaw = HomeTabsStyle.system.rawValue
+    private var tabsStyle: HomeTabsStyle {
+        #if DEBUG
+        HomeTabsStyle(rawValue: tabsStyleRaw) ?? .system
+        #else
+        .system
+        #endif
+    }
     @Bindable var model: Model
     @Binding var height: CGFloat
     let range: ClosedRange<CGFloat>
@@ -53,6 +62,13 @@ struct Sheet: View {
         } message: {
             Text("Shown instead of its name. Leave empty to use the name again.")
         }
+    }
+
+    /// The bus button: the tracked bus, else the one you're noticed on, else pick it from the buses around you.
+    private func busAction() {
+        guard !dragged else { return }
+        if model.tracked != nil { model.openTracked() }
+        else if let o = model.onBoard { model.offerRide(line: o.line, bus: o.bus) } else { model.showPickBus = true }
     }
 
     /// 0 with the panel open, 1 folded down to its strip; only at home (a stop or line keeps its header).
@@ -161,6 +177,22 @@ struct Sheet: View {
                     .frame(minHeight: 44)
                     .accessibilityAddTraits(.isHeader)
 
+            } else if model.screen == .home, tabsStyle != .system {
+                // the Debug look (A, B or C): one drawing with the bus in it, open and folded
+                HomeTabsRow(style: tabsStyle, tab: model.homeTab,
+                            busLine: model.tracked?.line ?? model.onBoard?.line, tracking: model.tracked != nil,
+                            select: { tab in
+                                model.homeTab = tab
+                                if folded > 0.5 {
+                                    let target = min(360, range.upperBound)
+                                    snapped = target
+                                    withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) { height = target }
+                                }
+                            },
+                            bus: busAction)
+                    .padding(.horizontal, 4 * folded)
+                    .scaleEffect(1 + 0.08 * folded)
+                    .offset(y: -20 * folded)
             } else if model.screen == .home {
                 // home: the Nearby / Favourites tabs right under the handle, the notices beside them
                 // (lines are found from the search bar; "Browse a line…" is gone)
@@ -214,15 +246,11 @@ struct Sheet: View {
                     .accessibilityLabel(Text(menuTitle))
                     .accessibilityAddTraits(.isHeader)
             }
-            if model.screen == .home && folded < 0.98 {
+            if model.screen == .home && folded < 0.98 && tabsStyle == .system {
                 // on a bus? wake me at my stop: the one you're noticed on, else pick it from the buses around you.
                 // While a bus is tracked (an alert you're waiting on, or a ride) it breathes yellow, and opens that bus
                 let tracked = model.tracked, noticed = model.onBoard
-                Button {
-                    guard !dragged else { return }
-                    if tracked != nil { model.openTracked() }
-                    else if let o = noticed { model.offerRide(line: o.line, bus: o.bus) } else { model.showPickBus = true }
-                } label: {
+                Button(action: busAction) {
                     HStack(spacing: 4) {
                         Image(systemName: "bus.fill")
                         if let l = tracked?.line ?? noticed?.line { Text(l).font(.scaled(12, .semibold, design: .rounded)) }
