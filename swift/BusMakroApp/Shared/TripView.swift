@@ -589,8 +589,10 @@ struct TripCard: View {
         case .walk:
             HStack(spacing: 2) {
                 Image(systemName: "figure.walk").font(.scaled(12))
-                Text("\(leg.minutes)").font(.scaled(11, .semibold))
-            }.foregroundStyle(.secondary)
+                Text("\(leg.minutes)").font(.scaled(11, .semibold)).monospacedDigit().lineLimit(1)
+            }
+            .fixedSize()  // squeezed by wide badges, "17" broke onto two lines
+            .foregroundStyle(.secondary)
         case .bus:
             Text(leg.line).font(.scaled(12, .bold, design: .rounded)).foregroundStyle(.white)
                 .padding(.horizontal, 6).frame(height: 22).background(.blue, in: RoundedRectangle(cornerRadius: Style.badgeRadius, style: .continuous))
