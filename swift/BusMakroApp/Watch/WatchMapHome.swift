@@ -15,7 +15,7 @@ struct WatchMapHome: View {
     }
 
     private func findWalk() async {
-        guard let t = model.now, !t.riding, let s = t.stopAt, let u = model.location,
+        guard WatchFlag.on(.walkToStop), let t = model.now, !t.riding, let s = t.stopAt, let u = model.location,
               Geo.distance(u.latitude, u.longitude, s.latitude, s.longitude) > 80 else { walk = nil; model.walkMinutes = nil; return }
         let r = MKDirections.Request()
         r.source = MKMapItem(placemark: MKPlacemark(coordinate: u))
@@ -57,7 +57,7 @@ struct WatchMapHome: View {
     /// Companion to the iPhone: your usual stop and favourites (the nearest only when you have none).
     private var favourites: Bool { !model.favourites.isEmpty || model.usual != nil }
     /// While the iPhone tracks a bus the home is about that bus only: no stops to scroll through.
-    private var stops: [Stop] { model.now == nil ? model.homeStops : [] }
+    private var stops: [Stop] { model.now == nil || !WatchFlag.on(.onlyTrackedBus) ? model.homeStops : [] }
     private var selected: Stop? { stops.indices.contains(index) ? stops[index] : nil }
 
     var body: some View {
@@ -117,7 +117,7 @@ struct WatchMapHome: View {
             .digitalCrownRotation($crown, from: 0, through: model.now != nil ? 6 : Double(max(0, stops.count - 1)), by: model.now != nil ? nil : 1,
                                   sensitivity: model.now != nil ? .medium : .low, isContinuous: false, isHapticFeedbackEnabled: true)
             .onChange(of: crown) { _, v in
-                if model.now != nil { lookedAround = nil; zoomTracked(); return }
+                if model.now != nil, WatchFlag.on(.crownZoom), stops.isEmpty { lookedAround = nil; zoomTracked(); return }
                 let i = Int(v.rounded())
                 if i != index, stops.indices.contains(i) { withAnimation(.snappy(duration: 0.18, extraBounce: 0)) { index = i } }
             }
@@ -152,7 +152,7 @@ struct WatchMapHome: View {
             // "go now": a firm tap on the wrist once per bus, when the walk takes as long as the bus has left
             .task(id: model.now?.bus) {
                 while !Task.isCancelled, let t = model.now, !t.riding {
-                    if let w = model.walkMinutes, let m = t.minutes(), m <= w + 1, goNowFor != t.bus {
+                    if WatchFlag.on(.goNowBuzz), let w = model.walkMinutes, let m = t.minutes(), m <= w + 1, goNowFor != t.bus {
                         goNowFor = t.bus
                         WKInterfaceDevice.current().play(.directionUp)
                         try? await Task.sleep(for: .milliseconds(450))
@@ -278,7 +278,7 @@ struct WatchMapHome: View {
             if !t.riding, let w = walk, w.path.count > 1 {
                 MapPolyline(coordinates: w.path).stroke(.white, style: StrokeStyle(lineWidth: 3, lineCap: .round, dash: [1, 6]))
             }
-            if t.road.count > 1 {
+            if t.road.count > 1, WatchFlag.on(.trackedRoad) {
                 // as on the iPhone: a blue route with a white edge
                 MapPolyline(coordinates: t.road).stroke(.white, style: StrokeStyle(lineWidth: 7, lineCap: .round, lineJoin: .round))
                 MapPolyline(coordinates: t.road).stroke(Color(red: 0.09, green: 0.47, blue: 1.0), style: StrokeStyle(lineWidth: 4.5, lineCap: .round, lineJoin: .round))

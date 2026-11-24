@@ -83,6 +83,7 @@ struct CardBackground: ViewModifier {
 /// flashed dark on every frame of the minimize animation).
 struct PanelGlass<S: Shape>: ViewModifier {
     let shape: S
+    @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceTransparency) private var systemSolid
     /// Reduce Transparency, or the accessibility audit checking contrast on solid backgrounds
     private var solid: Bool { systemSolid || Style.auditSolid }
@@ -90,7 +91,8 @@ struct PanelGlass<S: Shape>: ViewModifier {
     func body(content: Content) -> some View {
         if #available(iOS 26, macOS 26, *), Flags.on(.liquidGlass), !solid {
             // a neutral base under the glass: the map's parks and sea tinted the whole panel green or blue
-            content.glassEffect(.regular.tint(Color(uiColor: .systemBackground).opacity(0.45)), in: shape)
+            // (light mode: only a faint grey: white at 45 % made the whole panel milky and bright)
+            content.glassEffect(.regular.tint(scheme == .dark ? Color.black.opacity(0.3) : Color(white: 0.5).opacity(0.08)), in: shape)
         } else {
             material(content)
         }

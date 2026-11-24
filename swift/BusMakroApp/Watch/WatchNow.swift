@@ -107,7 +107,7 @@ struct NowCard: View {
                         .frame(maxWidth: .infinity, minHeight: 34)
                 }
                 .buttonStyle(.borderedProminent).tint(.yellow).foregroundStyle(.black)
-                .doubleTapAction()
+                .modifier(DoubleTapIf(on: WatchFlag.on(.doubleTap)))
             }
         }
     }
@@ -122,7 +122,7 @@ struct NowCard: View {
                 Text(place).font(.caption2).foregroundStyle(WatchFormat.subtle).lineLimit(1).minimumScaleFactor(0.8)
                 if t.riding {
                     // how far along the ride, and the stop coming up
-                    if let total = t.total, let away = t.away, total > 0 {
+                    if WatchFlag.on(.rideProgress), let total = t.total, let away = t.away, total > 0 {
                         ProgressView(value: Double(max(0, total - away)), total: Double(total))
                             .tint(.yellow).frame(height: 4)
                     }

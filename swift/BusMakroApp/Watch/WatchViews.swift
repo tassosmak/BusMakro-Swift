@@ -18,6 +18,10 @@ struct WatchRootView: View {
                         row(s, favourite: model.favourites.contains { $0.id == s.id }, closest: false)
                     }
                 }
+                #if DEBUG
+                // Debug and TestFlight-from-Xcode builds only: the Watch's flags and its link to the iPhone
+                NavigationLink { WatchDebugView(model: model) } label: { Label("Debug", systemImage: "ladybug.fill") }
+                #endif
             }
             .navigationTitle("Your Stops")
             .navigationDestination(for: Stop.self) { WatchStopView(model: model, stop: $0) }
