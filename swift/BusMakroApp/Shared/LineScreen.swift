@@ -180,9 +180,12 @@ extension Model {
         if day == nil {
             lineScreen.timetableDays = []
             lineScreen.timetableDay = nil
-            if let first = variants.first, let days = try? await oasa.scheduleDays(code: first.code), !days.isEmpty {
+            // the kinds of day from the line's main variant (the shortest name), not a once-a-day one listed first
+            for v in variants.sorted(by: { $0.name.count < $1.name.count }) {
+                guard let days = try? await oasa.scheduleDays(code: v.code), !days.isEmpty else { continue }
                 lineScreen.timetableDays = days
                 lineScreen.timetableDay = (OASAClient.day(for: Self.weekdayToday, in: days) ?? days[0]).code
+                break
             }
         } else {
             if day == lineScreen.timetableDay { return }  // another weekday with the same timetable
