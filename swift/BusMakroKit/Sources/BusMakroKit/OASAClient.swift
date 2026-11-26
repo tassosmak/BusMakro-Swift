@@ -170,6 +170,13 @@ public struct OASAClient: Sendable {
                 // soonest first, each bus with its own minutes: deduping the minutes alone left the bus list
                 // in OASA's order, so "the next bus" (alerts, the Watch) could be the wrong one
                 var l = l
+                // the name: of the variant the next bus is on, else the line's main one (the shortest name:
+                // OASA's once-a-day variants add "(TO GOYNARH-PEIRAIAS)"); it was whichever row came first
+                let soonest = arrivals.filter { a in l.routeCodes.contains(a.route) }.min { $0.minutes < $1.minutes }
+                if let main = soonest.flatMap({ s in l.variants.first { $0.value.routeTypes[s.route] != nil } })
+                    ?? l.variants.min(by: { $0.value.name.count < $1.value.name.count }) {
+                    l.name = main.value.name; l.nameEnglish = main.value.nameEnglish; l.lineCode = main.key
+                }
                 let pairs = arrivals.filter { a in l.routeCodes.contains(a.route) }
                     .reduce(into: [(Int, String)]()) { out, a in
                         if a.vehicle.isEmpty || !out.contains(where: { $0.1 == a.vehicle }) { out.append((a.minutes, a.vehicle)) }
