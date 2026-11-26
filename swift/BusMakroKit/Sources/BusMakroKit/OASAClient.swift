@@ -147,7 +147,17 @@ public struct OASAClient: Sendable {
                                            lineCode: Self.str(r["LineCode"]), routeCodes: [], arrivalsMinutes: [], vehicles: [])
             if !ln.routeCodes.contains(code) {  // OASA repeats routes
                 ln.routeCodes.append(code)
-                ln.routeTypes[code] = Self.str(r["RouteType"]).isEmpty ? "1" : Self.str(r["RouteType"])
+                let type = Self.str(r["RouteType"]).isEmpty ? "1" : Self.str(r["RouteType"])
+                ln.routeTypes[code] = type
+                // each variant on its own (its own code, name and timetable): the line's first row could be
+                // a once-a-day morning variant, and then all day it said "no more buses today"
+                let lc = Self.str(r["LineCode"])
+                if !lc.isEmpty {
+                    var v = ln.variants[lc] ?? StopLine.Variant(name: Self.opt(r["RouteDescr"]) ?? Self.str(r["LineDescr"]),
+                                                                nameEnglish: Self.opt(r["RouteDescrEng"]) ?? Self.str(r["LineDescrEng"]), routeTypes: [:])
+                    v.routeTypes[code] = type
+                    ln.variants[lc] = v
+                }
                 for a in arrivals where a.route == code {
                     ln.arrivalsMinutes.append(a.minutes)
                     if !a.vehicle.isEmpty { ln.vehicles.append(a.vehicle) }

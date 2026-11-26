@@ -149,10 +149,20 @@ actor LiveMemo {
 public struct StopLine: Identifiable, Hashable, Sendable {
     public var id: String { line }
     public let line: String
-    public let name: String
-    public let nameEnglish: String
-    public let lineCode: String
+    public var name: String
+    public var nameEnglish: String
+    public var lineCode: String
     public var routeCodes: [String]
+    /// Every OASA variant of the line at this stop (line code → its name and its routes' types): a line like
+    /// 810 has a morning-only variant with its own code, timetable and name.
+    public var variants: [String: Variant] = [:]
+    public struct Variant: Hashable, Sendable {
+        public var name: String, nameEnglish: String
+        public var routeTypes: [String: String]
+        public init(name: String, nameEnglish: String, routeTypes: [String: String]) {
+            self.name = name; self.nameEnglish = nameEnglish; self.routeTypes = routeTypes
+        }
+    }
     public var arrivalsMinutes: [Int]
     /// The buses on their way here (vehicle codes).
     public var vehicles: [String]
