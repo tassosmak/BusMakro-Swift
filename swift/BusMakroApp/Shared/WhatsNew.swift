@@ -7,6 +7,15 @@ enum WhatsNew {
     static var version: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "" }
 
     static let notes: [String: [(String, LocalizedStringKey, LocalizedStringKey)]] = [
+        "1.3": [
+            ("wifi.slash", "Works without a signal", "Every stop in Athens shows its timetable, even underground or offline."),
+            ("antenna.radiowaves.left.and.right", "Smooth on a weak signal", "Nearby stops appear at once, live times come first, and buses stay on the map."),
+            ("clock.badge.checkmark", "Times you can trust", "Saved times say how old they are, and no more false \"No more buses today\"."),
+            ("wand.and.stars", "A calmer look", "Quieter tabs, every day and route a tap away, and screens that grow from where you tap."),
+            ("point.topleft.down.to.point.bottomright.curvepath.fill", "Better trips", "The metro and tram are back in the planner, with smarter changes, even offline."),
+            ("lock.shield.fill", "More private", "Your location is shared only as precisely as finding stops needs."),
+            ("checkmark.seal.fill", "Lots of fixes", "Lines with a once-a-day route, the refresh button and much more now work as they should."),
+        ],
         "1.2": [
             ("building.2.fill", "Hello, Thessaloniki", "Live buses, the metro and OSETH's notices. BusMakro picks your city for you."),
             ("bell.badge.fill", "Never miss your bus", "Get a heads-up a few stops or minutes before it arrives, even with your phone locked."),

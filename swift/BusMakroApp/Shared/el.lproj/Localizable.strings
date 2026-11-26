@@ -712,3 +712,17 @@
 "seen %lld min ago" = "πριν από %lld λεπ.";
 "Offline: waits from the timetable, not live buses." = "Εκτός σύνδεσης: αναμονές από το πρόγραμμα, όχι ζωντανά λεωφορεία.";
 "Can't reach OASA right now: live times come back when it answers." = "Δεν υπάρχει απάντηση από τον ΟΑΣΑ: οι ζωντανοί χρόνοι θα επιστρέψουν μόλις απαντήσει.";
+"Works without a signal" = "Λειτουργεί και χωρίς σήμα";
+"Every stop in Athens shows its timetable, even underground or offline." = "Κάθε στάση στην Αθήνα δείχνει το πρόγραμμά της, ακόμα και στο μετρό ή χωρίς σύνδεση.";
+"Smooth on a weak signal" = "Ομαλά και με αδύναμο σήμα";
+"Nearby stops appear at once, live times come first, and buses stay on the map." = "Οι κοντινές στάσεις εμφανίζονται αμέσως, οι ζωντανοί χρόνοι έρχονται πρώτοι και τα λεωφορεία μένουν στον χάρτη.";
+"Times you can trust" = "Χρόνοι που εμπιστεύεσαι";
+"Saved times say how old they are, and no more false \"No more buses today\"." = "Οι αποθηκευμένοι χρόνοι λένε πόσο παλιοί είναι, και τέλος τα λανθασμένα «Δεν υπάρχουν άλλα δρομολόγια σήμερα».";
+"A calmer look" = "Πιο ήρεμη εμφάνιση";
+"Quieter tabs, every day and route a tap away, and screens that grow from where you tap." = "Πιο διακριτικές καρτέλες, κάθε μέρα και διαδρομή με ένα πάτημα, και οθόνες που ανοίγουν από εκεί που πατάς.";
+"Better trips" = "Καλύτερες διαδρομές";
+"The metro and tram are back in the planner, with smarter changes, even offline." = "Το μετρό και το τραμ επιστρέφουν στον σχεδιασμό, με εξυπνότερες μετεπιβιβάσεις, ακόμα και χωρίς σύνδεση.";
+"More private" = "Πιο ιδιωτικό";
+"Your location is shared only as precisely as finding stops needs." = "Η τοποθεσία σου στέλνεται μόνο με όση ακρίβεια χρειάζεται για να βρεθούν οι στάσεις.";
+"Lots of fixes" = "Πολλές διορθώσεις";
+"Lines with a once-a-day route, the refresh button and much more now work as they should." = "Γραμμές με δρομολόγιο μία φορά τη μέρα, το κουμπί ανανέωσης και πολλά ακόμα λειτουργούν όπως πρέπει.";
