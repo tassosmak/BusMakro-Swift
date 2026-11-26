@@ -126,7 +126,7 @@ struct HomeTabsRow: View {
     /// Folded into the pill, as the shipped segmented one: a track with the two icons, the chosen one
     /// raised; wide apart from each other, close to the pill's edge.
     private var quietFolded: some View {
-        HStack(spacing: 30) {  // wide apart from each other
+        HStack(spacing: 24) {  // wide apart from each other
             ForEach([Model.HomeTab.nearby, .favourites], id: \.self) { t in
                 let on = tab == t
                 Button { select(t) } label: {
@@ -146,8 +146,7 @@ struct HomeTabsRow: View {
                 .accessibilityAddTraits(on ? [.isSelected] : [])
             }
         }
-        .padding(3)
-        .background(Color.primary.opacity(scheme == .dark ? 0.12 : 0.07), in: Capsule())
+        // no track of its own: the folded panel is the track (a second grey pill inside it sat off-centre)
         .animation(.snappy(duration: 0.25, extraBounce: 0.05), value: tab)
         .frame(maxWidth: .infinity, minHeight: 44)
     }
