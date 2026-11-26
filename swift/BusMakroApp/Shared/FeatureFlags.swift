@@ -148,7 +148,8 @@ enum Flag: String, CaseIterable, Identifiable {
         switch self {
         // 1.2 (5) ships Thessaloniki and the Proastiakos; the Apple Watch app waits for 1.3
         case .circularLines, .nativeTabBar, .weekdayTabs, .railFrequencies, .feedGliding, .missedRuns, .citybus,
-             .tripTypeInField, .tripFocusPick, .tripChoicesFirst, .tripOptionsMenu: false
+             .tripTypeInField, .tripFocusPick, .tripChoicesFirst, .tripOptionsMenu,
+             .appleWatch: false  // the Apple Watch app is still being built: off in releases, not embedded (on in Debug builds)
         default: true
         }
     }
@@ -195,6 +196,7 @@ final class Flags {
     func value(_ flag: Flag) -> Bool {
         #if DEBUG
         if let v = overrides[flag.rawValue] { return v }
+        if flag == .appleWatch { return true }  // on while it's built, off in releases
         #endif
         return flag.shipped
     }
