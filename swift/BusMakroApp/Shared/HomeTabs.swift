@@ -103,8 +103,24 @@ struct HomeTabsRow: View {
 
     /// C: two text tabs with no track, the chosen one on a soft chip that slides across; the bus a round
     /// button at the end. Folded into the pill: the tabs turn to their icons, and the bus goes.
+    /// Open and folded drawn together, cross-faded with the fold itself (it swapped in one frame halfway,
+    /// the bus button vanishing with it): the text tabs fade out over the first half, the icons fade in
+    /// over the second, both following your finger.
     private var quiet: some View {
-        Group { if folded > 0.5 { quietFolded } else { quietOpen } }
+        let f = min(1, max(0, folded))
+        let openA = max(0, 1 - f / 0.55), foldA = max(0, (f - 0.45) / 0.55)
+        return ZStack {
+            quietOpen
+                .opacity(openA)
+                .scaleEffect(1 - 0.06 * f, anchor: .center)
+                .allowsHitTesting(f < 0.5)
+                .accessibilityHidden(f >= 0.5)
+            quietFolded
+                .opacity(foldA)
+                .scaleEffect(0.94 + 0.06 * f, anchor: .center)
+                .allowsHitTesting(f >= 0.5)
+                .accessibilityHidden(f < 0.5)
+        }
     }
 
     /// Folded into the pill, as the shipped segmented one: a track with the two icons, the chosen one
@@ -137,7 +153,7 @@ struct HomeTabsRow: View {
     }
 
     private var quietOpen: some View {
-        let small = false
+        let small = false  // the folded look is quietFolded, cross-faded in
         return HStack(spacing: 4) {
             ForEach([Model.HomeTab.nearby, .favourites], id: \.self) { t in
                 let on = tab == t
