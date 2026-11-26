@@ -14,7 +14,9 @@ public struct OASAClient: Sendable {
         let c = URLSessionConfiguration.default
         c.httpMaximumConnectionsPerHost = 16
         c.requestCachePolicy = .reloadIgnoringLocalCacheData
-        BadNetwork.protocols(c)  // the Debug menu's bad-network simulator
+        #if DEBUG
+        BadNetwork.protocols(c)  // the Debug menu's bad-network simulator (not in App Store builds)
+        #endif
         return URLSession(configuration: c)
     }()
 

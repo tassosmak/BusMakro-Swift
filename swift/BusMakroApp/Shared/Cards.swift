@@ -159,7 +159,7 @@ struct LineCard: View {
         let rest = line.arrivalsMinutes.dropFirst().prefix(2).map { String(localized: "\($0) min") }
         // the next times first: the hints after them got cut off (and the ghost emoji drew as "?")
         var hints: [String] = [line.lastToday && Flags.on(.lastBus) ? String(localized: "Last bus today")
-                               : rest.isEmpty ? String(localized: "Live") : String(localized: "then \(rest.joined(separator: ", "))")]
+                               : rest.isEmpty ? (seenAt == nil ? String(localized: "Live") : "") : String(localized: "then \(rest.joined(separator: ", "))")].filter { !$0.isEmpty }  // saved times aren't "Live"
         if let m = line.arrivalsMinutes.first, History.shared.learnedMinutes(line: line.line, minutes: m) != nil {
             hints.append(String(localized: "learned · OASA says \(m) min"))
         }

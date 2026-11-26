@@ -295,7 +295,7 @@ final class Model: NSObject, CLLocationManagerDelegate {
             return
         }
         // the stop list on the phone answers at once; OASA's answer (a second or, on a weak signal, ten) refines it
-        if let index = stopIndex ?? StopIndex.cached() {
+        if let index = await savedIndex() {
             let quick = Self.nearest(index, c)
             if !quick.isEmpty, stops.isEmpty || Geo.distance(c.latitude, c.longitude, stops[0].latitude, stops[0].longitude) > 800 { stops = quick }
         }
@@ -315,11 +315,17 @@ final class Model: NSObject, CLLocationManagerDelegate {
         } catch {
             failed(error)
             // no signal: the nearest stops from the stop list saved on the phone
-            if let index = stopIndex ?? StopIndex.cached() {
+            if let index = await savedIndex() {
                 let found = Self.nearest(index, c)
                 if !found.isEmpty, found.map(\.id) != stops.map(\.id) { stops = found }
             }
         }
+    }
+
+    /// The loaded stop index, else the one saved on the phone (decoded off the main thread: it's several MB).
+    func savedIndex() async -> StopIndex? {
+        if let stopIndex { return stopIndex }
+        return await Task.detached(priority: .userInitiated) { StopIndex.cached() }.value
     }
 
     /// The 12 served stops nearest a point within 800 m, from the stop list on the phone.

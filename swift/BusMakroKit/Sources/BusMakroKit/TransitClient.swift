@@ -28,7 +28,7 @@ public struct TransitClient: Sendable {
         let url = Self.live.appendingPathComponent("v1/lines").appendingPathComponent(line)
         let l: LineLive
         do { l = try await get(url, as: LineLive.self, timeout: 5) }
-        catch let e as URLError where e.code != .cancelled {
+        catch let e as URLError where OASAClient.offline(e) {  // a dropped request, not a line the feed doesn't have
             try await Task.sleep(for: .seconds(1.5))
             l = try await get(url, as: LineLive.self, timeout: 5)
         }

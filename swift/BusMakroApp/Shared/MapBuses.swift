@@ -44,6 +44,8 @@ extension Model {
         let now = Date()
         var next: [String: CLLocationCoordinate2D] = [:]
         for v in lineScreen.vehicles + stopScreen.buses.map(\.vehicle) {
+            // a bus kept from before the feed dropped: where it was last drawn, not driven on with no news of it
+            if stopScreen.staleBuses.contains(v.id), let d = drawn[v.id] { next[v.id] = d; continue }
             var p = Movement.feedGliding
                 ? Movement.eased(v, route: routes[v.id], offset: holds[v.id] ?? 0, since: renewedAt, now: now)
                 : Movement.position(v, route: routes[v.id], hold: holds[v.id] ?? 0, now: now)

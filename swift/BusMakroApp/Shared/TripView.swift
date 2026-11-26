@@ -108,6 +108,8 @@ struct TripView: View {
     @State private var searchText = ""
     @FocusState private var fieldFocus: Field?
     @State private var trips: [TripPlanner.Trip]?
+    /// The waits came without a signal (the timetable's): worked out with each plan, so the note stays true.
+    @State private var plannedOffline = false
     @State private var open: String?
     @State private var leaving = Date()
     /// When you set off: nil is now; a time you chose plans for then.
@@ -442,7 +444,7 @@ struct TripView: View {
                         note(model.strikeModes.contains(.bus) ? "Strike today: these trips leave out the buses and trolleys."
                                                               : "Strike today: these trips leave out the metro and tram.")
                     }
-                    if !trips.isEmpty, !model.online || NetHealth.weak {
+                    if !trips.isEmpty, plannedOffline {
                         note("Offline: waits from the timetable, not live buses.")
                     }
                     if trips.isEmpty {
@@ -527,6 +529,7 @@ struct TripView: View {
         let refined = await model.refine(rough, leaving: leaving)
         guard gen == planGen else { return }
         trips = refined
+        plannedOffline = !model.online || NetHealth.weak
     }
 
     /// Open the stop or station where a ride starts, in the main panel.

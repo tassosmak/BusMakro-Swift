@@ -36,15 +36,21 @@ enum NetworkDownload {
     static func run(anyNetwork: Bool = false) async -> Bool {
         guard City.current.isAthens else { return true }
         if !anyNetwork, await !onWiFi() { return false }
-        let n = await OASAClient().downloadNetwork { Task.isCancelled }
-        if n > 0 { UserDefaults.standard.set(Date(), forKey: lastKey) }
-        return n > 0
+        let (n, total) = await OASAClient().downloadNetwork { Task.isCancelled }
+        // done only when nearly every line came in whole (cut short, it's tried again at the next chance)
+        let ok = total > 0 && Double(n) >= Double(total) * 0.9
+        if ok { UserDefaults.standard.set(Date(), forKey: lastKey) }
+        return ok
     }
 
     private static func onWiFi() async -> Bool {
         await withCheckedContinuation { c in
             let m = NWPathMonitor()
+            let once = NSLock(); nonisolated(unsafe) var done = false
             m.pathUpdateHandler = { p in
+                once.lock(); defer { once.unlock() }
+                guard !done else { return }  // a second update before the cancel lands: resuming twice crashes
+                done = true
                 m.cancel()
                 c.resume(returning: p.status == .satisfied && !p.isExpensive && !p.isConstrained)
             }

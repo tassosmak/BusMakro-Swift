@@ -5,9 +5,9 @@ extension OASAClient {
     /// (all kept a week, so a later run asks only for what's new: another day's timetable). With it,
     /// any stop in Athens shows scheduled times with no signal, and trips can be planned offline.
     /// Four requests at a time; stops early when `stop()` says so (iOS ending the background time).
-    /// Returns how many lines were saved.
-    public func downloadNetwork(stop: @escaping @Sendable () -> Bool = { false }) async -> Int {
-        guard let codes = try? await lineCodes() else { return 0 }
+    /// Returns how many of the line codes came in whole (routes, every route's stops, the timetable), of how many.
+    public func downloadNetwork(stop: @escaping @Sendable () -> Bool = { false }) async -> (done: Int, total: Int) {
+        guard let codes = try? await lineCodes() else { return (0, 0) }
         let all = codes.values.flatMap { $0.map(\.code) }
         var done = 0, i = 0
         while i < all.count, !stop(), !Task.isCancelled {
@@ -16,15 +16,16 @@ extension OASAClient {
                 for code in batch {
                     g.addTask {
                         guard let routes = try? await self.call("webGetRoutes", [code]) as? [[String: Any]] else { return 0 }
-                        for r in routes { if let rc = Self.opt(r["RouteCode"]) { _ = try? await self.routeStops(routeCode: rc) } }
-                        _ = try? await self.dailySchedule(code: code)
-                        return 1
+                        var whole = true
+                        for r in routes { if let rc = Self.opt(r["RouteCode"]), (try? await self.routeStops(routeCode: rc)) == nil { whole = false } }
+                        if (try? await self.dailySchedule(code: code)) == nil { whole = false }
+                        return whole ? 1 : 0
                     }
                 }
                 return await g.reduce(0, +)
             }
         }
-        return done
+        return (done, all.count)
     }
 }
 

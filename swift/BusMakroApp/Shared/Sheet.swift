@@ -414,6 +414,8 @@ extension View {
 /// Over a stop's saved times while offline: when they were seen, so "12'" reads as "12' back then".
 struct SavedTimesNote: View {
     let at: Date
+    /// The phone has a connection (then it's OASA not answering, or a weak signal).
+    var online = false
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 30)) { ctx in
@@ -427,8 +429,10 @@ struct SavedTimesNote: View {
                          : ago < 60 ? String(localized: "Saved \(ago) min ago, at \(at.formatted(date: .omitted, time: .shortened))")
                          : String(localized: "Last seen \(at.formatted(.relative(presentation: .named)))"))
                         .font(.scaled(13, .semibold))
-                    Text(ago < 60 ? String(localized: "You're offline: these are the times as they were then.")
-                         : String(localized: "You're offline: live times come back when you are."))
+                    // online but nothing gets through (a weak signal, OASA down): not "you're offline"
+                    Text(!online ? (ago < 60 ? String(localized: "You're offline: these are the times as they were then.")
+                                             : String(localized: "You're offline: live times come back when you are."))
+                         : String(localized: "Can't reach OASA right now: live times come back when it answers."))
                         .font(.scaled(12)).foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 0)
@@ -509,7 +513,7 @@ struct PanelContent: View {
             }
             // only when live times can't come (offline, OASA down): online, the saved times just fill in for the
             // second the live ones take, and the note flashed up like an error
-            if let at = model.stopScreen.savedAt, !model.online || model.serviceDown || model.stopScreen.loadFailed { SavedTimesNote(at: at) }
+            if let at = model.stopScreen.savedAt, !model.online || model.serviceDown || model.stopScreen.loadFailed { SavedTimesNote(at: at, online: model.online) }
             if let all = model.stopScreen.lines, !all.isEmpty {
                 // your favourite lines first (in the order they come), then the rest as before
                 let favs = Set(model.favouriteLines)

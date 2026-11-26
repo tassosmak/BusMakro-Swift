@@ -11,6 +11,8 @@ final class StopScreen {
     var savedAt: Date?
     /// The last refresh failed (a weak signal can look "online" to the phone while nothing gets through).
     var loadFailed = false
+    /// The lines were rebuilt from the saved network once already (not again on every failed retry).
+    @ObservationIgnored var rebuilt = false
     /// The buses heading to the stop, with their line (shown on the map, labelled).
     var buses: [(vehicle: Vehicle, line: String)] = []
     /// Buses kept from an earlier refresh because the live feed didn't answer (drawn faded).
@@ -106,7 +108,8 @@ extension Model {
             }
             // the lines' codes and routes from the network saved on the phone (saved times older than this
             // update have none), so the saved timetables can say when the next bus is due
-            if City.current.isAthens, stopScreen.lines?.contains(where: { $0.lineCode.isEmpty }) ?? true {
+            if City.current.isAthens, !stopScreen.rebuilt, stopScreen.lines?.contains(where: { $0.lineCode.isEmpty }) ?? true {
+                stopScreen.rebuilt = true
                 let ids = stopIndex?.stops[stop.id]?.lines ?? (stopScreen.lines ?? []).map(\.line)
                 let rebuilt = await oasa.offlineStopLines(stopID: stop.id, lineIDs: ids)
                 guard case .stop(let s) = screen, s.id == stop.id else { return }
@@ -123,7 +126,10 @@ extension Model {
             }
             if stopScreen.lines == nil { stopScreen.lines = [] }  // don't stay on "Loading…"
             // the timetables saved on the phone may still answer (they don't need a signal)
-            if City.current.isAthens || stopScreen.lines?.contains(where: \.timetableUnknown) == true { await addSchedules(stop: stop.id) }  // from the phone: no request
+            // only lines still without a time (or whose time has passed): not every line on every retry
+            if stopScreen.lines?.contains(where: { $0.arrivalsMinutes.isEmpty && ($0.timetableUnknown || ($0.scheduled.map { $0.arrive < .now } ?? false)) }) == true {
+                await addSchedules(stop: stop.id)
+            }
         }
     }
 

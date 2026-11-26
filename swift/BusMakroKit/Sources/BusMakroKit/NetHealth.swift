@@ -29,9 +29,9 @@ public enum NetHealth {
             record(ok: true, seconds: Date().timeIntervalSince(start))
             return r
         } catch {
-            if !(error is CancellationError), (error as? URLError)?.code != .cancelled {
-                record(ok: false, seconds: Date().timeIntervalSince(start))
-            }
+            // only the connection's failures count: a server answering 404 or 500 got through fine
+            if let e = error as? URLError, OASAClient.offline(e) { record(ok: false, seconds: Date().timeIntervalSince(start)) }
+            else if !(error is CancellationError), (error as? URLError)?.code != .cancelled { record(ok: true, seconds: Date().timeIntervalSince(start)) }
             throw error
         }
     }
