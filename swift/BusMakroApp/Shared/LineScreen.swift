@@ -98,6 +98,21 @@ extension Model {
                     if case .line(id, _) = self.screen { self.lineScreen.routeChange = change }
                 }
             }
+            // OASA's own routes the static data lacks (810's morning one to Gounari): added for the Route tab,
+            // keyed "!…" so they sort last and are never picked by themselves
+            if City.current.isAthens, let now = self.lineScreen.detail {
+                Task { [oasa = self.oasa] in
+                    if self.lineCodes == nil { self.lineCodes = try? await oasa.lineCodes() }
+                    guard (self.lineCodes?[id]?.count ?? 1) > 1, let o = try? await oasa.lineDetail(line: id) else { return }
+                    let known = Set(now.variants.values.map(\.stops))
+                    let extra = o.variants.filter { !known.contains($0.value.stops) }
+                    guard !extra.isEmpty, case .line(id, _) = self.screen, let cur = self.lineScreen.detail else { return }
+                    var vs = cur.variants, st = cur.stops
+                    for (k, v) in extra { vs["!" + k] = v }
+                    for (k, v) in o.stops where st[k] == nil { st[k] = v }
+                    self.lineScreen.detail = LineDetail(id: cur.id, variants: vs, stops: st)
+                }
+            }
             var first = await live
             while !Task.isCancelled, case .line(id, _) = self.screen {
                 await self.refreshLine(id, live: first?.vehicles)

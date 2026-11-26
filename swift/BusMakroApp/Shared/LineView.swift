@@ -159,7 +159,7 @@ struct LineContent: View {
         VStack(spacing: 8) {
             if let d = model.lineScreen.detail, d.variants.count > 1 {
                 // lines with several routes: pick which one (the Mac app's variant menu)
-                let keys = d.variants.keys.sorted()
+                let keys = d.variants.keys.sorted { ($0.hasPrefix("!") ? 1 : 0, $0) < ($1.hasPrefix("!") ? 1 : 0, $1) }  // OASA's extra routes last
                 let name: (String) -> String = { k in
                     let temp = model.lineScreen.routeChange?.temporaryRoutes.contains(k) ?? false
                     return String(localized: "To \(Names.place(d.variants[k]?.headsign ?? k, ""))") + (temp ? " · " + String(localized: "Temporary") : "")
@@ -948,5 +948,6 @@ struct PillMenu: View {
         }
         .menuOrder(.fixed)
         .buttonStyle(.plain)
+        .padding(.vertical, -8)  // the 44 pt target overlaps the gaps above and below, not adds to them
     }
 }
