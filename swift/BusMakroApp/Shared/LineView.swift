@@ -788,6 +788,16 @@ struct TimetableList: View {
                                     // back, each bus is there about this long after leaving
                                     section(v.go, from: l.start, key: "\(vi)g")
                                     section(v.go.map { $0.addingTimeInterval(Double(l.minutes) * 60) }, from: l.turnName, key: "\(vi)c", estimated: true)
+                                } else if !v.go.isEmpty && !v.come.isEmpty && !typeSize.isAccessibilitySize {
+                                    // a line with two ends: both directions side by side, each its own column
+                                    // (one under the other, the second was a long scroll away)
+                                    HStack(alignment: .top, spacing: 12) {
+                                        VStack(alignment: .leading, spacing: 4) { section(v.go, from: ends.first ?? v.name, key: "\(vi)g", columns: 2) }
+                                            .frame(maxWidth: .infinity, alignment: .top)
+                                        Rectangle().fill(.primary.opacity(0.08)).frame(width: 0.5).padding(.top, 8)
+                                        VStack(alignment: .leading, spacing: 4) { section(v.come, from: ends.last ?? v.name, key: "\(vi)c", columns: 2) }
+                                            .frame(maxWidth: .infinity, alignment: .top)
+                                    }
                                 } else {
                                     section(v.go, from: ends.first ?? v.name, key: "\(vi)g")
                                     section(v.come, from: ends.last ?? v.name, key: "\(vi)c")
@@ -866,7 +876,7 @@ struct TimetableList: View {
             .heading()
     }
 
-    @ViewBuilder private func section(_ times: [Date], from place: String, key: String, estimated: Bool = false) -> some View {
+    @ViewBuilder private func section(_ times: [Date], from place: String, key: String, estimated: Bool = false, columns: Int? = nil) -> some View {
         if !times.isEmpty {
             // another day's timetable: all times plain, no "next"
             let now = today ? Date() : .distantPast
@@ -882,7 +892,7 @@ struct TimetableList: View {
                     .font(.scaled(10)).foregroundStyle(.subtle)
             }
             // fewer per row as text grows (four didn't fit at large sizes: times were clipped)
-            let per = typeSize.isAccessibilitySize ? 2 : typeSize >= .xxLarge ? 3 : 4
+            let per = columns.map { typeSize >= .xxLarge ? 1 : $0 } ?? (typeSize.isAccessibilitySize ? 2 : typeSize >= .xxLarge ? 3 : 4)
             // today: the departures already gone folded behind one button, so the list starts at the next
             // bus (in the evening it opened on 00:00 and the half-height panel doesn't scroll)
             let gone = today && !showEarlier ? times.filter { $0 < now && !missed.contains($0) }.count : 0
