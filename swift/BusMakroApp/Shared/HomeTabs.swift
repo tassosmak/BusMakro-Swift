@@ -126,17 +126,17 @@ struct HomeTabsRow: View {
     /// Folded into the pill, as the shipped segmented one: a track with the two icons, the chosen one
     /// raised; wide apart from each other, close to the pill's edge.
     private var quietFolded: some View {
-        HStack(spacing: 24) {  // wide apart from each other
+        HStack(spacing: 8) {  // two wide chips that fill the pill, even margins all round
             ForEach([Model.HomeTab.nearby, .favourites], id: \.self) { t in
                 let on = tab == t
                 Button { select(t) } label: {
                     Image(systemName: t == .nearby ? "location.fill" : "star.fill").font(.scaled(15, .medium))
                         .foregroundStyle(on ? Color.primary : Color.quietText)
-                        .frame(width: 54, height: height - 6)
+                        .frame(width: 60, height: height - 6)
                         .background {
                             if on {
                                 Capsule().fill(Color(uiColor: .systemBackground).opacity(scheme == .dark ? 0.28 : 0.95))
-                                    .matchedGeometryEffect(id: "chip", in: chip)
+                                    .matchedGeometryEffect(id: "foldChip", in: chip)  // its own id: the open tabs, drawn alongside, shared "chip" and pulled it out of shape
                             }
                         }
                         .contentShape(Capsule())
