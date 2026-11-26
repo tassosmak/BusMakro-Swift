@@ -166,7 +166,7 @@ private struct FlagsView: View {
 
     var body: some View {
         Form {
-            Section("Looks") { HomeTabsPicker(); NavMotionPicker() }
+            Section("Looks") { HomeTabsPicker() }
             ForEach(FlagCategory.allCases) { cat in
                 let shown = Flag.allCases.filter { $0.category == cat && matches($0) }
                 if !shown.isEmpty {

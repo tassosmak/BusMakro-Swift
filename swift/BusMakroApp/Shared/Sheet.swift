@@ -444,21 +444,26 @@ struct PanelContent: View {
     @AppStorage("favFilter") private var favFilter = "all"
     @Environment(\.dynamicTypeSize) private var typeSize
 
-    @AppStorage(NavMotion.key) private var motionRaw = NavMotion.fade.rawValue
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Where in the panel you last tapped (0 top … 1 bottom): the next screen grows out of there.
+    @State private var tapY: CGFloat = 0.2
+    @State private var panelHeight: CGFloat = 1
 
     var body: some View {
-        let motion = reduceMotion ? NavMotion.fade : NavMotion.current(motionRaw)
+        let anchor = UnitPoint(x: 0.5, y: min(0.9, max(0, tapY)))
         ZStack(alignment: .top) {
             screenContent
                 .id(screenKey)
-                .transition(motion.transition(forward: model.navForward))
+                .transition(reduceMotion ? .opacity : NavMotion.transition(forward: model.navForward, anchor: anchor))
         }
-        .animation(motion.curve, value: screenKey)
+        .animation(reduceMotion ? .easeInOut(duration: 0.2) : NavMotion.curve, value: screenKey)
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { panelHeight = max(1, $0) }
+        // the tap's height, read alongside every tap (it never takes one away from the buttons)
+        .simultaneousGesture(SpatialTapGesture().onEnded { tapY = $0.location.y / panelHeight })
         .clipped()
     }
 
-    /// One per screen: a new one swaps in with the chosen motion.
+    /// One per screen: a new one grows in.
     private var screenKey: String {
         switch model.screen {
         case .home: "home"
