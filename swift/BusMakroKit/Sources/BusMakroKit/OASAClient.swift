@@ -14,6 +14,7 @@ public struct OASAClient: Sendable {
         let c = URLSessionConfiguration.default
         c.httpMaximumConnectionsPerHost = 16
         c.requestCachePolicy = .reloadIgnoringLocalCacheData
+        BadNetwork.protocols(c)  // the Debug menu's bad-network simulator
         return URLSession(configuration: c)
     }()
 

@@ -20,6 +20,7 @@
 "then %@" = "μετά %@";
 "Live" = "Ζωντανά";
 "No more buses today" = "Δεν υπάρχουν άλλα δρομολόγια σήμερα";
+"No bus on the road · timetable unavailable offline" = "Κανένα λεωφορείο στον δρόμο · το πρόγραμμα δεν είναι διαθέσιμο χωρίς σύνδεση";
 "Scheduled · leaves the terminus %@ · in about %lld min" = "Προγραμματισμένο · αναχώρηση από αφετηρία %@ · σε περίπου %lld λεπ.";
 "LINES" = "ΓΡΑΜΜΕΣ";
 "STOPS" = "ΣΤΑΣΕΙΣ";
@@ -212,6 +213,8 @@
 "Saved just now" = "Αποθηκεύτηκε μόλις τώρα";
 "Saved %lld min ago, at %@" = "Αποθηκεύτηκε πριν από %lld λεπ., στις %@";
 "You're offline: these are the times as they were then." = "Είσαι εκτός σύνδεσης: αυτοί είναι οι χρόνοι όπως ήταν τότε.";
+"Last seen %@" = "Τελευταία ενημέρωση %@";
+"You're offline: live times come back when you are." = "Είσαι εκτός σύνδεσης: οι ζωντανοί χρόνοι θα επιστρέψουν μόλις συνδεθείς.";
 "Buses to %@" = "Λεωφορεία προς %@";
 "Approaching buses" = "Λεωφορεία που έρχονται";
 "every ~%lld min" = "κάθε ~%lld λεπ.";

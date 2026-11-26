@@ -9,6 +9,8 @@ final class StopScreen {
     var lines: [StopLine]?
     /// The times are the saved ones from then (offline), not live.
     var savedAt: Date?
+    /// The last refresh failed (a weak signal can look "online" to the phone while nothing gets through).
+    var loadFailed = false
     /// The buses heading to the stop, with their line (shown on the map, labelled).
     var buses: [(vehicle: Vehicle, line: String)] = []
     /// Lines whose next bus OASA predicts isn't on the live map: it may never come (a "ghost").
@@ -58,7 +60,7 @@ extension Model {
             if !City.current.isAthens {
                 // the server's arrivals already have the scheduled times and delays
                 stopScreen.lines = fresh
-                serviceDown = false; lastUpdated = .now; stopScreen.savedAt = nil
+                serviceDown = false; lastUpdated = .now; stopScreen.savedAt = nil; stopScreen.loadFailed = false
                 ArrivalCache.save(stop: stop.id, fresh)
                 await loadStopBuses(fresh)
                 return
@@ -67,21 +69,27 @@ extension Model {
             let known = Dictionary((stopScreen.lines ?? []).compactMap { l in l.scheduled.map { (l.line, $0) } }, uniquingKeysWith: { a, _ in a })
             let lastLive = Set((stopScreen.lines ?? []).filter(\.lastToday).map(\.line))
             stopScreen.lines = fresh.map { var l = $0; if l.arrivalsMinutes.isEmpty { l.scheduled = known[l.line] } else { l.lastToday = lastLive.contains(l.line) }; return l }
-            serviceDown = false; lastUpdated = .now; stopScreen.savedAt = nil
+            serviceDown = false; lastUpdated = .now; stopScreen.savedAt = nil; stopScreen.loadFailed = false
             ArrivalCache.save(stop: stop.id, fresh)
             noteArrivals(fresh)
             Task { [oasa] in await oasa.observe(stop: stop.id, lines: fresh) }  // learn (History)
             async let buses: Void = loadStopBuses(fresh)
-            if known.isEmpty { await addSchedules(stop: stop.id) }
+            let unread = (stopScreen.lines ?? []).contains { $0.arrivalsMinutes.isEmpty && $0.scheduled == nil && $0.timetableUnknown }
+            if known.isEmpty || unread { await addSchedules(stop: stop.id) }
             await buses
         } catch {
             failed(error)
             guard case .stop(let s) = screen, s.id == stop.id else { return }
+            stopScreen.loadFailed = true
             // offline: what was last seen here, with when (only until live times come back)
             if stopScreen.lines?.isEmpty ?? true || stopScreen.savedAt != nil, let saved = ArrivalCache.load(stop: stop.id) {
-                stopScreen.lines = saved.lines; stopScreen.savedAt = saved.at
+                // saved lines with no bus on the road: unknown now, not "no more buses today"
+                stopScreen.lines = saved.lines.map { var l = $0; if l.arrivalsMinutes.isEmpty && l.scheduled == nil { l.timetableUnknown = true }; return l }
+                stopScreen.savedAt = saved.at
             }
             if stopScreen.lines == nil { stopScreen.lines = [] }  // don't stay on "Loading…"
+            // the timetables saved on the phone may still answer (they don't need a signal)
+            if stopScreen.lines?.contains(where: \.timetableUnknown) == true { await addSchedules(stop: stop.id) }
         }
     }
 
@@ -147,12 +155,13 @@ extension Model {
         guard let lines = stopScreen.lines else { return }
         let idle = lines.filter { $0.arrivalsMinutes.isEmpty && !$0.lineCode.isEmpty }
         // every variant of a line (810's morning one has its own code): the soonest, and its name shown
-        let found = await withTaskGroup(of: (String, (Scheduled, code: String)?).self) { group in
+        var unknown: Set<String> = []
+        let found = await withTaskGroup(of: (String, (found: (Scheduled, code: String)?, unknown: Bool)).self) { group in
             for l in idle {
-                group.addTask { [oasa] in (l.line, await oasa.scheduledArrival(l, stopID: stop)) }
+                group.addTask { [oasa] in (l.line, await oasa.scheduleLookup(l, stopID: stop)) }
             }
             var out: [String: (Scheduled, code: String)] = [:]
-            for await (id, s) in group { if let s { out[id] = s } }
+            for await (id, s) in group { if let f = s.found { out[id] = f } else if s.unknown { unknown.insert(id) } }
             return out
         }
         // in the evening: a bus on the road with no more departures behind it is the last one today
@@ -174,6 +183,8 @@ extension Model {
         stopScreen.lines = lines.map { l0 in
             var l = l0
             l.scheduled = found[l.line]?.0; l.lastToday = lastLive.contains(l.line)
+            // looked up now: what that found; not looked up (no code, e.g. saved offline): as it was
+            if idle.contains(where: { $0.line == l.line }) { l.timetableUnknown = unknown.contains(l.line) }
             if let code = found[l.line]?.code, let v = l.variants[code] { l.name = v.name; l.nameEnglish = v.nameEnglish; l.lineCode = code }
             return l
         }

@@ -132,11 +132,20 @@ extension OASAClient {
 
     /// The next timetabled arrival of a line at a stop: next departure from its start + the distance
     /// along the route at a realistic pace (as oasa/schedule.py). Nil when nothing more runs today.
-    public func scheduledArrival(lineCode: String, routeTypes: [String: String], stopID: String, now: Date = Date()) async -> Scheduled? {
-        guard let sched = try? await dailySchedule(code: lineCode, day: now) else { return nil }
-        var best: Scheduled?
+    public func scheduledArrival(lineCode: String, routeTypes: [String: String], stopID: String, now: Date = Date(),
+                                 schedule: (go: [Date], come: [Date])? = nil) async -> Scheduled? {
+        await scheduledArrivalRead(lineCode: lineCode, routeTypes: routeTypes, stopID: stopID, now: now, schedule: schedule) ?? nil
+    }
+
+    /// nil: couldn't be read (the timetable or none of the routes' stops); .some(nil): read, none left.
+    func scheduledArrivalRead(lineCode: String, routeTypes: [String: String], stopID: String, now: Date,
+                              schedule: (go: [Date], come: [Date])? = nil) async -> Scheduled?? {
+        guard let sched = if let schedule { schedule } else { try? await dailySchedule(code: lineCode, day: now) } else { return nil }
+        var best: Scheduled?, readAny = false
         for (code, type) in routeTypes {
-            guard let stops = try? await routeStops(routeCode: code), let i = stops.firstIndex(where: { $0.0 == stopID }) else { continue }
+            guard let stops = try? await routeStops(routeCode: code) else { continue }
+            readAny = true
+            guard let i = stops.firstIndex(where: { $0.0 == stopID }) else { continue }
             var metres = 0.0
             for k in 0..<i { metres += Geo.distance(stops[k].1, stops[k].2, stops[k + 1].1, stops[k + 1].2) }
             let travel = metres / Self.pace
@@ -147,21 +156,35 @@ extension OASAClient {
                 break
             }
         }
-        return best
+        return readAny || routeTypes.isEmpty ? .some(best) : nil
     }
 
     /// The next timetabled arrival over all of a line's variants at a stop, and the variant it's on.
     public func scheduledArrival(_ l: StopLine, stopID: String, now: Date = Date()) async -> (Scheduled, code: String)? {
+        await scheduleLookup(l, stopID: stopID, now: now).found
+    }
+
+    /// As `scheduledArrival`, and whether the timetable couldn't be read at all (no signal, OASA
+    /// down): then nothing found means "don't know", not "no more buses today".
+    public func scheduleLookup(_ l: StopLine, stopID: String, now: Date = Date()) async -> (found: (Scheduled, code: String)?, unknown: Bool) {
         let all = l.variants.isEmpty ? [l.lineCode: StopLine.Variant(name: l.name, nameEnglish: l.nameEnglish, routeTypes: l.routeTypes)] : l.variants
-        return await withTaskGroup(of: (Scheduled, String)?.self) { g in
+        return await withTaskGroup(of: (Scheduled, String)??.self) { g in
             for (code, v) in all where !code.isEmpty {
-                g.addTask { await self.scheduledArrival(lineCode: code, routeTypes: v.routeTypes, stopID: stopID, now: now).map { ($0, code) } }
+                g.addTask {
+                    // nil: unreadable; .some(nil): read, nothing left
+                    guard let r = await self.scheduledArrivalRead(lineCode: code, routeTypes: v.routeTypes, stopID: stopID, now: now) else { return nil }
+                    return .some(r.map { ($0, code) })
+                }
             }
-            var best: (Scheduled, String)?
-            for await r in g { if let r, best == nil || r.0.arrive < best!.0.arrive { best = r } }
+            var best: (Scheduled, String)?, read = false
+            for await r in g {
+                guard let r else { continue }
+                read = true
+                if let r, best == nil || r.0.arrive < best!.0.arrive { best = r }
+            }
             // "last" only when no variant has another after it
             if var b = best, b.0.last, all.count > 1 { b.0.last = false; best = b }
-            return best.map { ($0.0, code: $0.1) }
+            return (best.map { ($0.0, code: $0.1) }, best == nil && !read)
         }
     }
 

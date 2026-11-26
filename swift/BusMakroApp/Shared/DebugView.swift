@@ -12,6 +12,7 @@ struct DebugView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var sent = false
     @AppStorage("debugStopsSpan") private var stopsSpan = Model.defaultStopsSpan
+    @AppStorage(BadNetwork.key) private var badNetwork = BadNetwork.off.rawValue
     @AppStorage("citybusCity") private var citybusCity = "patra"
 
     private static let syntagma = CLLocationCoordinate2D(latitude: 37.9755, longitude: 23.7348)
@@ -54,6 +55,11 @@ struct DebugView: View {
                         ForEach(CityBus.places) { Text($0.nameEnglish).tag($0.slug) }
                     }
                 } header: { Text("Map") } footer: { Text("Smaller: zoom in more before stops appear. Larger: they show from further out (more pins). Applies on the next map move.") }
+                Section {
+                    Picker("Network", selection: $badNetwork) {
+                        ForEach(BadNetwork.allCases, id: \.rawValue) { Text($0.title).tag($0.rawValue) }
+                    }
+                } header: { Text("Bad network") } footer: { Text("Every request waits, fails or both, to see how the app copes on a weak signal. Applies to the next request; remember to turn it off.") }
                 Section("Simulate") {
                     Button("Pretend I'm at Syntagma") {
                         model.userLocation = Self.syntagma

@@ -118,7 +118,7 @@ struct LineCard: View {
             let said = String(localized: "scheduled, arrives at \(Speak.time(s.arrive)), leaves the terminus at \(Speak.time(s.depart))")
             return s.last && Flags.on(.lastBus) ? Speak.join([said, String(localized: "Last bus today")]) : said
         }
-        return Self.noBus
+        return line.timetableUnknown ? Self.unknownBus : Self.noBus
     }
 
     /// No bus on its way and no timetable time: in Athens and Thessaloniki the timetable is checked, so
@@ -126,6 +126,9 @@ struct LineCard: View {
     private static var noBus: String {
         City.current.isCityBus ? String(localized: "No bus on its way now") : String(localized: "No more buses today")
     }
+
+    /// No bus on the road and the timetable couldn't be read (no signal): don't say there are none.
+    private static var unknownBus: String { String(localized: "No bus on the road · timetable unavailable offline") }
 
     /// Arriving now: the card glows green and its dot pulses faster.
     private var due: Bool { (line.arrivalsMinutes.first ?? 99) <= 1 }
@@ -150,7 +153,7 @@ struct LineCard: View {
             let text = String(localized: "Scheduled · leaves the terminus \(Self.clock.string(from: s.depart)) · in about \(mins) min")
             return s.last && Flags.on(.lastBus) ? String(localized: "Last bus today") + " · " + text : text
         }
-        if line.arrivalsMinutes.isEmpty { return Self.noBus }
+        if line.arrivalsMinutes.isEmpty { return line.timetableUnknown ? Self.unknownBus : Self.noBus }
         let rest = line.arrivalsMinutes.dropFirst().prefix(2).map { String(localized: "\($0) min") }
         // the next times first: the hints after them got cut off (and the ghost emoji drew as "?")
         var hints: [String] = [line.lastToday && Flags.on(.lastBus) ? String(localized: "Last bus today")

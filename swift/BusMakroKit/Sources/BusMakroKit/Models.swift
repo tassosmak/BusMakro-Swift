@@ -172,6 +172,8 @@ public struct StopLine: Identifiable, Hashable, Sendable {
     public var scheduled: Scheduled?
     /// The bus on the road is the last one today (no more departures towards this stop).
     public var lastToday = false
+    /// No bus on the road and the timetable couldn't be read (no signal): unknown, not "none today".
+    public var timetableUnknown = false
 
     public init(line: String, name: String, nameEnglish: String, lineCode: String, routeCodes: [String],
                 arrivalsMinutes: [Int], vehicles: [String]) {

@@ -421,9 +421,14 @@ struct SavedTimesNote: View {
             HStack(spacing: 10) {
                 Image(systemName: "clock.arrow.circlepath").foregroundStyle(.orange).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(ago == 0 ? String(localized: "Saved just now") : String(localized: "Saved \(ago) min ago, at \(at.formatted(date: .omitted, time: .shortened))"))
+                    // an hour on, every saved time has passed: say when the lines were seen ("yesterday"),
+                    // not "2,854 min ago"
+                    Text(ago == 0 ? String(localized: "Saved just now")
+                         : ago < 60 ? String(localized: "Saved \(ago) min ago, at \(at.formatted(date: .omitted, time: .shortened))")
+                         : String(localized: "Last seen \(at.formatted(.relative(presentation: .named)))"))
                         .font(.scaled(13, .semibold))
-                    Text("You're offline: these are the times as they were then.")
+                    Text(ago < 60 ? String(localized: "You're offline: these are the times as they were then.")
+                         : String(localized: "You're offline: live times come back when you are."))
                         .font(.scaled(12)).foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 0)
@@ -504,7 +509,7 @@ struct PanelContent: View {
             }
             // only when live times can't come (offline, OASA down): online, the saved times just fill in for the
             // second the live ones take, and the note flashed up like an error
-            if let at = model.stopScreen.savedAt, !model.online || model.serviceDown { SavedTimesNote(at: at) }
+            if let at = model.stopScreen.savedAt, !model.online || model.serviceDown || model.stopScreen.loadFailed { SavedTimesNote(at: at) }
             if let all = model.stopScreen.lines, !all.isEmpty {
                 // your favourite lines first (in the order they come), then the rest as before
                 let favs = Set(model.favouriteLines)

@@ -12,6 +12,9 @@ struct BusMakroApp: App {
     #endif
 
     init() {
+        #if DEBUG
+        BadNetwork.install()  // the Debug menu's bad-network simulator (off unless chosen there)
+        #endif
         // first, before anything loads: which city's buses (an experiment, Debug only)
         CityBus.slug = UserDefaults.standard.string(forKey: "citybusCity") ?? "patra"
         City.current = CitySwitch.chosen  // Athens, or the city you chose (Settings) or were in at the first launch
