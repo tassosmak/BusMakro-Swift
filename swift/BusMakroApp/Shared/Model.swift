@@ -22,7 +22,8 @@ final class Model: NSObject, CLLocationManagerDelegate {
         switch s { case .home: 0; case .stop, .station: 1; case .line: 2 }
     }
     var homeTab: HomeTab = .nearby
-    var stops: [Stop] = []
+    /// The stops near you; at launch the ones from last time, until your location and the network answer.
+    var stops: [Stop] = Model.loadStops("nearby")
     var lines: [LineSummary] = []
     /// The open stop's and line's state, new for each one (the old one's refresh is stopped).
     var stopScreen = StopScreen() { willSet { stopScreen.task?.cancel() } }
@@ -290,6 +291,11 @@ final class Model: NSObject, CLLocationManagerDelegate {
             error = nil; serviceDown = false; lastUpdated = .now
             return
         }
+        // the stop list on the phone answers at once; OASA's answer (a second or, on a weak signal, ten) refines it
+        if let index = stopIndex ?? StopIndex.cached() {
+            let quick = Self.nearest(index, c)
+            if !quick.isEmpty, stops.isEmpty || Geo.distance(c.latitude, c.longitude, stops[0].latitude, stops[0].longitude) > 800 { stops = quick }
+        }
         do {
             let found = try await oasa.closestStops(latitude: c.latitude, longitude: c.longitude)
             // a newer request (your fix, the map moved) went out meanwhile: its stops win
@@ -301,17 +307,48 @@ final class Model: NSObject, CLLocationManagerDelegate {
             // stops no line serves any more (OASA still lists some, like Pl. Syntagmatos 60003)
             let served = sorted.filter { s in stopIndex.map { !($0.stops[s.id]?.lines.isEmpty ?? true) } ?? true }
             if served.map(\.id) != stops.map(\.id) { stops = served }
+            Model.saveStops(served, "nearby")  // shown at once next launch
             error = nil; serviceDown = false; lastUpdated = .now
         } catch {
             failed(error)
             // no signal: the nearest stops from the stop list saved on the phone
             if let index = stopIndex ?? StopIndex.cached() {
-                let near = index.stops.filter { !$0.value.lines.isEmpty }
-                    .map { (id: $0.key, e: $0.value, d: Geo.distance(c.latitude, c.longitude, $0.value.lat, $0.value.lon)) }
-                    .filter { $0.d < 800 }.sorted { $0.d < $1.d }.prefix(12)
-                let found = near.map { Stop(id: $0.id, name: $0.e.name, nameEnglish: "", street: "", latitude: $0.e.lat, longitude: $0.e.lon) }
+                let found = Self.nearest(index, c)
                 if !found.isEmpty, found.map(\.id) != stops.map(\.id) { stops = found }
             }
+        }
+    }
+
+    /// The 12 served stops nearest a point within 800 m, from the stop list on the phone.
+    nonisolated static func nearest(_ index: StopIndex, _ c: CLLocationCoordinate2D) -> [Stop] {
+        index.stops.filter { !$0.value.lines.isEmpty && abs($0.value.lat - c.latitude) < 0.008 && abs($0.value.lon - c.longitude) < 0.011 }
+            .map { (id: $0.key, e: $0.value, d: Geo.distance(c.latitude, c.longitude, $0.value.lat, $0.value.lon)) }
+            .filter { $0.d < 800 }.sorted { $0.d < $1.d }.prefix(12)
+            .map { Stop(id: $0.id, name: $0.e.name, nameEnglish: "", street: "", latitude: $0.e.lat, longitude: $0.e.lon) }
+    }
+
+    /// Your favourite and usual stops and favourite lines, kept on the phone: their lines, routes and
+    /// timetables (each kept a week), so they open at once and still show scheduled times with no signal.
+    /// Once a day, in the background, after the screen in front of you has loaded.
+    func warmCache() {
+        guard City.current.isAthens else { return }
+        let key = "warmCacheDay", today = Calendar.current.startOfDay(for: .now).timeIntervalSince1970
+        guard UserDefaults.standard.double(forKey: key) != today else { return }
+        let stopIDs = Array(Set(favourites.map(\.id) + Commutes.learned().map(\.stop.id))).prefix(20)
+        let lineIDs = Array(favouriteLines.prefix(20))
+        Task.detached(priority: .background) { [oasa, transit] in
+            try? await Task.sleep(for: .seconds(5))  // after what's on screen
+            var ok = true
+            for id in stopIDs {
+                guard let lines = try? await oasa.stopLines(stopID: id) else { ok = false; continue }
+                for l in lines { _ = await oasa.scheduledArrival(l, stopID: id) }  // timetable + each route's stops
+            }
+            let codes = try? await oasa.lineCodes()
+            for id in lineIDs {
+                if (try? await transit.detail(line: id)) == nil { ok = false }
+                if let codes { _ = await oasa.timetable(line: id, codes: codes) }
+            }
+            if ok { await MainActor.run { UserDefaults.standard.set(today, forKey: key) } }
         }
     }
 

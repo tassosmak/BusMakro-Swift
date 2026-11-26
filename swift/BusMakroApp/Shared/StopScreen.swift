@@ -13,6 +13,8 @@ final class StopScreen {
     var loadFailed = false
     /// The buses heading to the stop, with their line (shown on the map, labelled).
     var buses: [(vehicle: Vehicle, line: String)] = []
+    /// Buses kept from an earlier refresh because the live feed didn't answer (drawn faded).
+    var staleBuses: Set<String> = []
     /// Lines whose next bus OASA predicts isn't on the live map: it may never come (a "ghost").
     var unseen: Set<String> = []
     /// How many refreshes in a row each line's next bus has been missing from the feed.
@@ -46,9 +48,13 @@ extension Model {
         recents = Array(recents.prefix(6))
         Model.saveStops(recents, "recents")
         stopScreen.task = Task { [weak self] in  // refresh every 15 s while the stop is open, like the Mac app
+            var misses = 0
             while let self, !Task.isCancelled, case .stop(let s) = self.screen, s.id == stop.id {
                 await self.loadStopLines(stop)
-                try? await Task.sleep(for: .seconds(Style.auditSolid ? 600 : 15))  // the accessibility audit: one load, no refresh mid-measure
+                // a failed refresh is tried again soon (2 s, then 5 s), not after the usual 15 s
+                misses = self.stopScreen.loadFailed ? misses + 1 : 0
+                let wait: Double = misses == 1 ? 2 : misses == 2 ? 5 : 15
+                try? await Task.sleep(for: .seconds(Style.auditSolid ? 600 : wait))  // the accessibility audit: one load, no refresh mid-measure
             }
         }
     }
@@ -120,12 +126,12 @@ extension Model {
 
     /// The buses heading to the open stop, with their line (shown on the map, labelled).
     func loadStopBuses(_ lines: [StopLine]) async {
-        var out: [(vehicle: Vehicle, line: String)] = [], unseen: Set<String> = []
-        await withTaskGroup(of: ([(vehicle: Vehicle, line: String)], String?).self) { group in
+        var out: [(vehicle: Vehicle, line: String)] = [], unseen: Set<String> = [], dropped: Set<String> = []
+        await withTaskGroup(of: ([(vehicle: Vehicle, line: String)], String?, String?).self) { group in
             for l in lines where !l.vehicles.isEmpty {
                 group.addTask { [transit] in
                     // nil: the feed couldn't be had (then nothing is said about ghosts)
-                    guard let live = (try? await transit.live(line: l.line))?.vehicles else { return ([], nil) }
+                    guard let live = (try? await transit.live(line: l.line))?.vehicles else { return ([], nil, l.line) }
                     let found = live.filter { l.vehicles.contains($0.id) }.map { ($0, l.line) }
                     // the soonest bus OASA predicts missing from the feed, counted only when it should be on
                     // the road by now (due in 3 to 15 minutes: further off it may not have left its
@@ -134,17 +140,22 @@ extension Model {
                     let m = l.arrivalsMinutes.first ?? 0
                     let comparable = l.vehicles.dropFirst().contains { v in live.contains { $0.id == v } }
                     let ghost = comparable && (3...15).contains(m) && !live.contains { $0.id == l.vehicles.first }
-                    return (found, ghost ? l.line : nil)
+                    return (found, ghost ? l.line : nil, nil)
                 }
             }
-            for await (found, ghost) in group { out += found; if let ghost { unseen.insert(ghost) } }
+            for await (found, ghost, failed) in group { out += found; if let ghost { unseen.insert(ghost) }; if let failed { dropped.insert(failed) } }
         }
+        // the feed didn't answer for a line: its buses stay where they were last seen, faded, instead of vanishing
+        let still = Set(lines.flatMap(\.vehicles))
+        let kept = stopScreen.buses.filter { dropped.contains($0.line) && still.contains($0.vehicle.id) }
+        out += kept
         // only after two refreshes in a row (one gap in the feed isn't a ghost)
         let s = stopScreen
         for l in lines { s.missingStreak[l.line] = unseen.contains(l.line) ? (s.missingStreak[l.line] ?? 0) + 1 : 0 }
         unseen = unseen.filter { (s.missingStreak[$0] ?? 0) >= 2 }
         if case .stop = screen {
             stopScreen.buses = out
+            stopScreen.staleBuses = Set(kept.map(\.vehicle.id))
             stopScreen.unseen = unseen
             renewRoutes()  // every refresh: the new fixes' roads (old ones pulled buses back to their old road)
         }

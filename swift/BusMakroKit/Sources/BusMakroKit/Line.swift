@@ -169,11 +169,11 @@ extension TransitClient {
         if City.current.isCityBus { return try await CityBusClient.shared.detail(line: line) }
         // Thessaloniki: the route, stops and shape from OSETH's GTFS (staseis-rt as the fallback)
         if City.current == .thessaloniki, let d = await OSETHData.shared.detail(line: line) { return d }
-        // saved on the phone for a day: a line opens at once the second time (routes rarely change)
+        // saved on the phone for a week: a line opens at once the second time (routes rarely change)
         let saved = City.current.caches.appendingPathComponent("lines", isDirectory: true)
         let file = saved.appendingPathComponent("\(line.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? line).json")
         if let at = (try? file.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate,
-           Date().timeIntervalSince(at) < 86_400, let data = try? Data(contentsOf: file),
+           Date().timeIntervalSince(at) < 7 * 86_400, let data = try? Data(contentsOf: file),
            let d = try? JSONDecoder().decode(LineDetail.self, from: data) {
             return d
         }

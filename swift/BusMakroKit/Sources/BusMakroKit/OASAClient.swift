@@ -30,24 +30,48 @@ public struct OASAClient: Sendable {
         }
     }
 
+    /// Answers that change by the minute: asked first on the network, given up on quickly (the saved
+    /// times show instead), and tried once more straight away when a weak signal drops them.
+    static let liveActs: Set<String> = ["getStopArrivals", "getBusLocation"]
+
+    private func fetch(_ url: URL, live: Bool) async throws -> Data {
+        var req = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: live ? 5 : 15)  // live answers, never cached
+        req.httpMethod = "POST"
+        req.networkServiceType = live ? .responsiveData : .default  // ahead of timetables and routes on a slow link
+        for attempt in 0..<(live ? 2 : 1) {
+            do {
+                let (d, resp) = try await session.data(for: req)
+                guard (resp as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
+                return d
+            } catch let e as URLError where attempt == 0 && live && Self.offline(e) {
+                try await Task.sleep(for: .seconds(1.5))  // a dropped request on a weak signal: once more, soon
+            }
+        }
+        throw URLError(.timedOut)
+    }
+
     func call(_ act: String, _ args: [String] = [], named: [String: String] = [:]) async throws -> Any {
         var comps = URLComponents(url: Self.base, resolvingAgainstBaseURL: false)!
         comps.queryItems = [URLQueryItem(name: "act", value: act)]
             + args.enumerated().map { URLQueryItem(name: "p\($0.offset + 1)", value: $0.element) }
             + named.map { URLQueryItem(name: $0.key, value: $0.value) }
-        var req = URLRequest(url: comps.url!, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)  // live answers, never cached
-        req.httpMethod = "POST"
-        let keep = Offline.kept.contains(act)
+        let url = comps.url!
+        let keep = Offline.kept.contains(act), live = Self.liveActs.contains(act)
+        // timetables differ by day (weekday, Saturday, Sunday): kept per day of the week
+        let key = act == "getDailySchedule" ? Offline.weekdayKey(url) : url
         let data: Data
-        do {
-            let (d, resp) = try await session.data(for: req)
-            guard (resp as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
-            data = d
-            if keep { Offline.save(d, for: comps.url!) }
-        } catch {
-            // no signal (or OASA down): the copy saved last time, for answers that don't change by the minute
-            guard keep, !(error is CancellationError), let saved = Offline.load(for: comps.url!) else { throw error }
-            data = saved
+        if keep, let fresh = Offline.load(for: key, maxAge: Offline.week) {
+            // routes, stops and timetables change rarely: the copy from this week, no request at all
+            data = fresh
+        } else {
+            do {
+                data = try await fetch(url, live: live)
+                if keep { Offline.save(data, for: key); if key != url { Offline.save(data, for: url) } }
+            } catch {
+                // no signal (or OASA down): the copy saved last time, however old, for answers that don't change by the minute
+                guard keep, !(error is CancellationError), let saved = Offline.load(for: key) ?? Offline.load(for: url) else { throw error }
+                data = saved
+            }
         }
         // OASA answers `null` (or nothing) when it has no rows, e.g. lines at a terminus: that's an empty list
         let any = try JSONSerialization.jsonObject(with: data.isEmpty ? Data("[]".utf8) : data, options: .fragmentsAllowed)
@@ -71,10 +95,28 @@ public struct OASAClient: Sendable {
             return folder.appendingPathComponent(String(h, radix: 36) + ".json")
         }
         static func save(_ data: Data, for url: URL) {
+            // OASA sometimes answers null for things that exist: never keep that for a week
+            let t = String(decoding: data.prefix(8), as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+            if t.isEmpty || t == "null" || t == "[]" || t == "{}" { return }
             try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             try? data.write(to: file(url), options: .atomic)
         }
-        static func load(for url: URL) -> Data? { try? Data(contentsOf: file(url)) }
+        /// The saved copy; with `maxAge`, only if it was saved within that long.
+        static func load(for url: URL, maxAge: TimeInterval? = nil) -> Data? {
+            let f = file(url)
+            if let maxAge {
+                guard let at = (try? f.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate,
+                      Date().timeIntervalSince(at) < maxAge else { return nil }
+            }
+            return try? Data(contentsOf: f)
+        }
+        static let week: TimeInterval = 7 * 86400
+        static func has(_ url: URL, maxAge: TimeInterval = week) -> Bool { load(for: url, maxAge: maxAge) != nil }
+        /// A timetable's key for today's day of the week (Monday's answer is good next Monday, not on Saturday).
+        static func weekdayKey(_ url: URL) -> URL {
+            var cal = Calendar(identifier: .gregorian); cal.timeZone = OASAClient.athens
+            return URL(string: url.absoluteString + "&weekday=\(cal.component(.weekday, from: Date()))")!
+        }
     }
 
     private static func rows(_ any: Any) -> [[String: Any]] { any as? [[String: Any]] ?? [] }

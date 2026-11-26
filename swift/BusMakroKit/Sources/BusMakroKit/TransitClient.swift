@@ -12,10 +12,10 @@ public struct TransitClient: Sendable {
     /// How long to wait for athens-transit-rt before turning to OASA.
     static let patience: TimeInterval = 8
 
-    func get<T: Decodable>(_ url: URL, as: T.Type) async throws -> T {
+    func get<T: Decodable>(_ url: URL, as: T.Type, timeout: TimeInterval = patience) async throws -> T {
         // never from the phone's cache: the server says keep answers 67 s, which froze live buses
         // for a minute however often we asked
-        let (data, resp) = try await session.data(for: URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: Self.patience))
+        let (data, resp) = try await session.data(for: URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: timeout))
         guard (resp as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
         return try JSONDecoder().decode(T.self, from: data)
     }
@@ -24,7 +24,14 @@ public struct TransitClient: Sendable {
     func feed(_ line: String) async throws -> LineLive {
         let key = City.current.rawValue + "|" + line
         if let l = await LiveMemo.shared.get(key) { return l }
-        let l = try await get(Self.live.appendingPathComponent("v1/lines").appendingPathComponent(line), as: LineLive.self)
+        // live positions: given up on after 5 s (the last ones stay on the map), once more after a dropped request
+        let url = Self.live.appendingPathComponent("v1/lines").appendingPathComponent(line)
+        let l: LineLive
+        do { l = try await get(url, as: LineLive.self, timeout: 5) }
+        catch let e as URLError where e.code != .cancelled {
+            try await Task.sleep(for: .seconds(1.5))
+            l = try await get(url, as: LineLive.self, timeout: 5)
+        }
         await LiveMemo.shared.put(key, l)
         return l
     }

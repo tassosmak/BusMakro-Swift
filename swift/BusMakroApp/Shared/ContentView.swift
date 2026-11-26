@@ -97,6 +97,7 @@ struct ContentView: View {
             #if DEBUG
             if CommandLine.arguments.contains("-testLiveActivity") { DebugView.testActivity() }  // the simulator, without tapping through Debug
             #endif
+            model.warmCache()  // favourites and usual stops kept on the phone (once a day, in the background)
             await model.start()
             // central Athens until a fix arrives (start() is slow: by now your stops may already be listed)
             if model.userLocation == nil && model.stopsOrigin == nil {
@@ -460,7 +461,9 @@ struct ContentView: View {
                 // the buses on their way to this stop, labelled with their line; tap opens it, following the bus
                 ForEach(showBuses ? model.stopScreen.buses : [], id: \.vehicle.id) { b in
                     Annotation("", coordinate: model.drawn[b.vehicle.id] ?? CLLocationCoordinate2D(latitude: b.vehicle.latitude, longitude: b.vehicle.longitude)) {
-                        BusMarker(bearing: b.vehicle.bearing, label: b.line, fix: b.vehicle.positionAt)
+                        BusMarker(bearing: b.vehicle.bearing,
+                                  faded: model.stopScreen.staleBuses.contains(b.vehicle.id) || (b.vehicle.positionAt.map { Date().timeIntervalSince($0) > 120 } ?? false),
+                                  label: b.line, fix: b.vehicle.positionAt)
                             .frame(width: 44, height: 44).contentShape(Circle())
                             .accessibilityElement(children: .ignore)
                             .onTapGesture { model.pendingPin = b.vehicle.id; model.openLine(b.line, at: stop) }
