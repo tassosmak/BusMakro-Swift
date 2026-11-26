@@ -8,40 +8,58 @@ struct LineContent: View {
     @Bindable var model: Model
     /// A circular line's half on the Route tab, once picked (nil: the one with your stop).
     @State private var loopHalf: Int?
+    @Namespace private var lineChip
     /// "Wake me" on the bus you're on: its stops ahead, in a sheet.
     @State private var rideSheet: String?
     /// "Wake me at my stop" chosen: the next stop tapped on the Route tab is where you get off.
 
     var body: some View {
         HStack(spacing: 8) {
-            Picker("Line view", selection: $model.lineScreen.tab) {
-                Text("Arrivals").tag(Model.LineTab.arrivals)
-                Text("Route").tag(Model.LineTab.route)
-                Text("Timetable").tag(Model.LineTab.timetable)
+            // Arrivals / Route / Timetable: quiet text tabs with a sliding chip, as the home tabs
+            HStack(spacing: 2) {
+                ForEach([(Model.LineTab.arrivals, "Arrivals"), (.route, "Route"), (.timetable, "Timetable")], id: \.0) { tab, title in
+                    let on = model.lineScreen.tab == tab
+                    Button { withAnimation(.snappy(duration: 0.22)) { model.lineScreen.tab = tab } } label: {
+                        Text(LocalizedStringKey(title)).font(.scaled(14, on ? .semibold : .regular)).lineLimit(1).minimumScaleFactor(0.8)
+                            .foregroundStyle(on ? Color.primary : Color.quietText)
+                            .padding(.horizontal, 12).frame(minHeight: 32)
+                            .background {
+                                if on {
+                                    Capsule().fill(Color.primary.opacity(0.08))
+                                        .overlay(Capsule().strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5))
+                                        .matchedGeometryEffect(id: "lineChip", in: lineChip)
+                                }
+                            }
+                            .frame(minHeight: 44).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(on ? .isSelected : [])
+                }
             }
-            .pickerStyle(.segmented).labelsHidden()
-            if model.lineScreen.tab == .timetable, model.lineScreen.timetableDays.count > 1, !Flags.on(.weekdayTabs) {
-                // which days: a small menu here, not a second row of tabs
-                let groups = TimetableList.dayGroups(model)
-                let current = groups.first { $0.days.contains(model.lineScreen.timetableWeekday) }
+            .sensoryFeedback(.selection, trigger: model.lineScreen.tab)
+            Spacer(minLength: 4)
+            if model.lineScreen.tab == .timetable, !model.lineScreen.timetableDays.isEmpty, !Flags.on(.weekdayTabs) {
+                // the day: every day of the week its own choice (each gets the timetable OASA files it under)
+                let today = Model.weekdayToday, chosen = model.lineScreen.timetableWeekday
                 Menu {
-                    ForEach(groups, id: \.tag) { g in
-                        Button { Task { await model.loadTimetable(weekday: g.tag) } } label: {
-                            if g.tag == current?.tag { Label(g.spoken, systemImage: "checkmark") } else { Text(g.spoken) }
+                    ForEach(1...7, id: \.self) { d in
+                        Button { Task { await model.loadTimetable(weekday: d) } } label: {
+                            let name = TimetableList.dayNames[d - 1] + (d == today ? " · " + String(localized: "Today") : "")
+                            if d == chosen { Label(name, systemImage: "checkmark") } else { Text(name) }
                         }
                     }
                 } label: {
                     HStack(spacing: 3) {
-                        Text(current?.short ?? "").font(.scaled(12, .semibold))
+                        Text(chosen == today ? String(localized: "Today") : TimetableList.dayNames[chosen - 1]).font(.scaled(12, .semibold))
                         Image(systemName: "chevron.down").font(.scaled(9, .bold))
                     }
                     .padding(.horizontal, 10).frame(minHeight: 30)
                     .background(.subtleFill, in: Capsule())
                     .frame(minHeight: 44).contentShape(Rectangle())
                 }
-                .menuOrder(.fixed)  // Mon–Fri, Sat, Sun from the top, however the menu opens
+                .menuOrder(.fixed)  // Monday at the top, however the menu opens
                 .buttonStyle(.plain)
-                .accessibilityLabel(Text("Days: \(current?.spoken ?? "")"))
+                .accessibilityLabel(Text("Day: \(TimetableList.dayNames[chosen - 1])"))
                 .transition(.opacity.combined(with: .scale(scale: 0.8, anchor: .trailing)))
             }
         }
