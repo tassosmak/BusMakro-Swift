@@ -146,11 +146,12 @@ extension Model {
     func addSchedules(stop: String) async {
         guard let lines = stopScreen.lines else { return }
         let idle = lines.filter { $0.arrivalsMinutes.isEmpty && !$0.lineCode.isEmpty }
-        let found = await withTaskGroup(of: (String, Scheduled?).self) { group in
+        // every variant of a line (810's morning one has its own code): the soonest, and its name shown
+        let found = await withTaskGroup(of: (String, (Scheduled, code: String)?).self) { group in
             for l in idle {
-                group.addTask { [oasa] in (l.line, await oasa.scheduledArrival(lineCode: l.lineCode, routeTypes: l.routeTypes, stopID: stop)) }
+                group.addTask { [oasa] in (l.line, await oasa.scheduledArrival(l, stopID: stop)) }
             }
-            var out: [String: Scheduled] = [:]
+            var out: [String: (Scheduled, code: String)] = [:]
             for await (id, s) in group { if let s { out[id] = s } }
             return out
         }
@@ -162,7 +163,7 @@ extension Model {
             let live = lines.filter { $0.arrivalsMinutes.count == 1 && !$0.lineCode.isEmpty }
             lastLive = await withTaskGroup(of: String?.self) { group in
                 for l in live {
-                    group.addTask { [oasa] in await oasa.departuresLeft(lineCode: l.lineCode, routeTypes: l.routeTypes, stopID: stop) == 0 ? l.line : nil }
+                    group.addTask { [oasa] in await oasa.departuresLeft(l, stopID: stop) == 0 ? l.line : nil }
                 }
                 var out: Set<String> = []
                 for await id in group { if let id { out.insert(id) } }
@@ -170,7 +171,12 @@ extension Model {
             }
         }
         guard case .stop(let s) = screen, s.id == stop else { return }
-        stopScreen.lines = lines.map { var l = $0; l.scheduled = found[l.line]; l.lastToday = lastLive.contains(l.line); return l }
+        stopScreen.lines = lines.map { l0 in
+            var l = l0
+            l.scheduled = found[l.line]?.0; l.lastToday = lastLive.contains(l.line)
+            if let code = found[l.line]?.code, let v = l.variants[code] { l.name = v.name; l.nameEnglish = v.nameEnglish; l.lineCode = code }
+            return l
+        }
             .sorted { a, b in
                 let ta = a.arrivalsMinutes.first.map { Double($0) * 60 } ?? a.scheduled.map { $0.arrive.timeIntervalSinceNow } ?? .infinity
                 let tb = b.arrivalsMinutes.first.map { Double($0) * 60 } ?? b.scheduled.map { $0.arrive.timeIntervalSinceNow } ?? .infinity

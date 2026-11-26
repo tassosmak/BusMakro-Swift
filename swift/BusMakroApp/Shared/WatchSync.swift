@@ -162,7 +162,7 @@ final class WatchSync: NSObject, WCSessionDelegate {
                 var e: [String: Any] = ["line": l.line, "name": l.name, "name_en": l.nameEnglish, "code": l.lineCode,
                                         "routes": l.routeCodes, "minutes": l.arrivalsMinutes, "vehicles": l.vehicles]
                 if City.current.isAthens, l.arrivalsMinutes.isEmpty, !l.lineCode.isEmpty,
-                   let s = await OASAClient().scheduledArrival(lineCode: l.lineCode, routeTypes: l.routeTypes, stopID: stop) {
+                   let s = await OASAClient().scheduledArrival(l, stopID: stop)?.0 {
                     e["scheduled"] = s.arrive.timeIntervalSince1970
                 }
                 out.append(e)

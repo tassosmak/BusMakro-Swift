@@ -150,6 +150,31 @@ extension OASAClient {
         return best
     }
 
+    /// The next timetabled arrival over all of a line's variants at a stop, and the variant it's on.
+    public func scheduledArrival(_ l: StopLine, stopID: String, now: Date = Date()) async -> (Scheduled, code: String)? {
+        let all = l.variants.isEmpty ? [l.lineCode: StopLine.Variant(name: l.name, nameEnglish: l.nameEnglish, routeTypes: l.routeTypes)] : l.variants
+        return await withTaskGroup(of: (Scheduled, String)?.self) { g in
+            for (code, v) in all where !code.isEmpty {
+                g.addTask { await self.scheduledArrival(lineCode: code, routeTypes: v.routeTypes, stopID: stopID, now: now).map { ($0, code) } }
+            }
+            var best: (Scheduled, String)?
+            for await r in g { if let r, best == nil || r.0.arrive < best!.0.arrive { best = r } }
+            // "last" only when no variant has another after it
+            if var b = best, b.0.last, all.count > 1 { b.0.last = false; best = b }
+            return best.map { ($0.0, code: $0.1) }
+        }
+    }
+
+    /// Departures left today over all of a line's variants.
+    public func departuresLeft(_ l: StopLine, stopID: String, now: Date = Date()) async -> Int? {
+        let all = l.variants.isEmpty ? [l.lineCode: l.routeTypes] : l.variants.mapValues(\.routeTypes)
+        var total: Int?
+        for (code, types) in all where !code.isEmpty {
+            if let n = await departuresLeft(lineCode: code, routeTypes: types, stopID: stopID, now: now) { total = (total ?? 0) + n }
+        }
+        return total
+    }
+
     /// How many more departures today head past a stop (nil: the timetable couldn't be read).
     /// 0 while a bus is on the road means that bus is the last one.
     public func departuresLeft(lineCode: String, routeTypes: [String: String], stopID: String, now: Date = Date()) async -> Int? {
