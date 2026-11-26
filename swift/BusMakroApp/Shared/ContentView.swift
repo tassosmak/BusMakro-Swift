@@ -153,6 +153,22 @@ struct ContentView: View {
             beforeLine = nil
         }
         .onChange(of: model.screen) { _, new in
+            // a stop off the map (from search, a link, a widget, Siri): the map glides to it, at the same
+            // zoom, a little above centre so the panel doesn't cover it; one already in view stays put
+            if case .stop(let stop) = new, let r = visibleRegion {
+                let c = CLLocationCoordinate2D(latitude: stop.latitude, longitude: stop.longitude)
+                let la = r.span.latitudeDelta, lo = r.span.longitudeDelta
+                // the part of the map above the panel: the top 60%
+                let inView = abs(c.longitude - r.center.longitude) < lo * 0.45
+                    && c.latitude < r.center.latitude + la * 0.45 && c.latitude > r.center.latitude - la * 0.1
+                if !inView {
+                    let span = MKCoordinateSpan(latitudeDelta: min(la, 0.03), longitudeDelta: min(lo, 0.03 * lo / max(la, 0.0001)))
+                    withAnimation(.smooth(duration: 0.8)) {
+                        camera = .region(MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: c.latitude - span.latitudeDelta * 0.25, longitude: c.longitude), span: span))
+                    }
+                }
+                return
+            }
             guard case .station(let id) = new, let st = Rail.shared?.stations[id] else { return }
             let exits = StationExit.at(id)
             guard !exits.isEmpty else { return }

@@ -544,6 +544,18 @@ enum Names {
         return calm(latin(greekName))
     }
 
+    /// A route name and OASA's note at its end, apart: "Syntagma - Aerol. Athinon [Express]" →
+    /// ("Syntagma - Aerol. Athinon", "Express"), so the note can be shown smaller instead of wrapping the name.
+    static func routeParts(_ s: String) -> (main: String, note: String?) {
+        let t = s.trimmingCharacters(in: .whitespaces)
+        guard let last = t.last, last == "]" || last == ")",
+              let open = t.lastIndex(of: last == "]" ? "[" : "("), open > t.startIndex else { return (t, nil) }
+        let main = t[..<open].trimmingCharacters(in: .whitespaces)
+        let note = t[t.index(after: open)..<t.index(before: t.endIndex)].trimmingCharacters(in: .whitespaces)
+        guard !main.isEmpty, !note.isEmpty else { return (t, nil) }
+        return (main, note.prefix(1).uppercased() + note.dropFirst())
+    }
+
     /// OASA's ALL CAPS names in normal case for reading ("SYNTAGMA" → "Syntagma", "AG. FOTEINI" →
     /// "Ag. Foteini"); acronyms like KTEL or IKEA, and words already in mixed case, stay as they are.
     static func calm(_ s: String) -> String {

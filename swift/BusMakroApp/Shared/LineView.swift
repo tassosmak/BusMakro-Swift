@@ -742,6 +742,8 @@ struct RouteBusRow: View {
 /// green pill, scrolled to now (the Mac app's Timetable tab).
 struct TimetableList: View {
     @Bindable var model: Model
+    /// Today's departures already gone, shown (they're folded away so the list starts at the next bus).
+    @State private var showEarlier = false
     @Environment(\.dynamicTypeSize) private var typeSize
     private static let fmt: DateFormatter = {
         let f = DateFormatter(); f.dateFormat = "HH:mm"; f.timeZone = OASAClient.athens; return f
@@ -793,7 +795,12 @@ struct TimetableList: View {
                             }
                         }
                     }
-                    .onAppear { proxy.scrollTo("next", anchor: .center) }
+                    // to the next departure once the times are in (on appear they weren't yet, so the list
+                    // stayed at midnight), and again on another route or day
+                    .task(id: "\(chosen?.code ?? "")|\(model.lineScreen.timetableWeekday)|\(tt.first.map { $0.go.count + $0.come.count } ?? -1)") {
+                        try? await Task.sleep(for: .milliseconds(80))
+                        withAnimation(.snappy) { proxy.scrollTo("next", anchor: .center) }
+                    }
                 }
             } else {
                 Text("Loading the timetable…").font(.scaled(12)).foregroundStyle(.subtle).padding(.top, 20)
@@ -876,7 +883,21 @@ struct TimetableList: View {
             }
             // fewer per row as text grows (four didn't fit at large sizes: times were clipped)
             let per = typeSize.isAccessibilitySize ? 2 : typeSize >= .xxLarge ? 3 : 4
-            let rows = stride(from: 0, to: times.count, by: per).map { Array(times[$0..<min($0 + per, times.count)]) }
+            // today: the departures already gone folded behind one button, so the list starts at the next
+            // bus (in the evening it opened on 00:00 and the half-height panel doesn't scroll)
+            let gone = today && !showEarlier ? times.filter { $0 < now && !missed.contains($0) }.count : 0
+            let foldGone = gone >= per * 2
+            let shown = foldGone ? Array(times[gone...]) : times
+            if foldGone {
+                Button { withAnimation(.snappy) { showEarlier = true } } label: {
+                    Label(String(localized: "Earlier today (\(gone))"), systemImage: "chevron.up")
+                        .font(.scaled(12, .semibold)).foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity).padding(.vertical, 6)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(String(localized: "Show \(gone) earlier departures today"))
+            }
+            let rows = stride(from: 0, to: shown.count, by: per).map { Array(shown[$0..<min($0 + per, shown.count)]) }
             // every row's identity is unique across the whole list (two sections each had a row 0, 1, …
             // and a row tagged "next": the scrolling list dropped one of each pair, a row went blank)
             ForEach(rows.indices.map { "\(key)#\($0)" }, id: \.self) { rid in

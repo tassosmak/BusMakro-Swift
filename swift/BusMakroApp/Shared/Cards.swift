@@ -22,7 +22,7 @@ struct StopCard: View {
                     }
                     Text(stop.title).font(.scaled(13, .semibold)).lineLimit(3)
                 }
-                Text(subtitle ?? ((stop.street.isEmpty ? "" : stop.street + " · ") + String(localized: "Stop \(stop.id)")))
+                Text(subtitle ?? ((stop.street.isEmpty ? "" : Names.place(stop.street, nil) + " · ") + String(localized: "Stop \(stop.id)")))  // the street in the app's language, like the name
                     .font(.scaled(12)).foregroundStyle(.subtle).lineLimit(typeSize.isAccessibilitySize ? 3 : 2)
             }
             if !typeSize.isAccessibilitySize { Spacer(minLength: 8) }
@@ -63,6 +63,8 @@ struct LineCard: View {
     var seenAt: Date? = nil
     @Environment(\.dynamicTypeSize) private var typeSize
 
+    private var parts: (main: String, note: String?) { Names.routeParts(Names.place(line.name, line.nameEnglish)) }
+
     var body: some View {
         let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout(spacing: 12))
         layout {
@@ -76,10 +78,14 @@ struct LineCard: View {
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
                     if favourite { Image(systemName: "star.fill").foregroundStyle(.yellow).accessibilityHidden(true) }
                     if alerted { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Color.badgeOrange).accessibilityHidden(true) }
-                    Text(Names.place(line.name, line.nameEnglish))
+                    Text(parts.main)
                         .fixedSize(horizontal: false, vertical: true)  // long route names wrap, never cut off
                 }
                 .font(.scaled(13, .semibold))
+                // OASA's note ("Express", "Temporary detour due to roadworks") quieter, under the name
+                if let note = parts.note {
+                    Text(note).font(.scaled(11, .medium)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
                 Text(next).font(.scaled(11)).foregroundStyle(.subtle)  // never cut off: "Scheduled · leaves the terminus 05:00 · in about 254 min" was cut
                     .fixedSize(horizontal: false, vertical: true)
                 if unseen && !line.arrivalsMinutes.isEmpty {

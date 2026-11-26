@@ -726,3 +726,5 @@
 "Your location is shared only as precisely as finding stops needs." = "Η τοποθεσία σου στέλνεται μόνο με όση ακρίβεια χρειάζεται για να βρεθούν οι στάσεις.";
 "Lots of fixes" = "Πολλές διορθώσεις";
 "Lines with a once-a-day route, the refresh button and much more now work as they should." = "Γραμμές με δρομολόγιο μία φορά τη μέρα, το κουμπί ανανέωσης και πολλά ακόμα λειτουργούν όπως πρέπει.";
+"Earlier today (%lld)" = "Νωρίτερα σήμερα (%lld)";
+"Show %lld earlier departures today" = "Εμφάνιση %lld προηγούμενων αναχωρήσεων σήμερα";
