@@ -58,9 +58,44 @@ enum Commutes {
 
     /// The commute for now: a weekday, from an hour before its time to half an hour after.
     static func now(_ date: Date = .now) -> Commute? {
+        #if DEBUG
+        if let f = forced { return f }
+        if UserDefaults.standard.bool(forKey: anyTimeKey) { return learned(now: date).first }
+        #endif
         guard weekday(date) else { return nil }
         let m = minute(date)
         return learned(now: date).first { m >= $0.minute - 60 && m <= $0.minute + 30 }
+    }
+
+    // MARK: Debug: forcing and resetting
+
+    private static var forcedKey: String { City.current.key("commuteForced") }
+    static var anyTimeKey: String { City.current.key("commuteAnyTime") }
+
+    /// Debug: a stop made "your usual" now, whatever was learned.
+    static var forced: Commute? {
+        get {
+            guard let d = UserDefaults.standard.dictionary(forKey: forcedKey), let id = d["id"] as? String,
+                  let lat = d["lat"] as? Double, let lon = d["lon"] as? Double else { return nil }
+            return Commute(stop: Stop(id: id, name: d["name"] as? String ?? id, nameEnglish: "", street: "", latitude: lat, longitude: lon),
+                           minute: d["minute"] as? Int ?? minute(.now))
+        }
+        set {
+            guard let c = newValue else { UserDefaults.standard.removeObject(forKey: forcedKey); return }
+            UserDefaults.standard.set(["id": c.stop.id, "name": c.stop.name, "lat": c.stop.latitude, "lon": c.stop.longitude, "minute": c.minute], forKey: forcedKey)
+        }
+    }
+
+    /// Forget everything learned (and the forced stop).
+    static func reset() {
+        UserDefaults.standard.removeObject(forKey: key)
+        forced = nil
+    }
+
+    /// How many weekday opens each stop has (last 6 weeks), most first.
+    static var counts: [(name: String, n: Int)] {
+        let recent = opens.filter { weekday($0.at) && Date.now.timeIntervalSince($0.at) < 42 * 86_400 }
+        return Dictionary(grouping: recent, by: \.stop).map { ($0.value[0].name, $0.value.count) }.sorted { $0.n > $1.n }
     }
 
     // MARK: Leave-now reminder

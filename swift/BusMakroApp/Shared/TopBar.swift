@@ -71,6 +71,9 @@ struct TopBar: View {
 struct RecentChips: View {
     let stops: [String]
     let onTap: (Int) -> Void
+    /// Your usual stop for now ("8:10 Syntagma"), first and set apart in orange.
+    var usual: (title: String, time: String)? = nil
+    var onUsual: () -> Void = {}
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
@@ -78,6 +81,21 @@ struct RecentChips: View {
                 // "recent" said once, before the first chip (on every chip it added nothing)
                 Image(systemName: "clock.arrow.circlepath").font(.scaled(12, .medium)).foregroundStyle(.secondary)
                     .padding(.leading, 4).accessibilityHidden(true)
+                if let u = usual {
+                    Button(action: onUsual) {
+                        HStack(spacing: 4) {
+                            Image(systemName: "sparkles").font(.scaled(10, .semibold))
+                            Text(u.title).font(.scaled(11, .semibold)).lineLimit(1)
+                            Text(u.time).font(.scaled(11, .regular)).monospacedDigit().opacity(0.85)
+                        }
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 10).padding(.vertical, 4).frame(minHeight: Style.chipHeight)
+                        .background(Color(red: 0.86, green: 0.40, blue: 0.0), in: Capsule())
+                        .frame(minHeight: 44).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text("Your usual stop \(u.title) at \(u.time)"))
+                }
                 ForEach(Array(stops.enumerated()), id: \.offset) { i, name in
                     Button { onTap(i) } label: {
                         Text(name)

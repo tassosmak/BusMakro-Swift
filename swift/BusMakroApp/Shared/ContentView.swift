@@ -220,7 +220,10 @@ struct ContentView: View {
             if showChips {
                 // two "SYNTAGMA"s (one each side of the road) were told apart by nothing: add their stop number
                 let titles = model.recents.map(\.title)
-                RecentChips(stops: model.recents.map { s in titles.filter { $0 == s.title }.count > 1 ? "\(s.title) · \(s.id)" : s.title }) { i in model.open(model.recents[i]) }
+                RecentChips(stops: model.recents.map { s in titles.filter { $0 == s.title }.count > 1 ? "\(s.title) · \(s.id)" : s.title },
+                            onTap: { i in model.open(model.recents[i]) },
+                            usual: Commutes.now().map { (Names.place($0.stop.name, nil), $0.time) },
+                            onUsual: { if let c = Commutes.now() { model.open(c.stop) } })
             }
         }
         .animation(.spring(response: 0.32, dampingFraction: 1), value: showResults)
@@ -257,7 +260,7 @@ struct ContentView: View {
     }
 
     private var showChips: Bool {
-        model.screen == .home && !model.recents.isEmpty && model.searchText.isEmpty && showRecents && !model.searchActive
+        model.screen == .home && (!model.recents.isEmpty || Commutes.now() != nil) && model.searchText.isEmpty && showRecents && !model.searchActive
     }
 
     /// Expand the map and Locate Me, on the right above the panel (hidden while searching).

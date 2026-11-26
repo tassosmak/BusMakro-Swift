@@ -7,6 +7,7 @@ import WidgetKit
 /// Developer tools, in the ☰ menu of Debug builds only (the ones Xcode installs on your phone).
 /// Release builds, the App Store ones, leave this whole file out. Not translated on purpose.
 struct DebugView: View {
+    @State private var commuteTick = 0
     @Bindable var model: Model
     @Environment(\.dismiss) private var dismiss
     @State private var sent = false
@@ -88,7 +89,22 @@ struct DebugView: View {
                     LabeledContent("Ratings", value: "\(r.count) · \(r.filter(\.good).count) right")
                 }
                 Section("Commutes") {
+                    let _ = commuteTick
                     LabeledContent("Learned", value: Commutes.learned().map { "\($0.time) \($0.stop.name)" }.joined(separator: ", ").ifEmpty("none"))
+                    LabeledContent("Showing now", value: Commutes.now().map { "\($0.time) \($0.stop.name)" } ?? "none")
+                    LabeledContent("Opens (6 weeks)", value: Commutes.counts.prefix(4).map { "\($0.name) ×\($0.n)" }.joined(separator: ", ").ifEmpty("none"))
+                    Toggle("Show the usual stop at any time", isOn: Binding(get: { UserDefaults.standard.bool(forKey: Commutes.anyTimeKey) },
+                                                                           set: { UserDefaults.standard.set($0, forKey: Commutes.anyTimeKey); commuteTick += 1 }))
+                    // force one of your stops to be "the usual" now
+                    Menu("Force a usual stop") {
+                        ForEach(model.favourites + model.recents.filter { r in !model.favourites.contains { $0.id == r.id } }) { s in
+                            Button(s.title) { Commutes.forced = .init(stop: s, minute: Commutes.minute(.now)); commuteTick += 1 }
+                        }
+                    }
+                    if let f = Commutes.forced {
+                        Button("Stop forcing \(f.stop.name)") { Commutes.forced = nil; commuteTick += 1 }
+                    }
+                    Button("Reset learned stops", role: .destructive) { Commutes.reset(); commuteTick += 1 }
                     // three past weekdays at this time, at the nearest stop: the card shows at once
                     Button("Pretend I take a bus here every weekday") {
                         guard let s = model.stops.first else { return }
