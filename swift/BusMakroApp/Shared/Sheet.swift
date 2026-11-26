@@ -444,7 +444,29 @@ struct PanelContent: View {
     @AppStorage("favFilter") private var favFilter = "all"
     @Environment(\.dynamicTypeSize) private var typeSize
 
-    var body: some View { screenContent }
+    @AppStorage(NavMotion.key) private var motionRaw = NavMotion.fade.rawValue
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        let motion = reduceMotion ? NavMotion.fade : NavMotion.current(motionRaw)
+        ZStack(alignment: .top) {
+            screenContent
+                .id(screenKey)
+                .transition(motion.transition(forward: model.navForward))
+        }
+        .animation(motion.curve, value: screenKey)
+        .clipped()
+    }
+
+    /// One per screen: a new one swaps in with the chosen motion.
+    private var screenKey: String {
+        switch model.screen {
+        case .home: "home"
+        case .stop(let s): "stop:\(s.id)"
+        case .line(let id, _): "line:\(id)"
+        case .station(let id): "station:\(id)"
+        }
+    }
 
     private func sectionTitle(_ t: String) -> some View {
         Text(t).font(.scaled(11, .semibold)).foregroundStyle(.subtle).padding(.top, 4)

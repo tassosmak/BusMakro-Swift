@@ -201,3 +201,76 @@ struct HomeTabsPicker: View {
         }
     }
 }
+
+/// How the panel moves between home, a stop and a line (Debug → Looks → Screen changes).
+enum NavMotion: String, CaseIterable, Identifiable {
+    /// a cross-fade (as shipped)
+    case fade
+    /// slides in from the right going deeper, back from the left (as Settings)
+    case push
+    /// the new screen grows out of where you tapped, the old one recedes
+    case grow
+    /// the old content sinks a little and fades, the new rises from below
+    case rise
+    /// the map moves first; the panel swaps a moment later, with a short slide
+    case mapLed
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .fade: "Fade (shipped)"
+        case .push: "Push"
+        case .grow: "Grow"
+        case .rise: "Rise"
+        case .mapLed: "Map first"
+        }
+    }
+    static let key = "navMotion"
+    static func current(_ raw: String) -> NavMotion {
+        #if DEBUG
+        NavMotion(rawValue: raw) ?? .fade
+        #else
+        .fade
+        #endif
+    }
+
+    func transition(forward: Bool) -> AnyTransition {
+        switch self {
+        case .fade: .opacity
+        case .push:
+            .asymmetric(insertion: .move(edge: forward ? .trailing : .leading).combined(with: .opacity),
+                        removal: .move(edge: forward ? .leading : .trailing).combined(with: .opacity))
+        case .grow:
+            forward
+                ? .asymmetric(insertion: .scale(scale: 0.9, anchor: .top).combined(with: .opacity),
+                              removal: .scale(scale: 1.04, anchor: .top).combined(with: .opacity))
+                : .asymmetric(insertion: .scale(scale: 1.04, anchor: .top).combined(with: .opacity),
+                              removal: .scale(scale: 0.9, anchor: .top).combined(with: .opacity))
+        case .rise:
+            .asymmetric(insertion: .offset(y: 40).combined(with: .opacity),
+                        removal: .offset(y: 24).combined(with: .opacity))
+        case .mapLed:
+            .asymmetric(insertion: .offset(x: forward ? 30 : -30).combined(with: .opacity).animation(.snappy(duration: 0.28).delay(0.18)),
+                        removal: .opacity.animation(.easeOut(duration: 0.12)))
+        }
+    }
+
+    var curve: Animation {
+        switch self {
+        case .fade: .easeInOut(duration: 0.25)
+        case .push: .snappy(duration: 0.32, extraBounce: 0)
+        case .grow: .spring(response: 0.34, dampingFraction: 0.86)
+        case .rise: .snappy(duration: 0.3)
+        case .mapLed: .snappy(duration: 0.28)
+        }
+    }
+}
+
+/// Debug → the screen-change motion.
+struct NavMotionPicker: View {
+    @AppStorage(NavMotion.key) private var motion = NavMotion.fade.rawValue
+    var body: some View {
+        Picker("Screen changes", selection: $motion) {
+            ForEach(NavMotion.allCases) { Text($0.title).tag($0.rawValue) }
+        }
+    }
+}

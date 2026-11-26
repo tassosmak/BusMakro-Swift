@@ -13,7 +13,14 @@ final class Model: NSObject, CLLocationManagerDelegate {
     enum LineTab: Hashable { case arrivals, route, timetable }
     enum HomeTab: Hashable { case nearby, favourites }
 
-    var screen: Screen = .home
+    var screen: Screen = .home {
+        // which way the panel moves: deeper (home → stop → line) or back
+        didSet { navForward = Self.depth(screen) >= Self.depth(oldValue) }
+    }
+    @ObservationIgnored var navForward = true
+    static func depth(_ s: Screen) -> Int {
+        switch s { case .home: 0; case .stop, .station: 1; case .line: 2 }
+    }
     var homeTab: HomeTab = .nearby
     var stops: [Stop] = []
     var lines: [LineSummary] = []
