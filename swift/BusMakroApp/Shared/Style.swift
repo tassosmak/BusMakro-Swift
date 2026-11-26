@@ -32,6 +32,15 @@ enum Style {
     static let favouriteColor = "#E8467C"
 
     /// SF Pro Rounded with fixed-width digits, for times and distances.
+    /// The departure board look is on (Debug → Feature Flags → Departure board look).
+    static var board: Bool { Flags.on(.departureBoard) }
+
+    /// Live minutes: condensed figures like a stop's countdown sign on the board look, else rounded.
+    static func minutes(_ size: CGFloat, _ weight: Font.Weight = .semibold) -> Font {
+        board ? .system(size: UIFontMetrics.default.scaledValue(for: size * 1.12), weight: weight).width(.condensed).monospacedDigit()
+              : rounded(size, weight)
+    }
+
     static func rounded(_ size: CGFloat, _ weight: Font.Weight = .semibold) -> Font {
         .scaled(size, weight, design: .rounded).monospacedDigit()
     }
@@ -51,7 +60,12 @@ struct CardBackground: ViewModifier {
     /// Reduce Transparency, or the accessibility audit checking contrast on solid backgrounds
     private var solid: Bool { systemSolid || Style.auditSolid }
     func body(content: Content) -> some View {
-        if #available(iOS 26, macOS 26, *), Flags.on(.liquidGlass), contrast != .increased, !solid, scheme == .light {
+        if Style.board {
+            // one step up from the ink, a hairline edge: no glass rim, no shadow
+            content
+                .background(Color.boardInkRaised, in: RoundedRectangle(cornerRadius: Style.cardRadius, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: Style.cardRadius, style: .continuous).strokeBorder(.white.opacity(contrast == .increased ? 0.4 : 0.07), lineWidth: 0.5))
+        } else if #available(iOS 26, macOS 26, *), Flags.on(.liquidGlass), contrast != .increased, !solid, scheme == .light {
             // light mode: each row is a pane of clear glass itself, its rim catching the light
             // (not in dark mode: iOS 27 draws the glass's own rim bright white there, a frame round every row)
             let shape = RoundedRectangle(cornerRadius: Style.cardRadius, style: .continuous)
@@ -89,7 +103,10 @@ struct PanelGlass<S: Shape>: ViewModifier {
     private var solid: Bool { systemSolid || Style.auditSolid }
     @Environment(\.colorSchemeContrast) private var contrast
     func body(content: Content) -> some View {
-        if #available(iOS 26, macOS 26, *), Flags.on(.liquidGlass), !solid {
+        if Style.board {
+            // the departure board: solid dark ink with a hairline, no glass (the map stays out of the panel)
+            content.background(Color.boardInk, in: shape).overlay(shape.stroke(.white.opacity(0.08), lineWidth: 0.5))
+        } else if #available(iOS 26, macOS 26, *), Flags.on(.liquidGlass), !solid {
             // a neutral base under the glass: the map's parks and sea tinted the whole panel green or blue
             // (light mode: only a faint grey: white at 45 % made the whole panel milky and bright)
             content.glassEffect(.regular.tint(scheme == .dark ? Color.black.opacity(0.3) : Color(white: 0.5).opacity(0.08)), in: shape)
@@ -276,7 +293,14 @@ struct TipGlass: ViewModifier {
 /// times, "Leave in 4 min"), under the 3:1 even big bold text needs. In light mode, darker shades
 /// (4.1–4.6:1 measured on the glass); in dark mode, the system colours (they're bright on dark).
 extension Color {
-    static let liveText = Color(UIColor { $0.userInterfaceStyle == .dark ? .systemGreen : UIColor(red: 0.106, green: 0.498, blue: 0.227, alpha: 1) })   // #1B7F3A
+    static var liveText: Color { Style.board ? boardAmber : liveGreen }
+    static let liveGreen = Color(UIColor { $0.userInterfaceStyle == .dark ? .systemGreen : UIColor(red: 0.106, green: 0.498, blue: 0.227, alpha: 1) })   // #1B7F3A
+    /// The departure board look: the amber of the countdown signs at Athens stops (bright on the dark
+    /// ink it lives on; a deep amber, 4.6:1, should it ever sit on light)
+    static let boardAmber = Color(UIColor { $0.userInterfaceStyle == .dark ? UIColor(red: 1.0, green: 0.69, blue: 0.13, alpha: 1) : UIColor(red: 0.60, green: 0.36, blue: 0.0, alpha: 1) })
+    /// The board's ink: the panel, and the cards one step up (depth from steps and hairlines, no shadow)
+    static let boardInk = Color(red: 0.067, green: 0.071, blue: 0.082)       // #111215
+    static let boardInkRaised = Color(red: 0.106, green: 0.114, blue: 0.129) // #1B1D21
     /// Secondary text that passes 4.5:1 on white and on black (the system grey only nearly does).
     /// The tracked bus button's ink on its yellow: a dark amber (5:1 on the pale yellow, light and dark)
     static let trackText = Color(UIColor { $0.userInterfaceStyle == .dark ? UIColor(red: 1.0, green: 0.86, blue: 0.40, alpha: 1) : UIColor(red: 0.45, green: 0.32, blue: 0.0, alpha: 1) })

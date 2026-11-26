@@ -554,7 +554,7 @@ struct ArrivalCard: View {
         HStack(alignment: .center, spacing: 10) {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 6) {
-                    Text(time).font(Style.rounded(20)).contentTransition(.numericText(countsDown: true)).animation(.snappy, value: time)
+                    Text(time).font(Style.minutes(20)).contentTransition(.numericText(countsDown: true)).animation(.snappy, value: time)
                     if item.official { PulseDot(fast: item.seconds < 90) }
                 }
                 Text((item.stopsAway == 0 ? String(localized: "next stop") : item.stopsAway == 1 ? String(localized: "1 stop away") : String(localized: "\(item.stopsAway) stops away"))

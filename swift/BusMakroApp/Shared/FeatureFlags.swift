@@ -45,6 +45,7 @@ enum Flag: String, CaseIterable, Identifiable {
     case railFrequencies
     case thessaloniki
     case appleWatch
+    case departureBoard
 
     var id: String { rawValue }
 
@@ -60,6 +61,7 @@ enum Flag: String, CaseIterable, Identifiable {
         case .tips: "First-time tips"
         case .ratingPrompt: "Rating prompt"
         case .liquidGlass: "Liquid Glass"
+        case .departureBoard: "Departure board look"
         case .nativeTabBar: "Native tab bar"
         case .lastBus: "Last-bus warning"
         case .reportProblem: "Report a Problem"
@@ -128,6 +130,7 @@ enum Flag: String, CaseIterable, Identifiable {
         case .tripMap: "A planned trip's Show on the Map: walking routes along the streets, where to get on and off, the route ridden, and Look Around at each boarding stop."
         case .weekdayTabs: "The old timetable picker with all seven days (Mon … Sun). Off: days with the same timetable share one tab (Mon–Fri, Sat, Sun)."
         case .nativeTabBar: "Test: folded at home, the panel gives way to iOS's own tab bar (Nearby, Favourites), the Find My pill; a tab opens the panel again. Needs iOS 26."
+        case .departureBoard: "The identity try-out: live minutes in amber, condensed like the countdown signs at Athens stops, on dark ink panels over a muted map. Forces dark mode while on."
         case .liquidGlass: "iOS 26's Liquid Glass for the panel, search bar, buttons and side menu, instead of the frosted material. It flashed dark during the panel animation on iOS 26.0, so check that. Needs iOS 26."
         }
     }
@@ -139,7 +142,7 @@ enum Flag: String, CaseIterable, Identifiable {
         case .serviceAlerts, .noticeNotifications, .swipeToHide, .routeChanges: .notices
         case .circularLines, .weekdayTabs, .lastBus, .railFrequencies, .missedRuns: .lines
         case .stationExits, .placeInfo, .mapStopNames, .shareStop, .recents: .stops
-        case .liquidGlass, .nativeTabBar, .tapHandleToExpand, .tips, .ratingPrompt, .reportProblem, .thessaloniki, .appleWatch, .feedGliding, .suburban, .citybus: .app
+        case .liquidGlass, .departureBoard, .nativeTabBar, .tapHandleToExpand, .tips, .ratingPrompt, .reportProblem, .thessaloniki, .appleWatch, .feedGliding, .suburban, .citybus: .app
         }
     }
 
@@ -149,7 +152,7 @@ enum Flag: String, CaseIterable, Identifiable {
         // 1.2 (5) ships Thessaloniki and the Proastiakos; the Apple Watch app waits for 1.3
         case .circularLines, .nativeTabBar, .weekdayTabs, .railFrequencies, .feedGliding, .missedRuns, .citybus,
              .tripTypeInField, .tripFocusPick, .tripChoicesFirst, .tripOptionsMenu,
-             .appleWatch: false  // the Apple Watch app is still being built: off in releases, not embedded (on in Debug builds)
+             .appleWatch, .departureBoard: false  // the Apple Watch app is still being built: off in releases, not embedded (on in Debug builds)
         default: true
         }
     }

@@ -95,7 +95,7 @@ struct LineCard: View {
             }
             if !typeSize.isAccessibilitySize { Spacer(minLength: 8) }
             Text(eta)
-                .font(Style.rounded(18, .bold))
+                .font(Style.minutes(18, .bold))
                 .foregroundStyle(!line.arrivalsMinutes.isEmpty ? Color.liveText : line.scheduled != nil ? Color.laterText : Color.quietText)
                 .contentTransition(.numericText(countsDown: true))  // rolls to the new value, like the Mac app
                 .animation(.snappy, value: eta)  // (the transition needs an animation: updates came without one, so it jumped)
@@ -304,9 +304,9 @@ struct PulseDot: View {
 
     var body: some View {
         ZStack {
-            Circle().fill(.green).frame(width: 8, height: 8)
+            Circle().fill(Style.board ? Color.boardAmber : .green).frame(width: 8, height: 8)
                 .scaleEffect(on ? 2.6 : 1).opacity(on ? 0 : 0.55)
-            Circle().fill(.green).frame(width: 8, height: 8)
+            Circle().fill(Style.board ? Color.boardAmber : .green).frame(width: 8, height: 8)
                 .overlay(Circle().stroke(.white, lineWidth: 1.5))
         }
         .frame(width: 10, height: 10)

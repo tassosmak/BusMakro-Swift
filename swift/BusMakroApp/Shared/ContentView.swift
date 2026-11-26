@@ -86,7 +86,7 @@ struct ContentView: View {
         }
         .overlay { SideMenu(open: $menuOpen, onMetroMap: { model.showMetroMap = true }, onSettings: { model.showSettings = true }, onTrip: { model.showTrip = true }, onPlace: { model.takeMe(to: $0) }, trips: Flags.on(.savedTrips) ? model.savedTrips : [], onSavedTrip: { t in model.searchActive = false; model.pendingTrip = t; model.showTrip = true }, onDebug: { showDebug = true }, onNotices: { model.showNotices = true }, notices: model.badgeAlerts.count) }
         .ignoresSafeArea(.keyboard)
-        .preferredColorScheme(mapStyle == "light" ? .light : mapStyle == "dark" ? .dark : nil)
+        .preferredColorScheme(Style.board ? .dark : mapStyle == "light" ? .light : mapStyle == "dark" ? .dark : nil)  // the departure board is dark ink
         .modifier(Presenters(model: model, showDebug: $showDebug))
         .onChange(of: model.stopIndex == nil) { if let r = visibleRegion { regionStops = model.stops(in: r) } }
         .task {
@@ -548,7 +548,8 @@ struct ContentView: View {
                 try? await Task.sleep(for: .seconds(NetHealth.weak ? 60 : 20))  // a weak signal: the buses first
             }
         }
-        .mapStyle(.standard(elevation: map3D ? .realistic : .flat, pointsOfInterest: .excludingAll))
+        // the departure board: a muted map, so the buses and the amber minutes carry the colour
+        .mapStyle(.standard(elevation: map3D ? .realistic : .flat, emphasis: Style.board ? .muted : .automatic, pointsOfInterest: .excludingAll))
         .mapControls { }  // no zoom or compass buttons, like the Mac app
         // a fixed inset (the slim strip's height), not the panel's: changing the map's safe area on every
         // animation frame made Apple Maps re-centre continuously, so the whole map jiggled
