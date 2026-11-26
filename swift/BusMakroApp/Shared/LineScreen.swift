@@ -28,6 +28,8 @@ final class LineScreen {
     var timetableWeekday = 1
     /// The route variant picked in the Route tab.
     var chosenVariant: String?
+    /// The timetable's route (a line code); nil: the busiest.
+    var timetableRoute: String?
     /// A missed bus is kept for one refresh: the feed sometimes skips one (it blinked out and back).
     @ObservationIgnored var missedOnce: Set<String> = []
     /// Refreshes the buses every 15 s while the line is open.
@@ -211,6 +213,9 @@ extension Model {
         } else {
             out = await oasa.timetable(line: id, codes: lineCodes ?? [:])
         }
+        // every route listed, even one with no departures that day (it said nothing at all about it)
+        let have = Set(out.map(\.code))
+        out += variants.filter { !have.contains($0.code) }.map { Timetable(code: $0.code, name: $0.name, nameEnglish: $0.nameEnglish, go: [], come: []) }
         if case .line(id, _) = screen, lineScreen.timetableDay == (day ?? lineScreen.timetableDay) { lineScreen.timetable = (id, out) }
     }
 

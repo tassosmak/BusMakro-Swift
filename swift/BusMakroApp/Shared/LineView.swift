@@ -159,13 +159,14 @@ struct LineContent: View {
         VStack(spacing: 8) {
             if let d = model.lineScreen.detail, d.variants.count > 1 {
                 // lines with several routes: pick which one (the Mac app's variant menu)
-                Picker("Direction", selection: Binding(get: { model.variantID ?? "" }, set: { model.lineScreen.chosenVariant = $0 })) {
-                    ForEach(d.variants.keys.sorted(), id: \.self) { k in
-                        let temp = model.lineScreen.routeChange?.temporaryRoutes.contains(k) ?? false
-                        Text(Names.place(d.variants[k]!.headsign, "") + (temp ? " · " + String(localized: "Temporary") : "")).tag(k)
-                    }
+                let keys = d.variants.keys.sorted()
+                let name: (String) -> String = { k in
+                    let temp = model.lineScreen.routeChange?.temporaryRoutes.contains(k) ?? false
+                    return String(localized: "To \(Names.place(d.variants[k]?.headsign ?? k, ""))") + (temp ? " · " + String(localized: "Temporary") : "")
                 }
-                .pickerStyle(.menu).labelsHidden()
+                PillMenu(title: name(model.variantID ?? keys[0]), options: keys.map { ($0, name($0)) }, chosen: model.variantID) {
+                    model.lineScreen.chosenVariant = $0
+                }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             if let l = model.loopInfo {
@@ -761,16 +762,25 @@ struct TimetableList: View {
                     }
                 }
             }
-            if let tt = model.lineScreen.timetable?.variants {
+            if let all = model.lineScreen.timetable?.variants {
+                // one route at a time, picked from a pill (every route listed, even with no departures that day)
+                let chosen = all.first { $0.code == model.lineScreen.timetableRoute } ?? all.first
+                let tt = chosen.map { [$0] } ?? []
+                if all.count > 1, let c = chosen {
+                    PillMenu(title: Names.place(c.name, c.nameEnglish), options: all.map { v in
+                        (v.code, Names.place(v.name, v.nameEnglish) + (v.go.isEmpty && v.come.isEmpty ? " · " + String(localized: "none this day") : ""))
+                    }, chosen: c.code) { model.lineScreen.timetableRoute = $0 }
+                }
                 ScrollViewReader { proxy in
                     ScrollView {
                         LazyVStack(alignment: .leading, spacing: 4) {
-                            if tt.isEmpty {
-                                Text("No timetable for today").font(.scaled(12)).foregroundStyle(.subtle).padding(.top, 20)
+                            if tt.isEmpty || tt.allSatisfy({ $0.go.isEmpty && $0.come.isEmpty }) {
+                                Text(all.count > 1 ? "No departures on this route this day" : "No timetable for today")
+                                    .font(.scaled(12)).foregroundStyle(.subtle).padding(.top, 20)
                             }
                             ForEach(Array(tt.enumerated()), id: \.offset) { vi, v in
                                 let ends = v.name.components(separatedBy: " - ")
-                                if vi > 0 { header(String(localized: "Also: \(Names.place(v.name, v.nameEnglish))")) }
+
                                 if vi == 0, v.come.isEmpty, let l = model.loopInfo {
                                     // a circular line: OASA publishes only the start's times; from where it turns
                                     // back, each bus is there about this long after leaving
@@ -911,3 +921,32 @@ extension Model {
 }
 
 private struct RideBus: Identifiable { let id: String }
+
+
+/// A pill with a menu (the timetable's day, a line's route): the choice in short, the others in the menu.
+struct PillMenu: View {
+    let title: String
+    let options: [(id: String, name: String)]
+    let chosen: String?
+    let pick: (String) -> Void
+    var body: some View {
+        Menu {
+            ForEach(options, id: \.id) { o in
+                Button { pick(o.id) } label: {
+                    if o.id == chosen { Label(o.name, systemImage: "checkmark") } else { Text(o.name) }
+                }
+            }
+        } label: {
+            HStack(spacing: 4) {
+                Text(title).font(.scaled(12, .semibold)).lineLimit(1)
+                Image(systemName: "chevron.down").font(.scaled(9, .bold))
+            }
+            .foregroundStyle(.primary)
+            .padding(.horizontal, 12).frame(minHeight: 30)
+            .background(.subtleFill, in: Capsule())
+            .frame(minHeight: 44).contentShape(Rectangle())
+        }
+        .menuOrder(.fixed)
+        .buttonStyle(.plain)
+    }
+}
