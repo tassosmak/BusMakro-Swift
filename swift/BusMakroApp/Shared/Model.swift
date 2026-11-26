@@ -138,11 +138,17 @@ final class Model: NSObject, CLLocationManagerDelegate {
     /// Whatever is on screen, fetched again (after an error, or the network coming back).
     func retry() async {
         serviceDown = false
-        if lines.isEmpty { lines = (try? await transit.lines()) ?? [] }
+        // the line list in the background (it held up everything on screen while it loaded)
+        if lines.isEmpty { Task { if let l = try? await transit.lines(), lines.isEmpty { lines = l } } }
         switch screen {
         case .home:
-            if let c = userLocation ?? stopsOrigin { await loadStops(near: c, force: true) }
-            if homeTab == .favourites { await loadFavourites() }
+            // a fresh fix first: refreshing with an old location fetched the same stops again
+            if let c = location.location?.coordinate { userLocation = c }
+            let c = userLocation ?? stopsOrigin
+            await withTaskGroup(of: Void.self) { g in
+                if let c { g.addTask { await self.loadStops(near: c, force: true) } }
+                g.addTask { await self.loadFavourites() }
+            }
         case .stop(let s): await loadStopLines(s)
         case .line(let id, _):
             // opened offline, its route never came (and it was taken for "not running"): fetch it now

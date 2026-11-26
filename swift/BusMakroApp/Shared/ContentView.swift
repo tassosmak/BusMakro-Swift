@@ -19,6 +19,7 @@ struct ContentView: View {
     @State private var menuOpen = false
     @State private var showDebug = false  // Debug builds only
     @State private var refreshing = false
+    @State private var refreshTask: Task<Void, Never>?
     /// Where the map was before a line opened, to go back there when it closes.
     @State private var beforeLine: MKCoordinateRegion?
     /// The top bar's height (search bar and chips), so the zoom hint sits right under it.
@@ -578,13 +579,21 @@ struct ContentView: View {
     /// ↻ fetches whatever is on screen again: nearby stops, a stop's lines, or a line's buses (it only
     /// handled the stop screen before, so on home and line views it did nothing).
     /// The ↻ spins while it works, at least one turn, so a fast answer still shows something happened.
+    /// The refresh button: what's on screen fetched again. The spinner stops after 6 s at most (OASA slow,
+    /// a stop's refresh took 30 s and more: "an endless spin"), and what comes later still shows.
     private func refresh() async {
-        guard !refreshing else { return }
+        if refreshing { refreshTask?.cancel() }  // a tap while it spins starts over (it used to be ignored)
         refreshing = true
-        async let minimum: Void = { try? await Task.sleep(for: .milliseconds(700)) }()
-        await model.retry()
+        let work = Task { await model.retry() }
+        refreshTask = work
+        async let minimum: Void = { try? await Task.sleep(for: .milliseconds(600)) }()
+        await withTaskGroup(of: Void.self) { g in
+            g.addTask { await work.value }
+            g.addTask { try? await Task.sleep(for: .seconds(6)) }
+            await g.next(); g.cancelAll()
+        }
         await minimum
-        refreshing = false
+        if refreshTask == work { refreshing = false }
     }
 }
 
