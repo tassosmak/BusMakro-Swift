@@ -156,7 +156,7 @@ struct NowCard: View {
     }
 }
 
-private struct DoubleTapIf: ViewModifier {
+struct DoubleTapIf: ViewModifier {
     let on: Bool
     func body(content: Content) -> some View { if on { content.doubleTapAction() } else { content } }
 }

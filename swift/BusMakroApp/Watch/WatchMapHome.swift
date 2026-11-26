@@ -111,6 +111,8 @@ struct WatchMapHome: View {
     @State private var goNowFor: String?
     /// "On a bus?" from the wrist, and the bus you said you're on (its stops to pick from).
     @State private var pickBus = false
+    /// Double tap: to the next stop (the default) or open this one (Your Stops → Double Tap).
+    @AppStorage("doubleTapNext") private var doubleTapNext = true
     /// A trip's walk to its stop (Apple Maps), for the map.
     @State private var tripWalk: [CLLocationCoordinate2D]?
     /// The walk's turns (Apple Maps): each instruction and where it starts; the one coming up.
@@ -202,6 +204,15 @@ struct WatchMapHome: View {
                 }
 
                 bottom
+                // double tap goes to the next stop (round to the first after the last), like a Crown step
+                if doubleTapNext && stops.count > 1 {
+                    Button {
+                        let i = (index + 1) % stops.count
+                        withAnimation(.snappy(duration: 0.18, extraBounce: 0)) { index = i }; crown = Double(i)
+                    } label: { Color.clear.frame(width: 1, height: 1) }
+                    .buttonStyle(.plain).accessibilityHidden(true)
+                    .doubleTapAction()
+                }
                 // "On a bus?" from the wrist, where Find My has its button (nothing tracked, no trip)
                 if model.now == nil && model.trip == nil && WatchFlag.on(.wristRide) {
                     VStack {
@@ -322,7 +333,8 @@ struct WatchMapHome: View {
                 .contentShape(Self.cardShape)  // only the card opens the stop
             }
             .buttonStyle(.plain)
-            .doubleTapAction()  // double tap (pinch twice) opens the stop
+            // double tap (pinch twice): opens the stop, unless it's set to go to the next one
+            .modifier(DoubleTapIf(on: !doubleTapNext))
             .accessibilityHint(Text("Opens the stop's buses"))
         } else {
             Text(model.problem ?? String(localized: "Star stops in BusMakro on your iPhone and they show here."))

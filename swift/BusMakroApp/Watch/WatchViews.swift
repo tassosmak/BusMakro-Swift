@@ -6,6 +6,7 @@ import SwiftUI
 struct WatchRootView: View {
     @Bindable var model: WatchModel
     @AppStorage("tripCompass") private var followCompass = true
+    @AppStorage("doubleTapNext") private var doubleTapNext = true
     @AppStorage("trip3D") private var thirdPerson = true
 
     var body: some View {
@@ -21,6 +22,12 @@ struct WatchRootView: View {
                     }
                 }
                 // directions on a followed trip: how the map moves
+                // the pinch twice: browse (next stop, next line) or act (open, set the reminder)
+                Section {
+                    Toggle("Double tap: next", isOn: $doubleTapNext)
+                } header: { Text("Double Tap") } footer: {
+                    Text(doubleTapNext ? "Pinch twice for the next stop, and the next line at a stop." : "Pinch twice to open a stop, and to set a reminder on a line.")
+                }
                 Section("Directions") {
                     Toggle("Turn with the compass", isOn: $followCompass)
                     Toggle("3D view behind you", isOn: $thirdPerson)
@@ -94,6 +101,9 @@ struct WatchStopView: View {
     let stop: Stop
     @State private var lines: [StopLine]?
     @State private var failed = false
+    /// The line on screen (its page), and what double tap does: the next line, or the reminder.
+    @State private var page = 0
+    @AppStorage("doubleTapNext") private var doubleTapNext = true
 
     var body: some View {
         Group {
@@ -103,15 +113,26 @@ struct WatchStopView: View {
                 if lines.isEmpty {
                     Text("No lines stop here.").foregroundStyle(WatchFormat.subtle)
                 } else {
-                    TabView {
-                        ForEach(coming) { l in
+                    let pages = coming.count + (idle.isEmpty ? 0 : 1)
+                    TabView(selection: $page) {
+                        ForEach(Array(coming.enumerated()), id: \.element.id) { i, l in
                             LinePage(line: l, favourite: model.favouriteLines.contains(l.line), minutes: { model.minutesNow($0, at: stop.id) }, saved: model.offline.contains(stop.id),
                                      alertOn: model.hasAlert(l.line, at: stop),
-                                     toggleAlert: { Task { await model.toggleAlert(l, at: stop) } })
+                                     toggleAlert: { Task { await model.toggleAlert(l, at: stop) } },
+                                     doubleTapBell: !doubleTapNext)
+                            .tag(i)
                         }
-                        if !idle.isEmpty { IdlePage(lines: idle) }
+                        if !idle.isEmpty { IdlePage(lines: idle).tag(coming.count) }
                     }
                     .tabViewStyle(.verticalPage)
+                    // double tap: the next line (round to the first after the last)
+                    .overlay {
+                        if doubleTapNext && pages > 1 {
+                            Button { withAnimation(.snappy(duration: 0.2, extraBounce: 0)) { page = (page + 1) % pages } } label: { Color.clear.frame(width: 1, height: 1) }
+                                .buttonStyle(.plain).accessibilityHidden(true)
+                                .doubleTapAction()
+                        }
+                    }
                 }
             } else if failed {
                 Text("Couldn't reach OASA.").foregroundStyle(WatchFormat.subtle)
@@ -207,6 +228,8 @@ struct LinePage: View {
     /// The bell: a tap on your wrist 2 minutes before this bus.
     var alertOn = false
     var toggleAlert: (() -> Void)? = nil
+    /// Double tap sets the reminder (when it isn't set to go to the next line).
+    var doubleTapBell = true
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 30)) { _ in page }
@@ -231,7 +254,7 @@ struct LinePage: View {
                             .padding(6).contentShape(Rectangle())  // 44 pt to hit
                     }
                     .buttonStyle(.plain)
-                    .doubleTapAction()  // double tap sets the alert
+                    .modifier(DoubleTapIf(on: doubleTapBell))  // double tap sets the alert
                     .accessibilityLabel(alertOn ? Text("Cancel the alert") : Text("Tap me 2 minutes before this bus"))
                 }
             }
