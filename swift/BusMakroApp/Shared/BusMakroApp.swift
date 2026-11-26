@@ -41,7 +41,7 @@ struct BusMakroApp: App {
                 .transaction { if Style.auditSolid { $0.disablesAnimations = true } }
         }  // follows Text Size all the way, Accessibility sizes included (the map's buttons cap their own)
             .onChange(of: phase) { _, p in
-                if p == .background { AlertNotices.schedule() }
+                if p == .background { AlertNotices.schedule(); NetworkDownload.schedule() }
                 // back in the app: new notices since (it only checked at launch and a few times a day)
                 // (the screen's model does it: ContentView, so the list in the app updates too)
             }

@@ -53,7 +53,7 @@ extension Model {
                 await self.loadStopLines(stop)
                 // a failed refresh is tried again soon (2 s, then 5 s), not after the usual 15 s
                 misses = self.stopScreen.loadFailed ? misses + 1 : 0
-                let wait: Double = misses == 1 ? 2 : misses == 2 ? 5 : 15
+                let wait: Double = misses == 1 ? 2 : misses == 2 ? 5 : NetHealth.weak ? 30 : 15  // a weak signal: half as often
                 try? await Task.sleep(for: .seconds(Style.auditSolid ? 600 : wait))  // the accessibility audit: one load, no refresh mid-measure
             }
         }
@@ -90,12 +90,40 @@ extension Model {
             // offline: what was last seen here, with when (only until live times come back)
             if stopScreen.lines?.isEmpty ?? true || stopScreen.savedAt != nil, let saved = ArrivalCache.load(stop: stop.id) {
                 // saved lines with no bus on the road: unknown now, not "no more buses today"
-                stopScreen.lines = saved.lines.map { var l = $0; if l.arrivalsMinutes.isEmpty && l.scheduled == nil { l.timetableUnknown = true }; return l }
+                // what this screen already worked out (codes, timetable times) carried over: each retry
+                // reloaded the saved lines bare, and the times found a moment ago flickered back to "unavailable"
+                let prev = Dictionary((stopScreen.lines ?? []).map { ($0.line, $0) }, uniquingKeysWith: { a, _ in a })
+                stopScreen.lines = saved.lines.map {
+                    var l = $0
+                    if let p = prev[l.line] {
+                        if l.lineCode.isEmpty, !p.lineCode.isEmpty { l.lineCode = p.lineCode; l.routeCodes = p.routeCodes; l.routeTypes = p.routeTypes; l.variants = p.variants }
+                        if l.arrivalsMinutes.isEmpty { l.scheduled = p.scheduled; l.timetableUnknown = p.timetableUnknown && p.scheduled == nil }
+                    }
+                    if l.arrivalsMinutes.isEmpty && l.scheduled == nil && prev[l.line] == nil { l.timetableUnknown = true }
+                    return l
+                }
                 stopScreen.savedAt = saved.at
+            }
+            // the lines' codes and routes from the network saved on the phone (saved times older than this
+            // update have none), so the saved timetables can say when the next bus is due
+            if City.current.isAthens, stopScreen.lines?.contains(where: { $0.lineCode.isEmpty }) ?? true {
+                let ids = stopIndex?.stops[stop.id]?.lines ?? (stopScreen.lines ?? []).map(\.line)
+                let rebuilt = await oasa.offlineStopLines(stopID: stop.id, lineIDs: ids)
+                guard case .stop(let s) = screen, s.id == stop.id else { return }
+                let byID = Dictionary(rebuilt.map { ($0.line, $0) }, uniquingKeysWith: { a, _ in a })
+                if let shown = stopScreen.lines, !shown.isEmpty {
+                    stopScreen.lines = shown.map { l0 in
+                        guard l0.lineCode.isEmpty, let r = byID[l0.line] else { return l0 }
+                        var l = l0; l.lineCode = r.lineCode; l.routeCodes = r.routeCodes; l.routeTypes = r.routeTypes; l.variants = r.variants
+                        return l
+                    }
+                } else if !rebuilt.isEmpty {
+                    stopScreen.lines = rebuilt.map { var l = $0; l.timetableUnknown = true; return l }
+                }
             }
             if stopScreen.lines == nil { stopScreen.lines = [] }  // don't stay on "Loading…"
             // the timetables saved on the phone may still answer (they don't need a signal)
-            if stopScreen.lines?.contains(where: \.timetableUnknown) == true { await addSchedules(stop: stop.id) }
+            if City.current.isAthens || stopScreen.lines?.contains(where: \.timetableUnknown) == true { await addSchedules(stop: stop.id) }  // from the phone: no request
         }
     }
 

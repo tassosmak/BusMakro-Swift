@@ -263,6 +263,8 @@ enum QuickActions {
 final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         UNUserNotificationCenter.current().delegate = self
+        NetworkDownload.register()  // the whole network on the phone, on Wi-Fi (before launch ends, as iOS requires)
+        NetworkDownload.schedule()
         return true
     }
 

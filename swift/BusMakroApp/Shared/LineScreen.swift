@@ -118,7 +118,7 @@ extension Model {
                 await self.refreshLine(id, live: first?.vehicles)
                 first = nil
                 self.lineScreen.loading = false
-                try? await Task.sleep(for: .seconds(Style.auditSolid ? 600 : 15))  // the accessibility audit: one load, no refresh mid-measure
+                try? await Task.sleep(for: .seconds(Style.auditSolid ? 600 : NetHealth.weak ? 30 : 15))  // a weak signal: half as often  // the accessibility audit: one load, no refresh mid-measure
             }
         }
     }

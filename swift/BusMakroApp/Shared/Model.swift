@@ -155,7 +155,8 @@ final class Model: NSObject, CLLocationManagerDelegate {
             let c = userLocation ?? stopsOrigin
             await withTaskGroup(of: Void.self) { g in
                 if let c { g.addTask { await self.loadStops(near: c, force: true) } }
-                g.addTask { await self.loadFavourites() }
+                // a weak signal: the favourites' times only when they're the tab you're looking at
+                if !NetHealth.weak || self.homeTab == .favourites { g.addTask { await self.loadFavourites() } }
             }
         case .stop(let s): await loadStopLines(s)
         case .line(let id, _):
@@ -194,7 +195,9 @@ final class Model: NSObject, CLLocationManagerDelegate {
 
     func start() async {
         if !showWelcome { askLocation() }  // during the welcome, Continue asks (not over it)
-        if City.current.isAthens { Task.detached { await Rail.refresh() } }  // a newer metro/tram timetable, weekly
+        OASAClient.warmUp()  // the connections set up now, not on your first tap
+        // a newer metro/tram timetable, weekly; after the screen's own requests
+        if City.current.isAthens { Task.detached(priority: .background) { try? await Task.sleep(for: .seconds(10)); await Rail.refresh() } }
         if alerts.isEmpty { alerts = Alerts.saved() }  // last time's, at once (and all there is offline)
         lines = (try? await transit.lines()) ?? []
         async let index = StopIndex.load(lines: lines.map(\.id))  // for search; cached for a day

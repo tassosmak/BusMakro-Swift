@@ -43,6 +43,12 @@ extension Model {
                                let m = lines.first(where: { $0.line == leg.line })?.arrivalsMinutes.first(where: { $0 >= elapsed }) {
                                 trip.legs[i].wait = m - elapsed
                                 trip.legs[i].waitIsLive = true
+                            } else if City.current.isAthens, let lines = try? await OASAClient().stopLines(stopID: leg.from.id, live: false),
+                                      let l = lines.first(where: { $0.line == leg.line }),
+                                      let s = await OASAClient().scheduledArrival(l, stopID: leg.from.id) {
+                                // no live answer (offline, a weak signal): the timetable saved on the phone
+                                let m = Int(s.0.arrive.timeIntervalSinceNow / 60)
+                                if m >= elapsed { trip.legs[i].wait = m - elapsed }
                             }
                         } else if leg.mode != .walk, let rail = Rail.shared, rail.frequencyOnly {
                             // no timetable (Thessaloniki): about half the gap between trains, or till the first train
@@ -435,6 +441,9 @@ struct TripView: View {
                     if !model.strikeModes.isEmpty {
                         note(model.strikeModes.contains(.bus) ? "Strike today: these trips leave out the buses and trolleys."
                                                               : "Strike today: these trips leave out the metro and tram.")
+                    }
+                    if !trips.isEmpty, !model.online || NetHealth.weak {
+                        note("Offline: waits from the timetable, not live buses.")
                     }
                     if trips.isEmpty {
                         if Flags.on(.tripFilters), !allModes {

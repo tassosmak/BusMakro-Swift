@@ -44,8 +44,8 @@ targets:
         ITSAppUsesNonExemptEncryption: false  # only HTTPS (exempt): no export documents needed
         UILaunchScreen: {}
         NSSupportsLiveActivities: true
-        UIBackgroundModes: [location, fetch]  # location: bus alerts keep checking; fetch: new service notices a few times a day
-        BGTaskSchedulerPermittedIdentifiers: [com.tassosmak.busmakro.alerts]
+        UIBackgroundModes: [location, fetch, processing]  # location: bus alerts keep checking; fetch: new service notices a few times a day; processing: the whole network on Wi-Fi
+        BGTaskSchedulerPermittedIdentifiers: [com.tassosmak.busmakro.alerts, com.tassosmak.busmakro.network]
         CFBundleURLTypes:  # busmakro://stop/ID, busmakro://line/ID (quick actions, Siri, Spotlight, Live Activity)
           - CFBundleURLName: com.tassosmak.busmakro
             CFBundleURLSchemes: [busmakro]

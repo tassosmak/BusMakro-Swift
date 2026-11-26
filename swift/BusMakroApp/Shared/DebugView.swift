@@ -27,6 +27,7 @@ struct DebugView: View {
     }
 
     @State private var watchResult: String?
+    @State private var downloading = false
 
     var body: some View {
         NavigationStack {
@@ -59,6 +60,11 @@ struct DebugView: View {
                     Picker("Network", selection: $badNetwork) {
                         ForEach(BadNetwork.allCases, id: \.rawValue) { Text($0.title).tag($0.rawValue) }
                     }
+                    Button(downloading ? "Downloading the network…" : "Download the whole network now") {
+                        downloading = true
+                        Task { await NetworkDownload.run(anyNetwork: true); downloading = false }
+                    }.disabled(downloading)
+                    info("Network last downloaded", NetworkDownload.last?.formatted(date: .abbreviated, time: .shortened) ?? "never")
                 } header: { Text("Bad network") } footer: { Text("Every request waits, fails or both, to see how the app copes on a weak signal. Applies to the next request; remember to turn it off.") }
                 Section("Simulate") {
                     Button("Pretend I'm at Syntagma") {

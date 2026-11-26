@@ -709,3 +709,5 @@
 "Day: %@" = "Μέρα: %@";
 "none this day" = "κανένα αυτή τη μέρα";
 "No departures on this route this day" = "Δεν υπάρχουν αναχωρήσεις σε αυτή τη διαδρομή αυτή τη μέρα";
+"seen %lld min ago" = "πριν από %lld λεπ.";
+"Offline: waits from the timetable, not live buses." = "Εκτός σύνδεσης: αναμονές από το πρόγραμμα, όχι ζωντανά λεωφορεία.";

@@ -59,7 +59,8 @@ public struct StopIndex: Sendable {
            let routes = try? JSONDecoder().decode([Route].self, from: Data(contentsOf: routesURL)) {
             return StopIndex(stops: stops, routes: routes)
         }
-        if !City.current.isAthens, let old = cached() ?? bundled(), !old.stops.isEmpty {
+        // older than a day: the saved one now (it's what there is offline, and stops rarely change), a new one in the background
+        if let old = cached() ?? (City.current.isAthens ? nil : bundled()), !old.stops.isEmpty {
             Task.detached(priority: .utility) { _ = try? await download(lines: lines, transit: transit) }
             return old
         }

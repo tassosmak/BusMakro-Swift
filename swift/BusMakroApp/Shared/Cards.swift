@@ -59,6 +59,8 @@ struct LineCard: View {
     var favourite = false
     /// Its next bus isn't on the live map: it may not come.
     var unseen = false
+    /// The times are saved ones (no signal): when they were seen, shown on the card itself.
+    var seenAt: Date? = nil
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
@@ -161,6 +163,7 @@ struct LineCard: View {
         if let m = line.arrivalsMinutes.first, History.shared.learnedMinutes(line: line.line, minutes: m) != nil {
             hints.append(String(localized: "learned · OASA says \(m) min"))
         }
+        if let seenAt { hints.insert(String(localized: "seen \(max(1, Int(Date().timeIntervalSince(seenAt) / 60))) min ago"), at: 0) }
         if let b = History.bunching(line.arrivalsMinutes) { hints.append(b) }
         if let g = History.shared.ghostRate(line: line.line), g >= 0.25 {
             hints.append(String(localized: "\(Int(g * 100))% of buses don't arrive"))

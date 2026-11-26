@@ -1,0 +1,54 @@
+import BackgroundTasks
+import BusMakroKit
+import Foundation
+import Network
+
+/// Keeps the whole of Athens's network on the phone: in the background, on Wi-Fi, about once a day
+/// (routes and stops are asked for once a week; each day adds that weekday's timetables).
+enum NetworkDownload {
+    static let task = "com.tassosmak.busmakro.network"
+    static let lastKey = "networkDownloaded"
+    static var last: Date? { UserDefaults.standard.object(forKey: lastKey) as? Date }
+
+    /// Before the app finishes launching (iOS requires it).
+    static func register() {
+        BGTaskScheduler.shared.register(forTaskWithIdentifier: task, using: nil) { t in
+            guard let t = t as? BGProcessingTask else { t.setTaskCompleted(success: false); return }
+            let work = Task {
+                let ok = await run()
+                t.setTaskCompleted(success: ok)
+                schedule()
+            }
+            t.expirationHandler = { work.cancel() }
+        }
+    }
+
+    /// Asks iOS for the next run (it picks when: usually on Wi-Fi, often charging, overnight).
+    static func schedule() {
+        let r = BGProcessingTaskRequest(identifier: task)
+        r.requiresNetworkConnectivity = true
+        r.earliestBeginDate = (last ?? .distantPast).addingTimeInterval(20 * 3600)
+        try? BGTaskScheduler.shared.submit(r)
+    }
+
+    /// Downloads it now, only on Wi-Fi (not mobile data, not Low Data Mode). Athens only (OASA's data).
+    @discardableResult
+    static func run(anyNetwork: Bool = false) async -> Bool {
+        guard City.current.isAthens else { return true }
+        if !anyNetwork, await !onWiFi() { return false }
+        let n = await OASAClient().downloadNetwork { Task.isCancelled }
+        if n > 0 { UserDefaults.standard.set(Date(), forKey: lastKey) }
+        return n > 0
+    }
+
+    private static func onWiFi() async -> Bool {
+        await withCheckedContinuation { c in
+            let m = NWPathMonitor()
+            m.pathUpdateHandler = { p in
+                m.cancel()
+                c.resume(returning: p.status == .satisfied && !p.isExpensive && !p.isConstrained)
+            }
+            m.start(queue: DispatchQueue(label: "wifi-check"))
+        }
+    }
+}

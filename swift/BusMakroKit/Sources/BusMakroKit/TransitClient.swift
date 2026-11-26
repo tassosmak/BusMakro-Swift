@@ -15,7 +15,7 @@ public struct TransitClient: Sendable {
     func get<T: Decodable>(_ url: URL, as: T.Type, timeout: TimeInterval = patience) async throws -> T {
         // never from the phone's cache: the server says keep answers 67 s, which froze live buses
         // for a minute however often we asked
-        let (data, resp) = try await session.data(for: URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: timeout))
+        let (data, resp) = try await NetHealth.measure { try await session.data(for: URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: timeout)) }
         guard (resp as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
         return try JSONDecoder().decode(T.self, from: data)
     }

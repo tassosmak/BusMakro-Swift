@@ -529,7 +529,7 @@ struct ContentView: View {
             guard suburbanShown else { trains = []; return }
             while !Task.isCancelled {
                 if let t = try? await TransitClient().suburbanTrains() { withAnimation(.linear(duration: 1)) { trains = t } }
-                try? await Task.sleep(for: .seconds(20))
+                try? await Task.sleep(for: .seconds(NetHealth.weak ? 60 : 20))  // a weak signal: the buses first
             }
         }
         .mapStyle(.standard(elevation: map3D ? .realistic : .flat, pointsOfInterest: .excludingAll))
@@ -590,7 +590,7 @@ struct ContentView: View {
     private func refresh() async {
         if refreshing { refreshTask?.cancel() }  // a tap while it spins starts over (it used to be ignored)
         refreshing = true
-        let work = Task { await model.retry() }
+        let work = Task { await OASAClient.forgetRecent(); await model.retry() }  // a real retry, nothing from memory
         refreshTask = work
         async let minimum: Void = { try? await Task.sleep(for: .milliseconds(600)) }()
         await withTaskGroup(of: Void.self) { g in
@@ -793,7 +793,7 @@ struct Presenters: ViewModifier {
     func body(content: Content) -> some View {
         content
             // back in the app: the latest notices, in the list and as notifications
-            .onChange(of: scenePhase) { _, p in if p == .active { Task { await model.refreshAlerts() } } }
+            .onChange(of: scenePhase) { _, p in if p == .active { OASAClient.warmUp(); Task { await model.refreshAlerts() } } }
             .fullScreenCoverOrSheet(isPresented: $model.showMetroMap) { MetroMapView() }
             .sheet(isPresented: $model.showLineBrowser) { LineBrowser(model: model) }
             .sheet(isPresented: $model.showNotices) { NoticesSheet(model: model).task { await model.refreshAlerts() } }  // the latest when opened

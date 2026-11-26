@@ -22,11 +22,25 @@ public struct OASAClient: Sendable {
     actor Recent {
         static let shared = Recent()
         private var kept: [String: (at: Date, task: Task<Any, Error>)] = [:]
+        func forget() { kept = [:] }
         func get(_ key: String, for seconds: TimeInterval, _ fetch: @escaping @Sendable () async throws -> Any) async throws -> Any {
             if let k = kept[key], Date().timeIntervalSince(k.at) < seconds { return try await k.task.value }
             let task = Task { try await fetch() }
             kept[key] = (Date(), task)
             do { return try await task.value } catch { kept[key] = nil; throw error }
+        }
+    }
+
+    /// Opens the connections to OASA and the live feed ahead of time (at launch, back in the app): on 3G
+    /// each new secure connection costs a second or two, which used to land on your first tap.
+    /// A refresh you asked for: nothing from the last seconds' (or the hour's) memory, all asked again.
+    public static func forgetRecent() async { await Recent.shared.forget() }
+
+    public static func warmUp() {
+        for (url, session) in [(base, shared), (TransitClient.live, URLSession.shared)] {
+            var r = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 10)
+            r.httpMethod = "HEAD"
+            session.dataTask(with: r).resume()  // the answer doesn't matter
         }
     }
 
@@ -40,9 +54,11 @@ public struct OASAClient: Sendable {
         req.networkServiceType = live ? .responsiveData : .default  // ahead of timetables and routes on a slow link
         for attempt in 0..<(live ? 2 : 1) {
             do {
-                let (d, resp) = try await session.data(for: req)
-                guard (resp as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
-                return d
+                return try await NetHealth.measure {
+                    let (d, resp) = try await session.data(for: req)
+                    guard (resp as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
+                    return d
+                }
             } catch let e as URLError where attempt == 0 && live && Self.offline(e) {
                 try await Task.sleep(for: .seconds(1.5))  // a dropped request on a weak signal: once more, soon
             }
@@ -161,7 +177,8 @@ public struct OASAClient: Sendable {
     }
 
     /// Every line at a stop with its next official arrivals, soonest first (as get_stop_lines in the Mac app).
-    public func stopLines(stopID: String) async throws -> [StopLine] {
+    /// `live: false`: the lines only, no arrivals asked (offline, from the routes saved on the phone).
+    public func stopLines(stopID: String, live: Bool = true) async throws -> [StopLine] {
         // which lines stop here changes rarely: asked once an hour, not every 15 s
         async let routesCall = Recent.shared.get("routes|" + stopID, for: 3600) {
             let r = try await call("webRoutesForStop", [stopID])
@@ -172,9 +189,10 @@ public struct OASAClient: Sendable {
         // connection: then the lines came from the hour's cache, and an answer with no times at all was
         // saved over the stop's last seen times, so offline the stop came up blank
         let arrivals: [(route: String, vehicle: String, minutes: Int)]
-        do { arrivals = try await stopArrivals(stopID: stopID) }
+        if !live { arrivals = [] }
+        else { do { arrivals = try await stopArrivals(stopID: stopID) }
         catch let e as URLError where Self.offline(e) { throw e }
-        catch { arrivals = [] }
+        catch { arrivals = [] } }
         var routes = Self.rows((try? await routesCall) ?? [Any]())
         if routes.isEmpty {  // OASA sometimes answers null for a stop that has lines: ask once more
             try? await Task.sleep(for: .milliseconds(800))
