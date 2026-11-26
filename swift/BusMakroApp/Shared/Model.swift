@@ -196,6 +196,7 @@ final class Model: NSObject, CLLocationManagerDelegate {
     func start() async {
         if !showWelcome { askLocation() }  // during the welcome, Continue asks (not over it)
         OASAClient.warmUp()  // the connections set up now, not on your first tap
+        Task.detached(priority: .background) { OASAClient.Offline.prune() }  // saved answers untouched in 30 days
         // a newer metro/tram timetable, weekly; after the screen's own requests
         if City.current.isAthens { Task.detached(priority: .background) { try? await Task.sleep(for: .seconds(10)); await Rail.refresh() } }
         if alerts.isEmpty { alerts = Alerts.saved() }  // last time's, at once (and all there is offline)

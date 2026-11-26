@@ -109,10 +109,10 @@ extension Model {
             // the lines' codes and routes from the network saved on the phone (saved times older than this
             // update have none), so the saved timetables can say when the next bus is due
             if City.current.isAthens, !stopScreen.rebuilt, stopScreen.lines?.contains(where: { $0.lineCode.isEmpty }) ?? true {
-                stopScreen.rebuilt = true
                 let ids = stopIndex?.stops[stop.id]?.lines ?? (stopScreen.lines ?? []).map(\.line)
                 let rebuilt = await oasa.offlineStopLines(stopID: stop.id, lineIDs: ids)
                 guard case .stop(let s) = screen, s.id == stop.id else { return }
+                stopScreen.rebuilt = !rebuilt.isEmpty  // found nothing (the saved data not in yet): tried again next time
                 let byID = Dictionary(rebuilt.map { ($0.line, $0) }, uniquingKeysWith: { a, _ in a })
                 if let shown = stopScreen.lines, !shown.isEmpty {
                     stopScreen.lines = shown.map { l0 in

@@ -29,6 +29,14 @@ enum AppLink: Equatable {
     init?(url: URL) {
         let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
         func q(_ k: String) -> String? { query.first { $0.name == k }?.value.flatMap { $0.isEmpty ? nil : $0 } }
+        // line, stop, station, trip and bus ids go into request paths: letters (Greek too), digits, - and _
+        // only, short, so a crafted link can't point a request elsewhere ("../", "?", "%2F")
+        func safe(_ s: String?) -> Bool {
+            guard let s else { return true }
+            return s.count <= 24 && s.unicodeScalars.allSatisfy { CharacterSet.alphanumerics.contains($0) || $0 == "-" || $0 == "_" }
+        }
+        let arg0 = url.pathComponents.dropFirst().first
+        guard safe(q("line")), safe(q("stop")), safe(q("bus")), url.scheme != "busmakro" || safe(arg0) else { return nil }
         // https://tassosmak.github.io/b/?line=040&stop=60718&bus=44578 (a shared bus)
         if url.scheme == "https", url.host() == Self.shareHost, url.path().hasPrefix("/b") {
             // https://tassosmak.github.io/b/?stop=60718 (a shared stop: no line)

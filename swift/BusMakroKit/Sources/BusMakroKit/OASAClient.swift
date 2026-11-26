@@ -99,10 +99,9 @@ public struct OASAClient: Sendable {
     /// OASA's answers kept on the phone, for when there's no signal (underground, on the edge of town).
     /// Only the ones that don't change by the minute: routes, stops, timetables, the stops near a place;
     /// never arrivals or bus positions.
-    enum Offline {
+    public enum Offline {
         static let kept: Set<String> = ["webGetLines", "webGetMasterLines", "webGetRoutes", "webGetStops", "webRouteDetails",
-                                        "webRoutesForStop", "getScheduleDaysMasterline", "getSchedLines", "getDailySchedule",
-                                        "getClosestStops"]
+                                        "webRoutesForStop", "getScheduleDaysMasterline", "getSchedLines", "getDailySchedule"]  // not getClosestStops: one file per place you've stood (offline, the stop list on the phone finds them)
         static let folder = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("oasa", isDirectory: true)
 
@@ -129,6 +128,21 @@ public struct OASAClient: Sendable {
             return try? Data(contentsOf: f)
         }
         static let week: TimeInterval = 7 * 86400
+
+        /// Deletes saved answers not refreshed in 30 days (a line that's gone, an old timetable day): the
+        /// folder otherwise only ever grew. Run once a day, off the main thread.
+        public static func prune(olderThan age: TimeInterval = 30 * 86400) {
+            let key = "oasaCachePruned"
+            if let last = UserDefaults.standard.object(forKey: key) as? Date, Date().timeIntervalSince(last) < 86400 { return }
+            UserDefaults.standard.set(Date(), forKey: key)
+            let fm = FileManager.default
+            guard let files = try? fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.contentModificationDateKey]) else { return }
+            for f in files {
+                guard let at = (try? f.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate,
+                      Date().timeIntervalSince(at) > age else { continue }
+                try? fm.removeItem(at: f)
+            }
+        }
         static func has(_ url: URL, maxAge: TimeInterval = week) -> Bool { load(for: url, maxAge: maxAge) != nil }
         /// A timetable's key for today's day of the week (Monday's answer is good next Monday, not on Saturday).
         static func weekdayKey(_ url: URL) -> URL {
@@ -155,7 +169,9 @@ public struct OASAClient: Sendable {
 
     /// The stops nearest a point, nearest first.
     public func closestStops(latitude: Double, longitude: Double, limit: Int = 12) async throws -> [Stop] {
-        let raw = Self.rows(try await call("getClosestStops", [String(latitude), String(longitude)]))
+        // about 11 m is plenty for the nearest stops: no more of where you are than that goes to OASA
+        let lat = String(format: "%.4f", latitude), lon = String(format: "%.4f", longitude)
+        let raw = Self.rows(try await call("getClosestStops", [lat, lon]))
         return raw.prefix(limit).compactMap { s in
             guard let lat = Double(Self.str(s["StopLat"])), let lon = Double(Self.str(s["StopLng"])) else { return nil }
             return Stop(id: Self.str(s["StopCode"]), name: Self.str(s["StopDescr"]), nameEnglish: Self.str(s["StopDescrEng"]),
