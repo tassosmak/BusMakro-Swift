@@ -442,6 +442,7 @@ struct PanelContent: View {
     @Binding var renaming: String?
     @Binding var nickname: String
     @AppStorage("favFilter") private var favFilter = "all"
+    @Namespace private var favChip
     @Environment(\.dynamicTypeSize) private var typeSize
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -452,7 +453,8 @@ struct PanelContent: View {
     var body: some View {
         let anchor = UnitPoint(x: 0.5, y: min(0.9, max(0, tapY)))
         ZStack(alignment: .top) {
-            screenContent
+            // one column, as before the motion (a ZStack alone drew the favourites filter under the list)
+            VStack(alignment: .leading, spacing: 12) { screenContent }
                 .id(screenKey)
                 .transition(reduceMotion ? .opacity : NavMotion.transition(forward: model.navForward, anchor: anchor))
         }
@@ -555,14 +557,31 @@ struct PanelContent: View {
     }
 
     /// Favourites: stops, lines, or both.
+    /// All / Stops / Lines: small text chips, the chosen one on a soft chip that slides (as the home tabs).
     private var favouritesFilter: some View {
-        Picker("Show", selection: $favFilter) {
-            Text("All").tag("all")
-            Text("Stops").tag("stops")
-            Text("Lines").tag("lines")
+        HStack(spacing: 4) {
+            ForEach([("all", "All"), ("stops", "Stops"), ("lines", "Lines")], id: \.0) { key, title in
+                let on = favFilter == key
+                Button { withAnimation(.snappy(duration: 0.22)) { favFilter = key } } label: {
+                    Text(LocalizedStringKey(title)).font(.scaled(13, on ? .semibold : .regular))
+                        .foregroundStyle(on ? Color.primary : Color.quietText)
+                        .padding(.horizontal, 12).frame(minHeight: 30)
+                        .background {
+                            if on {
+                                Capsule().fill(Color.primary.opacity(0.08))
+                                    .overlay(Capsule().strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5))
+                                    .matchedGeometryEffect(id: "favChip", in: favChip)
+                            }
+                        }
+                        .frame(minHeight: 44).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(on ? .isSelected : [])
+            }
+            Spacer(minLength: 0)
         }
-        .pickerStyle(.segmented).labelsHidden()
-        .controlSize(.small)
+        .padding(.vertical, -6)
+        .sensoryFeedback(.selection, trigger: favFilter)
     }
 
     private func list(_ stops: [Stop], lines: [String] = [], empty: String) -> some View {
