@@ -51,10 +51,13 @@ public enum LineMath {
     public static func variant(for detail: LineDetail, stop: String?, live: [Vehicle]) -> String? {
         let serving = detail.variants.filter { stop == nil || $0.value.stops.contains(stop!) }
         let pool = serving.isEmpty ? detail.variants : serving
-        return pool.keys.max { a, b in
-            let ca = live.filter { $0.variant == a }.count, cb = live.filter { $0.variant == b }.count
-            return ca == cb ? a > b : ca < cb
+        // the one with the most buses on it; with none (evening, a quiet hour), the line's main route: not
+        // OASA's extra ones ("!"), then the shortest headsign (a once-a-day variant adds "(TO GOUNARI…)"),
+        // and only then the id. The id alone picked 810's morning run to Gounari all evening.
+        func rank(_ k: String) -> (Int, Int, Int, String) {
+            (live.filter { $0.variant == k }.count, k.hasPrefix("!") ? 0 : 1, -(detail.variants[k]?.headsign.count ?? 999), k)
         }
+        return pool.keys.max { rank($0) < rank($1) }
     }
 
     /// The stop a bus drives to next, from its position: the end of the stretch between two stops

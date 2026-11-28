@@ -13,6 +13,12 @@ struct DebugView: View {
     @State private var sent = false
     @AppStorage("debugStopsSpan") private var stopsSpan = Model.defaultStopsSpan
     @AppStorage(BadNetwork.key) private var badNetwork = BadNetwork.off.rawValue
+    @AppStorage("pinsNoClusters") private var pinsNoClusters = false
+    @AppStorage("pinsNoSizing") private var pinsNoSizing = false
+    @AppStorage("pinsMinGroup") private var pinsMinGroup = 3
+    @AppStorage("pinsClusterFrom") private var pinsClusterFrom = 0.012
+    @AppStorage("pinsCells") private var pinsCells = 10.0
+    @AppStorage("pinsSmallest") private var pinsSmallest = 0.68
     @AppStorage("citybusCity") private var citybusCity = "patra"
 
     private static let syntagma = CLLocationCoordinate2D(latitude: 37.9755, longitude: 23.7348)
@@ -24,6 +30,28 @@ struct DebugView: View {
                        stopsAway: 4, seconds: 360, walk: 5, then: 14, next: "Πανεπιστήμιο")
         LiveMap.update(bus: "TEST", route: road, stop: CLLocationCoordinate2D(latitude: 37.9758, longitude: 23.7351),
                        at: CLLocationCoordinate2D(latitude: 37.9841, longitude: 23.7280))
+    }
+
+    /// Map pins: clustering and sizing (the flag "Stop clusters and pin sizes").
+    private var mapPinsSection: some View {
+                Section {
+                    Toggle("Clusters", isOn: Binding(get: { !pinsNoClusters }, set: { pinsNoClusters = !$0 }))
+                    Toggle("Smaller pins zoomed out", isOn: Binding(get: { !pinsNoSizing }, set: { pinsNoSizing = !$0 }))
+                    Stepper("Fewest stops in a bubble: \(pinsMinGroup)", value: $pinsMinGroup, in: 2...8)
+                    VStack(alignment: .leading) {
+                        Text("Bubbles from a map \(String(format: "%.3f", pinsClusterFrom))° tall (~\(String(format: "%.1f", pinsClusterFrom * 111)) km)")
+                        Slider(value: $pinsClusterFrom, in: 0.005...0.06, step: 0.001)
+                    }
+                    VStack(alignment: .leading) {
+                        Text("Grid: \(Int(pinsCells)) cells top to bottom (more: finer, more bubbles)")
+                        Slider(value: $pinsCells, in: 4...20, step: 1)
+                    }
+                    VStack(alignment: .leading) {
+                        Text("Pins zoomed out: \(Int(pinsSmallest * 100))% of full size")
+                        Slider(value: $pinsSmallest, in: 0.4...1, step: 0.02)
+                    }
+                    Button("Back to defaults") { pinsNoClusters = false; pinsNoSizing = false; pinsMinGroup = 3; pinsClusterFrom = 0.012; pinsCells = 10; pinsSmallest = 0.68 }
+                } header: { Text("Map pins") } footer: { Text(Flags.on(.mapClusters) ? "Applies on the next map move." : "Turn on Feature Flags → Stop clusters and pin sizes first.") }
     }
 
     @State private var watchResult: String?
@@ -66,6 +94,7 @@ struct DebugView: View {
                     }.disabled(downloading)
                     info("Network last downloaded", NetworkDownload.last?.formatted(date: .abbreviated, time: .shortened) ?? "never")
                 } header: { Text("Bad network") } footer: { Text("Every request waits, fails or both, to see how the app copes on a weak signal. Applies to the next request; remember to turn it off.") }
+                mapPinsSection
                 Section("Simulate") {
                     Button("Pretend I'm at Syntagma") {
                         model.userLocation = Self.syntagma

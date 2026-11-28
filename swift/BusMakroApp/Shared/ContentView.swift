@@ -619,9 +619,10 @@ struct ContentView: View {
     /// Favourites and the open stop are never gathered in.
     private var pinLayout: (stops: [Stop], clusters: [PinCluster]) {
         let all = shownStops
-        guard case .home = model.screen, model.homeTab != .favourites, let r = visibleRegion,
-              r.span.latitudeDelta > 0.012, all.count > 12 else { return (all, []) }
-        let cellLat = pow(2, (log2(r.span.latitudeDelta / 10)).rounded())
+        let o = MapPins.self
+        guard o.clusters, case .home = model.screen, model.homeTab != .favourites, let r = visibleRegion,
+              r.span.latitudeDelta > o.clusterFrom, all.count > 12 else { return (all, []) }
+        let cellLat = pow(2, (log2(r.span.latitudeDelta / o.cells)).rounded())
         let cellLon = cellLat / cos(r.center.latitude * .pi / 180)
         var groups: [String: [Stop]] = [:], single: [Stop] = []
         for s in all {
@@ -630,7 +631,7 @@ struct ContentView: View {
         }
         var clusters: [PinCluster] = []
         for (k, g) in groups {
-            if g.count < 3 { single += g; continue }  // two stops (both sides of a street) stay pins
+            if g.count < o.minGroup { single += g; continue }  // two stops (both sides of a street) stay pins, by default
             let lat = g.map(\.latitude).reduce(0, +) / Double(g.count), lon = g.map(\.longitude).reduce(0, +) / Double(g.count)
             clusters.append(PinCluster(id: k, centre: CLLocationCoordinate2D(latitude: lat, longitude: lon), count: g.count))
         }
@@ -640,7 +641,9 @@ struct ContentView: View {
 
     /// Pins smaller as you zoom out: full size within a few streets, about two thirds across a district.
     static func pinScale(_ span: Double) -> CGFloat {
-        span <= 0.008 ? 1 : span <= 0.02 ? 0.82 : 0.68
+        guard MapPins.sizing else { return 1 }
+        let small = MapPins.smallest
+        return span <= 0.008 ? 1 : span <= 0.02 ? (1 + small) / 2 : small
     }
 
     private func locate() {
@@ -762,6 +765,26 @@ struct StopPin: View {
         .animation(.smooth(duration: 0.25), value: selected)
         .accessibilityIdentifier("mapMarker")
     }
+}
+
+/// The map pins' clustering and sizing (flag: Stop clusters and pin sizes), tuned in Debug → Map pins.
+enum MapPins {
+    static var on: Bool { Flags.on(.mapClusters) }
+    private static func value(_ key: String, _ fallback: Double) -> Double {
+        let v = UserDefaults.standard.double(forKey: key); return v > 0 ? v : fallback
+    }
+    /// Stops are gathered into bubbles.
+    static var clusters: Bool { on && !UserDefaults.standard.bool(forKey: "pinsNoClusters") }
+    /// Pins shrink as the map zooms out.
+    static var sizing: Bool { on && !UserDefaults.standard.bool(forKey: "pinsNoSizing") }
+    /// Gathered from this map height (degrees; 0.012 ≈ 1.3 km) out.
+    static var clusterFrom: Double { value("pinsClusterFrom", 0.012) }
+    /// Grid cells top to bottom: more is finer (smaller bubbles, more of them).
+    static var cells: Double { value("pinsCells", 10) }
+    /// The fewest stops a bubble holds.
+    static var minGroup: Int { Int(value("pinsMinGroup", 3)) }
+    /// The pins' size zoomed out, of full size.
+    static var smallest: CGFloat { CGFloat(value("pinsSmallest", 0.68)) }
 }
 
 /// Several stops close together on a zoomed-out map: a round blue bubble with how many.
