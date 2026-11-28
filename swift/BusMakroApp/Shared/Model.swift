@@ -89,6 +89,11 @@ final class Model: NSObject, CLLocationManagerDelegate {
     var mapFocus: CLLocationCoordinate2D?
     /// The trip being followed step by step ("Follow this trip").
     var followed: FollowedTrip?
+    /// The last trip planned (where to, when): shown as a pill on the home screen for a while, so a
+    /// closed planner is a tap away again.
+    var activeTrip: (to: TripPlanner.Place, at: Date)?
+    /// The planner opens straight onto the followed trip's map (the home pill, while following).
+    var reopenFollowed = false
     @ObservationIgnored var followTask: Task<Void, Never>?
     /// The last trips planned, and the last lines, stations and stops chosen in the search at home.
     var recentTrips: [SavedTrip] = RecentTrips.load() { didSet { RecentTrips.save(recentTrips) } }

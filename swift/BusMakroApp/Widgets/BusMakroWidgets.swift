@@ -19,69 +19,61 @@ struct BusMakroWidgets: WidgetBundle {
 /// The bus alert on the lock screen and in the Dynamic Island: line, stop, a live countdown and
 /// how many stops the bus still has to go.
 struct BusLiveActivity: Widget {
-    private static let green = Color(red: 0.10, green: 0.53, blue: 0.33)
-    /// The last stops: the island turns orange so it catches your eye.
+    /// The last stops: the minutes turn orange so they catch your eye.
     static func close(_ s: BusActivityAttributes.ContentState) -> Bool { s.arrived || s.stopsAway <= 2 }
+    /// The app's colours: green live minutes, orange for "act now".
+    static let live = Color(UIColor { $0.userInterfaceStyle == .dark ? .systemGreen : UIColor(red: 0.106, green: 0.498, blue: 0.227, alpha: 1) })
+    static let act = Color(UIColor { $0.userInterfaceStyle == .dark ? .systemOrange : UIColor(red: 0.702, green: 0.361, blue: 0.0, alpha: 1) })
+    static func tint(_ s: BusActivityAttributes.ContentState) -> Color { close(s) || s.leaveNow ? act : live }
 
     // (on an Apple Watch, iOS 18 shows it in the Smart Stack by itself, from the compact views below)
     var body: some WidgetConfiguration { Self.configuration().onWatchToo() }
 
     static func configuration() -> some WidgetConfiguration {
         ActivityConfiguration(for: BusActivityAttributes.self) { ctx in
+            // the app's card: the system's light (or dark) Lock Screen material, not a black slab
             LockScreenOrWatch(ctx: ctx)
-                .activityBackgroundTint(.black)
-                .activitySystemActionForegroundColor(.white)
+                .activityBackgroundTint(nil)
                 // a ride opens its line (your bus on the map); an alert opens the stop you're waiting at
                 .widgetURL(URL(string: ctx.attributes.riding ? "busmakro://line/\(ctx.attributes.line)" : "busmakro://stop/\(ctx.attributes.stopID)"))
         } dynamicIsland: { ctx in
             DynamicIsland {
-                // long press: the Lock Screen's look, smaller — line, big minutes and the stop on the
-                // left, the road to your stop on the right fading in from the black
-                // one card, as on the Lock Screen: the map takes the whole right side, full height
+                // long press: the app's arrival card on the island's black: badge and stop, the minutes, the stops to go
+                DynamicIslandExpandedRegion(.leading) {
+                    LineBadge(line: ctx.attributes.line, small: true).padding(.leading, 6).padding(.top, 4)
+                }
+                DynamicIslandExpandedRegion(.trailing) {
+                    Minutes(state: ctx.state, size: 26).foregroundStyle(tint(ctx.state).island)
+                        .padding(.trailing, 6).padding(.top, 2)
+                }
                 DynamicIslandExpandedRegion(.bottom) {
-                    ZStack(alignment: .leading) {
-                        // past the island's inner margins to its edge: right, bottom and up under the camera
-                        RouteMap(file: ctx.state.mapFile, width: 228, soft: true)
-                            .padding(.trailing, -18).padding(.bottom, -16).padding(.top, -12)
-                        VStack(alignment: .leading, spacing: 0) {
-                            HStack(spacing: 5) {
-                                Image(systemName: ctx.attributes.riding ? "figure.seated.side" : "bus.fill").font(.system(size: 12, weight: .bold))
-                                Text(ctx.attributes.line).font(.system(size: 15, weight: .heavy, design: .rounded))
-                            }
-                            .foregroundStyle(.white.opacity(0.75))
-                            Countdown(state: ctx.state, stale: ctx.isStale)
-                                .font(.system(size: 34, weight: .heavy, design: .rounded))
-                                .foregroundStyle(Self.close(ctx.state) || ctx.state.leaveNow ? Color.orange : .white)
-                                .minimumScaleFactor(0.6).lineLimit(1)
-                            Text(ctx.attributes.riding ? String(localized: "Get off at \(ctx.attributes.stopName)") : ctx.attributes.stopName)
-                                .font(.system(size: 14, weight: .bold)).foregroundStyle(.white).lineLimit(1)
-                            SubLine(state: ctx.state).font(.system(size: 12, weight: .semibold))
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(ctx.attributes.riding ? String(localized: "Get off at \(ctx.attributes.stopName)") : ctx.attributes.stopName)
+                            .font(.system(size: 15, weight: .semibold)).foregroundStyle(.white).lineLimit(1)
+                        HStack {
+                            SubLine(state: ctx.state).font(.system(size: 12, weight: .medium))
+                            Spacer(minLength: 8)
+                            StopsDots(state: ctx.state, alertAt: ctx.attributes.alertAt)
                         }
-                        .padding(.leading, 8)
-                        .frame(maxWidth: 190, alignment: .leading)
                     }
-                    .frame(height: 104)
-                    .padding(.bottom, 2)
+                    .padding(.horizontal, 6).padding(.bottom, 4)
                 }
             } compactLeading: {
-                HStack(spacing: 4) {
-                    Image(systemName: ctx.state.leaveNow ? "figure.walk.motion" : "bus.fill").font(.system(size: 12, weight: .bold))
-                    Text(ctx.attributes.line).font(.system(size: 15, weight: .heavy, design: .rounded))
-                }
-                .foregroundStyle(ctx.state.leaveNow ? Color.orange : .white)
+                LineBadge(line: ctx.attributes.line, small: true)
             } compactTrailing: {
-                Countdown(state: ctx.state, stale: ctx.isStale).font(.system(size: 16, weight: .heavy, design: .rounded))
-                    .foregroundStyle(Self.close(ctx.state) || ctx.state.leaveNow ? Color.orange : .white)
-                    .frame(maxWidth: 64)
+                Minutes(state: ctx.state, size: 15).foregroundStyle(tint(ctx.state).island).frame(maxWidth: 64)
             } minimal: {
                 // sharing the island: just the minutes
-                Countdown(state: ctx.state, stale: ctx.isStale).font(.system(size: 14, weight: .heavy, design: .rounded))
-                    .foregroundStyle(Self.close(ctx.state) || ctx.state.leaveNow ? Color.orange : .white)
-                    .minimumScaleFactor(0.6)
+                Minutes(state: ctx.state, size: 13, unit: false).foregroundStyle(tint(ctx.state).island).minimumScaleFactor(0.6)
             }
             .widgetURL(URL(string: ctx.attributes.riding ? "busmakro://line/\(ctx.attributes.line)" : "busmakro://stop/\(ctx.attributes.stopID)"))
         }
     }
+}
+
+private extension Color {
+    /// The island is always black: the dark mode shade of a colour.
+    var island: Color { Color(UIColor(self).resolvedColor(with: UITraitCollection(userInterfaceStyle: .dark))) }
 }
 
 extension WidgetConfiguration {
@@ -110,28 +102,22 @@ private struct FamilySwitch: View {
     }
 }
 
-/// On the Watch's Smart Stack: the line's badge and the stop on top, the minutes big below, orange
-/// in the last stops (as the island), and how far the bus still is.
+/// On the Watch's Smart Stack: the line's badge and the stop on top, the minutes big below.
 private struct WatchActivityView: View {
     let ctx: ActivityViewContext<BusActivityAttributes>
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 6) {
-                Text(ctx.attributes.line)
-                    .font(.system(size: 14, weight: .heavy, design: .rounded)).foregroundStyle(.white)
-                    .padding(.horizontal, 6).padding(.vertical, 1)
-                    .background(Color(red: 0.0, green: 0.36, blue: 0.85), in: RoundedRectangle(cornerRadius: 6))
+                LineBadge(line: ctx.attributes.line, small: true)
                 Text(ctx.attributes.riding ? String(localized: "Get off at \(ctx.attributes.stopName)") : ctx.attributes.stopName)
                     .font(.system(size: 13, weight: .semibold)).lineLimit(1)
             }
             HStack(alignment: .firstTextBaseline) {
-                Countdown(state: ctx.state, stale: ctx.isStale)
-                    .font(.system(size: 34, weight: .heavy, design: .rounded))
-                    .foregroundStyle(BusLiveActivity.close(ctx.state) || ctx.state.leaveNow ? Color.orange : .green)
+                Minutes(state: ctx.state, size: 30).foregroundStyle(BusLiveActivity.tint(ctx.state).island)
                 Spacer(minLength: 4)
                 if !ctx.state.arrived {
                     Text(ctx.state.stopsAway == 1 ? String(localized: "1 stop") : String(localized: "\(ctx.state.stopsAway) stops"))
-                        .font(.system(size: 13, weight: .semibold)).foregroundStyle(.secondary)
+                        .font(.system(size: 13, weight: .medium)).foregroundStyle(.secondary)
                 }
             }
         }
@@ -140,47 +126,38 @@ private struct WatchActivityView: View {
     }
 }
 
-/// The Lock Screen: black; on the left, big and bold, the line, the minutes and the stop; on the
-/// right, the map of the road from the bus to your stop, fading into the black.
+/// The Lock Screen: the app's arrival card. The line's blue badge and the stop, the minutes big in
+/// green (orange near the end), what's next and the stops to go; the road to the stop beside it.
 private struct LockScreenView: View {
     let ctx: ActivityViewContext<BusActivityAttributes>
 
-    private var accent: Color { BusLiveActivity.close(ctx.state) || ctx.state.leaveNow ? .orange : .white }
-
     var body: some View {
-        ZStack(alignment: .leading) {
-            Color.black
-            RouteMap(file: ctx.state.mapFile, width: 210)
-            VStack(alignment: .leading, spacing: 0) {
-                HStack(spacing: 6) {
-                    Image(systemName: ctx.attributes.riding ? "figure.seated.side" : "bus.fill").font(.system(size: 13, weight: .bold))
-                    Text(ctx.attributes.line).font(.system(size: 17, weight: .heavy, design: .rounded))
+        HStack(alignment: .center, spacing: 14) {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 8) {
+                    LineBadge(line: ctx.attributes.line)
+                    Text(ctx.attributes.riding ? String(localized: "Get off at \(ctx.attributes.stopName)") : ctx.attributes.stopName)
+                        .font(.system(size: 15, weight: .semibold)).lineLimit(2)
                 }
-                .foregroundStyle(.white.opacity(0.75))
-                Countdown(state: ctx.state, stale: ctx.isStale)
-                    .font(.system(size: 50, weight: .heavy, design: .rounded))
-                    .foregroundStyle(accent)
+                Minutes(state: ctx.state, size: 40).foregroundStyle(BusLiveActivity.tint(ctx.state))
                     .minimumScaleFactor(0.6).lineLimit(1)
-                Text(ctx.attributes.riding ? String(localized: "Get off at \(ctx.attributes.stopName)") : ctx.attributes.stopName)
-                    .font(.system(size: 15, weight: .bold)).foregroundStyle(.white).lineLimit(1)
-                SubLine(state: ctx.state).font(.system(size: 13, weight: .semibold)).padding(.top, 2)
+                HStack(spacing: 10) {
+                    SubLine(state: ctx.state).font(.system(size: 13, weight: .medium))
+                    StopsDots(state: ctx.state, alertAt: ctx.attributes.alertAt)
+                }
             }
-            .padding(.horizontal, 18).padding(.vertical, 14)
-            .frame(maxWidth: 200, alignment: .leading)
+            Spacer(minLength: 0)
+            RouteThumb(file: ctx.state.mapFile)
         }
-        .frame(height: 140)
+        .padding(16)
         .accessibilityElement(children: .combine)
     }
 }
 
-/// The map of the road from the bus to your stop (drawn by the app into the App Group), on the
-/// right, fading in from the black on the left. Nothing while the app hasn't drawn one yet.
-private struct RouteMap: View {
+/// The road from the bus to your stop (drawn by the app into the App Group), as a rounded tile like
+/// the app's map. Nothing while the app hasn't drawn one yet.
+private struct RouteThumb: View {
     let file: String?
-    let width: CGFloat
-    /// In the Dynamic Island: rounded and fading out on every side, so it melts into the island's
-    /// black instead of sitting in it as a rectangle (on the Lock Screen it fills the card's right).
-    var soft = false
     private var image: UIImage? {
         guard let file, let dir = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "group.com.tassosmak.busmakro") else { return nil }
         return UIImage(contentsOfFile: dir.appendingPathComponent("LiveMaps").appendingPathComponent(file).path)
@@ -188,21 +165,45 @@ private struct RouteMap: View {
     var body: some View {
         if let image {
             Image(uiImage: image).resizable().scaledToFill()
-                .frame(width: width).frame(maxHeight: .infinity).clipped()
-                // fading in from the left (the text's side); in the island also at the top, bottom and right
-                .mask {
-                    LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black.opacity(0.15), location: 0.18),
-                                           .init(color: .black, location: 0.62)],
-                                   startPoint: .leading, endPoint: .trailing)
-                    .mask {
-                        // the island: a short fade at the top, under the camera, so the map doesn't start at a line
-                        LinearGradient(stops: [.init(color: soft ? .clear : .black, location: 0), .init(color: .black, location: soft ? 0.3 : 0)],
-                                       startPoint: .top, endPoint: .bottom)
-                    }
-                }
-                .clipShape(UnevenRoundedRectangle(bottomTrailingRadius: soft ? 46 : 0, topTrailingRadius: soft ? 46 : 0, style: .continuous))
-                .frame(maxWidth: .infinity, alignment: .trailing)
+                .frame(width: 104, height: 104)
+                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(.primary.opacity(0.08), lineWidth: 0.5))
                 .accessibilityHidden(true)
+        }
+    }
+}
+
+/// "4 min" as the app writes it (the number big, "min" smaller), counting down by itself between
+/// updates, then "Now".
+private struct Minutes: View {
+    let state: BusActivityAttributes.ContentState
+    let size: CGFloat
+    var unit = true
+    var body: some View {
+        if state.arrived || state.arrival <= .now {
+            Text("Now").font(.system(size: size, weight: .semibold, design: .rounded))
+        } else {
+            let m = max(1, Int((state.arrival.timeIntervalSinceNow / 60).rounded(.up)))
+            (Text("\(m)").font(.system(size: size, weight: .semibold, design: .rounded)).monospacedDigit()
+             + Text(unit ? " min" : "").font(.system(size: size * 0.5, weight: .semibold, design: .rounded)))
+                .accessibilityLabel(m == 1 ? Text("in 1 minute") : Text("in \(m) minutes"))
+        }
+    }
+}
+
+/// A dot for each stop still to go (up to 8), the alert's stops orange, then the pin of your stop.
+private struct StopsDots: View {
+    let state: BusActivityAttributes.ContentState
+    let alertAt: Int
+    var body: some View {
+        if !state.arrived, state.stopsAway > 0 {
+            HStack(spacing: 3) {
+                ForEach(0..<min(8, state.stopsAway), id: \.self) { i in
+                    Circle().fill(i >= min(8, state.stopsAway) - alertAt ? BusLiveActivity.act : Color.secondary.opacity(0.45)).frame(width: 5, height: 5)
+                }
+                Image(systemName: "mappin").font(.system(size: 9, weight: .semibold)).foregroundStyle(BusLiveActivity.act)
+            }
+            .accessibilityHidden(true)
         }
     }
 }
@@ -217,75 +218,23 @@ private struct SubLine: View {
             else if let w = state.walkMinutes { Text("\(state.stopsAway) stops · \(Image(systemName: "figure.walk")) \(w) min") }
             else { Text(state.stopsAway == 1 ? String(localized: "1 stop away") : String(localized: "\(state.stopsAway) stops away")) }
         }
-        .foregroundStyle(state.leaveNow ? Color.orange : .white.opacity(0.6))
+        .foregroundStyle(state.leaveNow ? BusLiveActivity.act : .secondary)
         .lineLimit(1)
-    }
-}
-
-/// "4 min" counting down by itself between updates, then "Now".
-/// Minutes to the stop, short: "3'". Set by the app on each reading; if no fresh reading came for a
-/// minute (iOS paused the app), the minutes would be stale, so it shows the arrival time ("17:42").
-private struct Countdown: View {
-    let state: BusActivityAttributes.ContentState
-    var stale = false
-    var body: some View {
-        if state.arrived || state.arrival <= .now {
-            Text("Now").foregroundStyle(.orange)
-        } else {  // always minutes left (worked out again each time iOS draws it, also once it's stale)
-            let m = max(1, Int((state.arrival.timeIntervalSinceNow / 60).rounded(.up)))
-            Text("\(m)'").monospacedDigit()
-                .accessibilityLabel(m == 1 ? Text("in 1 minute") : Text("in \(m) minutes"))  // not "4 apostrophe"
-        }
-    }
-}
-
-/// "🚶 6 min" to the stop you're waiting at; orange when the bus gets there first ("leave now").
-private struct WalkLabel: View {
-    let state: BusActivityAttributes.ContentState
-    var body: some View {
-        if state.leaveNow && !state.arrived {
-            Label { Text("Leave now") } icon: { Image(systemName: "figure.walk.motion") }
-                .font(.caption.weight(.bold)).labelStyle(.titleAndIcon).foregroundStyle(.orange)
-        } else if let w = state.walkMinutes, !state.arrived {
-            let tight = state.arrival.timeIntervalSinceNow / 60 <= Double(w)
-            Label { Text("\(w) min") } icon: { Image(systemName: "figure.walk") }
-                .font(.caption.weight(.semibold)).labelStyle(.titleAndIcon)
-                .foregroundStyle(tight ? Color.orange : .secondary)
-                .accessibilityLabel(Text("\(w) minutes walk to the stop"))
-        }
-    }
-}
-
-/// Dots for the stops still to go (up to 8), and the words.
-private struct StopsBar: View {
-    let state: BusActivityAttributes.ContentState
-    let alertAt: Int
-    var body: some View {
-        HStack(spacing: 8) {
-            HStack(spacing: 4) {
-                ForEach(0..<min(8, max(state.stopsAway, 1)), id: \.self) { i in
-                    Circle().fill(i < alertAt ? Color.orange : Color.secondary.opacity(0.5)).frame(width: 7, height: 7)
-                }
-                Image(systemName: "mappin.circle.fill").foregroundStyle(.orange).font(.system(size: 13))
-            }
-            .accessibilityHidden(true)  // the dots say what the words next to them say
-            Text(state.arrived || state.stopsAway == 0 ? String(localized: "Arriving")
-                 : state.stopsAway == 1 ? String(localized: "1 stop away")
-                 : String(localized: "\(state.stopsAway) stops away"))
-                .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-        }
     }
 }
 
 private struct LineBadge: View {
     let line: String
+    /// The island's compact size.
+    var small = false
     @Environment(\.widgetRenderingMode) private var mode
     var body: some View {
-        let text = Text(line).font(.system(size: 15, weight: .bold, design: .rounded))
-            .frame(minWidth: 46).frame(height: 28).padding(.horizontal, 4)
-        let shape = RoundedRectangle(cornerRadius: 8)
+        // the app's badge: its strong blue with white text, a rounded rectangle
+        let text = Text(line).font(.system(size: small ? 13 : 15, weight: .semibold, design: .rounded))
+            .frame(minWidth: small ? 30 : 46).frame(height: small ? 20 : 28).padding(.horizontal, small ? 3 : 4)
+        let shape = RoundedRectangle(cornerRadius: small ? 6 : 8, style: .continuous)
         if mode == .fullColor {
-            text.foregroundStyle(.white).background(.blue, in: shape)
+            text.foregroundStyle(.white).background(Color(red: 0.0, green: 0.36, blue: 0.85), in: shape)
         } else {
             // a one-colour style (StandBy at night, a tinted or clear Lock Screen): an outline, not a blank box
             text.foregroundStyle(Color.primary).overlay(shape.strokeBorder(Color.primary, lineWidth: 1.5))

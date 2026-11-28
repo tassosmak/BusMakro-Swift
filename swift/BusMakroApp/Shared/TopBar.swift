@@ -230,3 +230,45 @@ struct SwipeToHide<Content: View>: View {
             .accessibilityAction { onTap() }
     }
 }
+
+/// On the home screen: the trip you're following, or the one you planned in the last 45 minutes, a tap
+/// away again (closing the planner lost it). ✕ forgets a planned one.
+struct ActiveTripPill: View {
+    @Bindable var model: Model
+    var body: some View {
+        let following = model.followed
+        let planned = model.activeTrip.flatMap { Date().timeIntervalSince($0.at) < 45 * 60 ? $0 : nil }
+        if following != nil || planned != nil {
+            HStack(spacing: 10) {
+                Button {
+                    if following != nil { model.reopenFollowed = true } else if let p = planned { model.tripTo = p.to }
+                    model.showTrip = true
+                } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: following != nil ? "location.north.line.fill" : "point.topleft.down.to.point.bottomright.curvepath.fill")
+                            .foregroundStyle(Color.accentColor)
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text(String(localized: "Trip to \(following?.trip.legs.last?.to.name ?? planned?.to.name ?? "")"))
+                                .font(.scaled(13, .semibold)).lineLimit(1)
+                            Text(following.map { String(localized: "Following · step \(min($0.step + 1, $0.trip.legs.count)) of \($0.trip.legs.count)") }
+                                 ?? String(localized: "Planned \(planned!.at.formatted(date: .omitted, time: .shortened)) · tap to see it again"))
+                                .font(.scaled(11)).foregroundStyle(.secondary).lineLimit(1)
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                if following == nil {
+                    Button { withAnimation(.snappy) { model.activeTrip = nil } } label: {
+                        Image(systemName: "xmark").font(.scaled(11, .semibold)).foregroundStyle(.secondary).frame(width: 28, height: 28)
+                    }
+                    .buttonStyle(.plain).accessibilityLabel(Text("Forget this trip"))
+                }
+            }
+            .padding(.leading, 12).padding(.trailing, 6).padding(.vertical, 6)
+            .glass(Capsule())
+            .transition(.opacity.combined(with: .move(edge: .top)))
+        }
+    }
+}

@@ -743,3 +743,11 @@
 "Leave in 10 min" = "Φύγε σε 10 λεπ.";
 "for the last %@ today (leave by %@)." = "για το τελευταίο %@ σήμερα (φύγε έως τις %@).";
 "It will likely leave before you get there. Take the %@ instead: it comes about %lld min after you arrive and makes the same ride." = "Μάλλον θα φύγει πριν φτάσεις. Πάρε το %@: έρχεται περίπου %lld λεπ. αφού φτάσεις και κάνει την ίδια διαδρομή.";
+"Reminder set for %@" = "Υπενθύμιση στις %@";
+"Notifications are off for BusMakro" = "Οι ειδοποιήσεις είναι κλειστές για το BusMakro";
+"Trip to %@" = "Διαδρομή προς %@";
+"Following · step %lld of %lld" = "Σε εξέλιξη · βήμα %lld από %lld";
+"Planned %@ · tap to see it again" = "Σχεδιάστηκε %@ · πάτα για να τη δεις ξανά";
+"Forget this trip" = "Ξέχασε αυτή τη διαδρομή";
+"I'm on a bus" = "Είμαι σε λεωφορείο";
+"Plan from it: stay on, then change" = "Σχεδίασε από αυτό: μείνε μέσα, μετά άλλαξε";

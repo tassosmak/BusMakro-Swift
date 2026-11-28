@@ -243,6 +243,7 @@ struct ContentView: View {
                             usual: Commutes.now().map { (Names.place($0.stop.name, nil), $0.time) },
                             onUsual: { if let c = Commutes.now() { model.open(c.stop) } })
             }
+            if case .home = model.screen, !model.searchActive { ActiveTripPill(model: model) }
         }
         .animation(.spring(response: 0.32, dampingFraction: 1), value: showResults)
         .animation(.spring(response: 0.32, dampingFraction: 1), value: model.badgeAlerts.count)

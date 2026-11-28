@@ -237,7 +237,14 @@ struct TripView: View {
             // on a bus: the trip starts from it (stay on, then change), not from where you are on the road
             let here: TripEnd = model.currentBus.map { .bus(line: $0.line, id: $0.bus) } ?? .here
             if from == .here { from = here }
-            if let t = model.pendingTrip { use(t); model.pendingTrip = nil }
+            if model.reopenFollowed, let f = model.followed {
+                // from the home pill while following: the trip's map, where you are on it
+                model.reopenFollowed = false
+                leaving = f.leaving
+                if let end = f.trip.legs.last?.to { to = .place(end) }
+                trips = [f.trip]
+                mapTrip = f.trip
+            } else if let t = model.pendingTrip { use(t); model.pendingTrip = nil }
             else if let t = model.tripTo { from = here; to = .place(t); model.tripTo = nil; Task { await plan() } }
             else if to == nil { editing = .to }
         }
@@ -570,6 +577,7 @@ struct TripView: View {
         }
         guard gen == planGen else { return }
         model.rememberTrip(from: { if case .place(let p) = from { return p }; return nil }(), to: b)
+        model.activeTrip = (b, Date())  // the home screen's pill back to it
         trips = Array(rough.prefix(5))
         // the live waits for all of them, then the 5 fastest: a trip that looked slow on a typical wait
         // but has its bus right there was dropped before its live time was ever asked
@@ -600,14 +608,24 @@ struct TripView: View {
 
 /// Last ride home: a notification 10 minutes before you have to leave for the day's last bus.
 enum LastRide {
-    static func remind(_ last: TripPlanner.Trip.Last) {
+    enum Result { case set, denied }
+
+    /// Schedules it (asking for notifications first if they haven't been allowed yet: without that the
+    /// button did nothing you could see).
+    static func remind(_ last: TripPlanner.Trip.Last) async -> Result {
+        let center = UNUserNotificationCenter.current()
+        let s = await center.notificationSettings()
+        if s.authorizationStatus == .notDetermined {
+            guard (try? await center.requestAuthorization(options: [.alert, .sound])) == true else { return .denied }
+        } else if s.authorizationStatus == .denied { return .denied }
         let c = UNMutableNotificationContent()
         c.title = String(localized: "Leave in 10 min")
         c.body = String(localized: "for the last \(last.line) today (leave by \(last.leaveBy.formatted(date: .omitted, time: .shortened))).")
         c.sound = .default; c.interruptionLevel = .timeSensitive
         let at = max(5, last.leaveBy.timeIntervalSinceNow - 600)
-        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "last-ride", content: c,
-                                                                     trigger: UNTimeIntervalNotificationTrigger(timeInterval: at, repeats: false)))
+        try? await center.add(UNNotificationRequest(identifier: "last-ride", content: c,
+                                                    trigger: UNTimeIntervalNotificationTrigger(timeInterval: at, repeats: false)))
+        return .set
     }
 }
 
@@ -622,6 +640,7 @@ struct TripCard: View {
     var onMap: (() -> Void)? = nil
     let onTap: () -> Void
     let onOpen: (TripPlanner.Leg) -> Void
+    @State private var reminder: LastRide.Result?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -680,8 +699,16 @@ struct TripCard: View {
                         .font(.scaled(12, .semibold)).foregroundStyle(.secondary).padding(.vertical, 4)
                     }
                     if let last = trip.last, last.leaveBy.timeIntervalSinceNow > 11 * 60 {
-                        Button { LastRide.remind(last) } label: {
-                            Label("Remind me 10 min before", systemImage: "bell").font(.scaled(13, .semibold))
+                        Button {
+                            Task {
+                                reminder = await LastRide.remind(last)
+                            }
+                        } label: {
+                            Label(reminder == .set ? String(localized: "Reminder set for \(last.leaveBy.addingTimeInterval(-600).formatted(date: .omitted, time: .shortened))")
+                                  : reminder == .denied ? String(localized: "Notifications are off for BusMakro")
+                                  : String(localized: "Remind me 10 min before"),
+                                  systemImage: reminder == .set ? "bell.badge.fill" : reminder == .denied ? "bell.slash" : "bell")
+                                .font(.scaled(13, .semibold)).contentTransition(.symbolEffect(.replace))
                                 .frame(maxWidth: .infinity, minHeight: 40)
                                 .background(Color.accentColor.opacity(0.14), in: RoundedRectangle(cornerRadius: Style.controlRadius, style: .continuous))
                         }
@@ -830,6 +857,9 @@ struct PlaceSearch: View {
     private var text: String { external?.wrappedValue ?? ownText }
     @State private var completer = PlaceCompleter()
     @FocusState private var focused: Bool
+    /// "I'm on a bus": the buses around you, to say which one.
+    @State private var pickingBus = false
+    @State private var nearBuses: [NearBus]?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -849,6 +879,36 @@ struct PlaceSearch: View {
                     // on a bus: plan from it (stay on, then change)
                     if let b = model.currentBus {
                         row("bus.fill", String(localized: "On the \(b.line)"), String(localized: "From the bus you're on"), tint: .orange) { onPick(.bus(line: b.line, id: b.bus)) }
+                    } else {
+                        // not detected (yet): say which bus you're on, from the ones around you
+                        row("bus.fill", String(localized: "I'm on a bus"), String(localized: "Plan from it: stay on, then change"), tint: .orange) {
+                            withAnimation(.snappy) { pickingBus.toggle() }
+                            if pickingBus, nearBuses == nil { Task { nearBuses = await model.nearestBuses() } }
+                        }
+                        if pickingBus {
+                            if let buses = nearBuses {
+                                if buses.isEmpty {
+                                    Text(model.userLocation == nil ? "Turn on location to find the bus you're on." : "No buses near you right now.")
+                                        .font(.scaled(12)).foregroundStyle(.secondary)
+                                }
+                                ForEach(buses.prefix(6)) { b in
+                                    Button { onPick(.bus(line: b.line, id: b.bus)) } label: {
+                                        HStack(spacing: 12) {
+                                            LineBadge(line: b.line)
+                                            VStack(alignment: .leading, spacing: 2) {
+                                                Text(b.to ?? String(localized: "Bus \(b.bus)")).foregroundStyle(.primary).lineLimit(2)
+                                                Text(b.metres < 80 ? String(localized: "Here with you") : String(localized: "\(Int(b.metres.rounded())) m away"))
+                                                    .font(.scaled(12)).foregroundStyle(.secondary)
+                                            }
+                                        }
+                                        .padding(.leading, 28)
+                                    }
+                                    .tint(.primary)
+                                }
+                            } else {
+                                HStack { Spacer(); ProgressView(); Spacer() }
+                            }
+                        }
                     }
                 }
                 if text.isEmpty, model.pickingPlace == nil {
