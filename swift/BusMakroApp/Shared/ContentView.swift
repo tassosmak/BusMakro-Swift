@@ -95,7 +95,8 @@ struct ContentView: View {
             #endif
             if let link = links.pending { links.pending = nil; Task { await model.follow(link) } }  // launched from a quick action
             #if DEBUG
-            if CommandLine.arguments.contains("-testLiveActivity") { DebugView.testActivity() }  // the simulator, without tapping through Debug
+            if CommandLine.arguments.contains("-testLiveActivity") { DebugView.testActivity() }
+            if CommandLine.arguments.contains("-testTripActivity") { TripLive.test() }  // the simulator, without tapping through Debug
             #endif
             model.warmCache()  // favourites and usual stops kept on the phone (once a day, in the background)
             await model.start()

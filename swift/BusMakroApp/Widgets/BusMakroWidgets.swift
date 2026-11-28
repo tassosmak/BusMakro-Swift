@@ -242,8 +242,9 @@ private struct LineBadge: View {
     }
 }
 
-/// A followed trip on the Lock Screen and in the Dynamic Island: the step you're on, in words,
-/// with the ride's line, the stops left, and when you'll get there.
+/// A followed trip on the Lock Screen and in the Dynamic Island, in the app's look (as the bus alert's):
+/// the step's badge (the ride's line in its colour, or a walk), the step in words, when you get there,
+/// and a bar of the steps.
 struct TripLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: TripActivityAttributes.self) { ctx in
@@ -253,65 +254,58 @@ struct TripLiveActivity: Widget {
         } dynamicIsland: { ctx in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    TripStepIcon(state: ctx.state).padding(.leading, 4)
+                    StepBadge(state: ctx.state, small: true).padding(.leading, 6).padding(.top, 4)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
-                    VStack(alignment: .trailing, spacing: 0) {
-                        Text(ctx.attributes.arrive, style: .time).font(.system(size: 17, weight: .bold, design: .rounded))
-                        Text("arrive").font(.caption2).foregroundStyle(.secondary)
-                    }
-                    .padding(.trailing, 4)
+                    TripTrailing(state: ctx.state, arrive: ctx.attributes.arrive, size: 22, onIsland: true)
+                        .padding(.trailing, 6).padding(.top, 2)
                 }
                 DynamicIslandExpandedRegion(.bottom) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(ctx.state.headline).font(.headline).lineLimit(1)
-                        HStack {
-                            Text(ctx.state.detail).font(.caption.weight(.semibold)).foregroundStyle(.secondary).lineLimit(1)
-                            Spacer()
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(ctx.state.headline).font(.system(size: 15, weight: .semibold)).foregroundStyle(.white).lineLimit(1)
+                        HStack(spacing: 8) {
+                            Text(ctx.state.detail).font(.system(size: 12, weight: .medium)).foregroundStyle(.secondary).lineLimit(1)
+                            Spacer(minLength: 8)
                             TripProgress(step: ctx.state.step, steps: ctx.attributes.steps, done: ctx.state.done)
                         }
                     }
+                    .padding(.horizontal, 6).padding(.bottom, 4)
                 }
             } compactLeading: {
-                HStack(spacing: 3) {
-                    Image(systemName: ctx.state.symbol).foregroundStyle(ctx.state.color.isEmpty ? Color.cyan : Color(tripHex: ctx.state.color))
-                    if !ctx.state.line.isEmpty { Text(ctx.state.line).font(.system(size: 14, weight: .bold, design: .rounded)) }
-                }
+                StepBadge(state: ctx.state, small: true)
             } compactTrailing: {
-                if let left = ctx.state.stopsLeft {
-                    Text(left == 0 ? "Now" : "\(left)").font(.system(size: 14, weight: .bold, design: .rounded))
-                        .foregroundStyle(left <= 1 ? .orange : .primary)
-                } else {
-                    Text(ctx.attributes.arrive, style: .time).font(.system(size: 13, weight: .semibold, design: .rounded)).frame(maxWidth: 56)
-                }
+                TripTrailing(state: ctx.state, arrive: ctx.attributes.arrive, size: 15, onIsland: true, short: true).frame(maxWidth: 64)
             } minimal: {
-                Image(systemName: ctx.state.symbol)
+                StepBadge(state: ctx.state, small: true, iconOnly: true)
             }
             .widgetURL(URL(string: "busmakro://plan"))
         }
     }
 }
 
+/// The trip's card: the step's badge and the step in words on the left, the stops left (a ride) or the
+/// arrival time big on the right, and below the bar of steps and where you're going.
 private struct TripLockScreen: View {
     let ctx: ActivityViewContext<TripActivityAttributes>
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 12) {
-                TripStepIcon(state: ctx.state)
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .center, spacing: 12) {
+                StepBadge(state: ctx.state)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(ctx.state.headline).font(.headline).lineLimit(2)
-                    Text(ctx.state.detail).font(.subheadline.weight(.semibold))
-                        .foregroundStyle(ctx.state.stopsLeft.map { $0 <= 1 } ?? false ? Color.orange : .secondary).lineLimit(1)
+                    Text(ctx.state.headline).font(.system(size: 16, weight: .semibold)).lineLimit(2)
+                    Text(ctx.state.detail).font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(ctx.state.stopsLeft.map { $0 <= 1 } ?? false ? BusLiveActivity.act : .secondary).lineLimit(1)
                 }
-                Spacer(minLength: 0)
+                Spacer(minLength: 8)
+                TripTrailing(state: ctx.state, arrive: ctx.attributes.arrive, size: 30)
             }
-            HStack {
+            HStack(spacing: 10) {
                 TripProgress(step: ctx.state.step, steps: ctx.attributes.steps, done: ctx.state.done)
-                Spacer()
+                Spacer(minLength: 8)
                 Label {
                     (Text(ctx.attributes.destination) + Text(" · ") + Text(ctx.attributes.arrive, style: .time)).lineLimit(1)
-                } icon: { Image(systemName: "flag.checkered") }
-                .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                } icon: { Image(systemName: "mappin") }
+                .font(.system(size: 12, weight: .medium)).foregroundStyle(.secondary)
             }
         }
         .padding(16)
@@ -319,31 +313,64 @@ private struct TripLockScreen: View {
     }
 }
 
-private struct TripStepIcon: View {
+/// A ride: its line as the app's badge, in the line's colour (blue for a bus, the metro line's own);
+/// a walk: the walker on a grey tile; there: a green flag.
+private struct StepBadge: View {
     let state: TripActivityAttributes.ContentState
+    var small = false
+    var iconOnly = false
     @Environment(\.widgetRenderingMode) private var mode
     var body: some View {
-        let tint = state.done ? Color.red : state.color.isEmpty ? Color.cyan : Color(tripHex: state.color)
-        let shape = RoundedRectangle(cornerRadius: 10)
-        VStack(spacing: 1) {
-            Image(systemName: state.symbol).font(.system(size: 17, weight: .bold))
-            if !state.line.isEmpty { Text(state.line).font(.system(size: 11, weight: .heavy, design: .rounded)) }
+        let tint = state.done ? BusLiveActivity.live.island : state.line.isEmpty ? Color.gray.opacity(0.5)
+            : state.color.isEmpty ? Color(red: 0.0, green: 0.36, blue: 0.85) : Color(tripHex: state.color)
+        let shape = RoundedRectangle(cornerRadius: small ? 6 : 8, style: .continuous)
+        Group {
+            if state.done { Image(systemName: "flag.checkered").font(.system(size: small ? 11 : 14, weight: .semibold)) }
+            else if state.line.isEmpty || iconOnly { Image(systemName: state.symbol).font(.system(size: small ? 11 : 15, weight: .semibold)) }
+            else { Text(state.line).font(.system(size: small ? 13 : 15, weight: .semibold, design: .rounded)) }
         }
-        .frame(width: 46, height: 46)
+        .frame(minWidth: small ? (iconOnly ? 20 : 30) : 46).frame(height: small ? 20 : 28).padding(.horizontal, small ? 3 : 4)
         .foregroundStyle(mode == .fullColor ? Color.white : .primary)
         .background(mode == .fullColor ? tint : .clear, in: shape)
         .overlay(shape.strokeBorder(mode == .fullColor ? Color.clear : .primary, lineWidth: 1.5))
     }
 }
 
-/// One dot a step: done, now (long), to come.
+/// On a ride: the stops still to go, big ("3 stops", orange in the last); otherwise when you arrive.
+private struct TripTrailing: View {
+    let state: TripActivityAttributes.ContentState
+    let arrive: Date
+    let size: CGFloat
+    var onIsland = false
+    /// The compact island: just the number, or the time.
+    var short = false
+    var body: some View {
+        if let left = state.stopsLeft, !state.done {
+            let tint = left <= 1 ? BusLiveActivity.act : BusLiveActivity.live
+            VStack(alignment: .trailing, spacing: 0) {
+                (Text(left == 0 ? String(localized: "Now") : "\(left)").font(.system(size: size, weight: .semibold, design: .rounded)).monospacedDigit()
+                 + Text(short || left == 0 ? "" : left == 1 ? String(localized: " stop") : String(localized: " stops"))
+                    .font(.system(size: size * 0.5, weight: .semibold, design: .rounded)))
+                    .foregroundStyle(onIsland ? tint.island : tint)
+            }
+        } else {
+            VStack(alignment: .trailing, spacing: 0) {
+                Text(arrive, style: .time).font(.system(size: short ? 13 : size * 0.7, weight: .semibold, design: .rounded))
+                    .foregroundStyle(onIsland ? Color.white : .primary)
+                if !short { Text("arrive").font(.system(size: 11, weight: .medium)).foregroundStyle(.secondary) }
+            }
+        }
+    }
+}
+
+/// One mark a step: done green, now long, to come grey.
 private struct TripProgress: View {
     let step: Int, steps: Int, done: Bool
     var body: some View {
         HStack(spacing: 4) {
             ForEach(0..<max(1, steps), id: \.self) { i in
-                Capsule().fill(done || i < step ? Color.green : i == step ? Color.primary : Color.secondary.opacity(0.4))
-                    .frame(width: i == step && !done ? 16 : 7, height: 7)
+                Capsule().fill(done || i < step ? BusLiveActivity.live : i == step ? Color.primary : Color.secondary.opacity(0.35))
+                    .frame(width: i == step && !done ? 18 : 6, height: 6)
             }
         }
         .accessibilityLabel(Text("Step \(min(step + 1, steps)) of \(steps)"))

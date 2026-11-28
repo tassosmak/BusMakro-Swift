@@ -247,6 +247,16 @@ enum TripLive {
     private static var activity: Activity<TripActivityAttributes>?
     #endif
 
+    #if DEBUG
+    /// A made-up trip on the Lock Screen (Debug): riding the 040, 3 stops to go, then a walk.
+    static func test() {
+        let attrs = TripActivityAttributes(destination: "Fix", steps: 3, arrive: Date().addingTimeInterval(14 * 60))
+        var st = TripActivityAttributes.ContentState(step: 1, symbol: "bus.fill", headline: "Get off at Fix", detail: "From Syntagma · then 4 min on foot")
+        st.line = "040"; st.stopsLeft = 3
+        activity = try? Activity.request(attributes: attrs, content: ActivityContent(state: st, staleDate: nil))
+    }
+    #endif
+
     static func start(_ f: FollowedTrip) {
         #if os(iOS)
         for a in Activity<TripActivityAttributes>.activities { Task { await a.end(nil, dismissalPolicy: .immediate) } }
