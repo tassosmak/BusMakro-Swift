@@ -70,7 +70,9 @@ final class Model: NSObject, CLLocationManagerDelegate {
         didSet { if let ix = stopIndex { stops = stops.filter { !(ix.stops[$0.id]?.lines.isEmpty ?? true) } } }
     }
     var alerts: [ServiceAlert] = []
-    var watches: [String: BusWatch] = [:] { didSet { SavedWatches.save(watches) } }  // kept, so an alert outlives iOS closing the app
+    /// Kept, so an alert outlives iOS closing the app: saved when alerts come or go or change what they
+    /// are (not on every reading's position and road: that rewrote them several times a tick).
+    var watches: [String: BusWatch] = [:] { didSet { if SavedWatches.differ(oldValue, watches) { SavedWatches.save(watches) } } }
     var showWelcome = !UserDefaults.standard.bool(forKey: "onboarded")
     var showWhatsNew = WhatsNew.shouldShow(onboarded: UserDefaults.standard.bool(forKey: "onboarded"))
     var showSettings = false
@@ -91,7 +93,9 @@ final class Model: NSObject, CLLocationManagerDelegate {
     var followed: FollowedTrip?
     /// The last trip planned (where to, when): shown as a pill on the home screen for a while, so a
     /// closed planner is a tap away again.
-    var activeTrip: (to: TripPlanner.Place, at: Date)?
+    var activeTrip: (from: TripEnd, to: TripPlanner.Place, at: Date)?
+    /// Where the planner starts from when it opens with `tripTo` (nil: where you are).
+    var tripFrom: TripEnd?
     /// The planner opens straight onto the followed trip's map (the home pill, while following).
     var reopenFollowed = false
     @ObservationIgnored var followTask: Task<Void, Never>?

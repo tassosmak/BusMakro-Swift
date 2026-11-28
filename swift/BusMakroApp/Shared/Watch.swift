@@ -61,9 +61,16 @@ struct BusWatch: Hashable, Codable {
 /// set in the last 90 minutes (a bus doesn't take longer) are picked up again, with their Live Activity.
 enum SavedWatches {
     static let key = "busWatches"
+    /// What's worth keeping changed: which alerts there are, what kind, where to, and what went out.
+    static func differ(_ a: [String: BusWatch], _ b: [String: BusWatch]) -> Bool {
+        func key(_ w: BusWatch) -> String { "\(w.kind)|\(w.stop)|\(w.stops)|\(w.notified)|\(w.atStopSent)|\(w.leaveSent)|\(w.dropStop ?? "")|\(w.minutes ?? -1)" }
+        return a.count != b.count || a.contains { k, w in b[k].map(key) != key(w) }
+    }
+
     static func save(_ w: [String: BusWatch]) {
         // following a bus on the map is just for that look: not kept
-        let kept = w.filter { $0.value.kind != .follow }
+        // (the map's road and the bus's position are drawn again from the next reading)
+        let kept = w.filter { $0.value.kind != .follow }.mapValues { var x = $0; x.road = nil; x.busLat = nil; x.busLon = nil; return x }
         if kept.isEmpty { UserDefaults.standard.removeObject(forKey: key); return }
         if let d = try? JSONEncoder().encode(kept) { UserDefaults.standard.set(d, forKey: key) }
     }
@@ -89,6 +96,7 @@ extension Model {
     /// Following a bus on a line: its Live Activity counts down the stops to the selected stop
     /// (unless an alert or a ride already shows one). Called when `pinned` changes.
     func followChanged(from old: String?, to new: String?) {
+        lineScreen.pinMisses = 0  // a new bus starts with a clean count
         if let old, old != new, watches[old]?.kind == .follow { watches[old] = nil; LiveBus.end(old) }
         guard let bus = new, watches[bus] == nil, case .line(let line, _) = screen, let stop = lineScreen.stop else { return }
         watches[bus] = BusWatch(line: line, stop: stop, stopName: Names.place(lineScreen.detail?.stops[stop]?.name ?? stop, ""), stops: 0, kind: .follow, notified: true)
@@ -157,11 +165,11 @@ extension Model {
         if let name { AccessibilityNotification.Announcement(String(localized: "Tracking it to \(name) once you're on")).post() }
     }
 
-    /// Minutes on foot from you to a stop (streets aren't straight: ×1.3, at 80 m a minute); nil
+    /// Minutes on foot from you to a stop (streets aren't straight: ×1.3, at your walking pace); nil
     /// without a fix, under 2 minutes (you're there) or over an hour (you're not walking it).
     func walkMinutes(to s: LineDetail.StopInfo?) -> Int? {
         guard let s, let u = userLocation else { return nil }
-        let m = Int((Geo.distance(u.latitude, u.longitude, s.lat, s.lon) * 1.3 / 80).rounded())
+        let m = Int((Geo.distance(u.latitude, u.longitude, s.lat, s.lon) * 1.3 / TripPlanner.walkPerMinute).rounded())  // your pace (Settings)
         return (2...60).contains(m) ? m : nil
     }
 

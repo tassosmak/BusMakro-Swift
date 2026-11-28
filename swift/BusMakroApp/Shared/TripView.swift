@@ -27,9 +27,9 @@ extension Model {
     }
 
     /// 8 pm to 3 am in Athens: when the last bus starts to matter.
-    nonisolated static var evening: Bool {
+    nonisolated static func evening(at when: Date = Date()) -> Bool {
         var cal = Calendar(identifier: .gregorian); cal.timeZone = OASAClient.athens
-        let h = cal.component(.hour, from: Date())
+        let h = cal.component(.hour, from: when)
         return h >= 20 || h < 3
     }
 
@@ -64,7 +64,11 @@ extension Model {
                             let isFirstRide = !trip.legs[..<i].contains { $0.mode != .walk }
                             if runOrWait, isFirstRide, ahead == 0, elapsed > 0, let planner,
                                let soon = own?.arrivalsMinutes.first(where: { $0 < elapsed }) {
-                                if Double(elapsed) * 0.6 <= Double(soon) { trip.legs[i].run = soon }  // running: about 1.6× the pace
+                                if Double(elapsed) * 0.6 <= Double(soon) {
+                                    // running: about 1.6× the pace; the card's times are for this bus (no wait), not the next
+                                    trip.legs[i].run = soon
+                                    best = elapsed
+                                }
                                 else if let start = trip.legs.first?.from,
                                         let c = planner.intercept(line: leg.line, at: leg.from.id, busMinutes: soon, from: start, towards: leg.to.id) {
                                     trip.legs[i].catchAt = .init(stop: c.stop, walk: c.walk, bus: c.bus)
@@ -73,9 +77,10 @@ extension Model {
                             // Last ride home: in the evening, the last bus of the first ride today
                             var offlineOwn: StopLine?
                             if lastRide, own == nil { offlineOwn = (try? await OASAClient().stopLines(stopID: leg.from.id, live: false))?.first(where: { $0.line == leg.line }) }
-                            if lastRide, isFirstRide, City.current.isAthens, Self.evening,
+                            if lastRide, isFirstRide, City.current.isAthens, Self.evening(at: leaving),
+                               Calendar.current.isDate(leaving, inSameDayAs: Date()) || leaving.timeIntervalSinceNow < 4 * 3600,
                                let l = own ?? offlineOwn,
-                               let lastAt = await OASAClient().lastArrival(l, stopID: leg.from.id) {
+                               let lastAt = await OASAClient().lastArrival(l, stopID: leg.from.id, now: leaving) {
                                 trip.last = .init(line: leg.line, leaveBy: lastAt.addingTimeInterval(-Double(elapsed - ahead) * 60))
                             }
                             if let m = best {
@@ -245,7 +250,7 @@ struct TripView: View {
                 trips = [f.trip]
                 mapTrip = f.trip
             } else if let t = model.pendingTrip { use(t); model.pendingTrip = nil }
-            else if let t = model.tripTo { from = here; to = .place(t); model.tripTo = nil; Task { await plan() } }
+            else if let t = model.tripTo { from = model.tripFrom ?? here; to = .place(t); model.tripTo = nil; model.tripFrom = nil; Task { await plan() } }
             else if to == nil { editing = .to }
         }
         .onDisappear { model.pickingPlace = nil }
@@ -577,7 +582,7 @@ struct TripView: View {
         }
         guard gen == planGen else { return }
         model.rememberTrip(from: { if case .place(let p) = from { return p }; return nil }(), to: b)
-        model.activeTrip = (b, Date())  // the home screen's pill back to it
+        model.activeTrip = (from, b, Date())  // the home screen's pill back to it
         trips = Array(rough.prefix(5))
         // the live waits for all of them, then the 5 fastest: a trip that looked slow on a typical wait
         // but has its bus right there was dropped before its live time was ever asked

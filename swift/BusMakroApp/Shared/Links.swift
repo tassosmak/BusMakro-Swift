@@ -35,7 +35,8 @@ enum AppLink: Equatable {
         // only, short, so a crafted link can't point a request elsewhere ("../", "?", "%2F")
         func safe(_ s: String?) -> Bool {
             guard let s else { return true }
-            return s.count <= 24 && s.unicodeScalars.allSatisfy { CharacterSet.alphanumerics.contains($0) || $0 == "-" || $0 == "_" }
+            // (and "." or ":" that other cities' ids may have, never "..")
+            return s.count <= 24 && !s.contains("..") && s.unicodeScalars.allSatisfy { CharacterSet.alphanumerics.contains($0) || "-_.:".unicodeScalars.contains($0) }
         }
         let arg0 = url.pathComponents.dropFirst().first
         guard safe(q("line")), safe(q("stop")), safe(q("bus")), url.scheme != "busmakro" || safe(arg0) else { return nil }
@@ -61,6 +62,7 @@ enum AppLink: Equatable {
         case "line" where !arg.isEmpty:
             self = q("stop") != nil || q("bus") != nil ? .bus(line: arg, stop: q("stop"), bus: q("bus")) : .line(arg)
         case "station" where !arg.isEmpty: self = .station(arg)
+        case "watched" where !arg.isEmpty: self = .watched(arg)
         case "search": self = .search
         case "favourites": self = .favourites
         case "nearby": self = .nearby
@@ -80,7 +82,7 @@ enum AppLink: Equatable {
         switch self {
         case .stop(let id): URL(string: "busmakro://stop/\(id)")!
         case .line(let id): URL(string: "busmakro://line/\(id)")!
-        case .watched(let bus): URL(string: "busmakro://line/?bus=\(bus)")!
+        case .watched(let bus): URL(string: "busmakro://watched/\(bus)")!
         case .bus(let line, let stop, let bus, let stopName):
             {
                 var c = URLComponents(); c.scheme = "https"; c.host = Self.shareHost; c.path = "/b/"
@@ -207,6 +209,12 @@ extension Model {
             if let stopID {
                 for _ in 0..<40 where knownStop(stopID) == nil { try? await Task.sleep(for: .milliseconds(250)) }
                 stop = knownStop(stopID)
+            }
+            // the line is open already with that bus on it: just follow it (opening it again unpinned
+            // the bus, which ended its follow and Live Activity and started them anew)
+            if case .line(let open, _) = screen, open == line, let bus, lineScreen.vehicles.contains(where: { $0.id == bus }) {
+                if pinned != bus { pinned = bus }
+                return
             }
             openLine(line, at: stop)
             // follow the bus as soon as the line has loaded it (it may have finished its trip by now)

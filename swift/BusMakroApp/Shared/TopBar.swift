@@ -238,10 +238,15 @@ struct ActiveTripPill: View {
     var body: some View {
         let following = model.followed
         let planned = model.activeTrip.flatMap { Date().timeIntervalSince($0.at) < 45 * 60 ? $0 : nil }
+        // a minute's tick, so it goes away by itself 45 minutes after you planned it
+        TimelineView(.everyMinute) { _ in pill(following: following, planned: model.activeTrip.flatMap { Date().timeIntervalSince($0.at) < 45 * 60 ? $0 : nil }) }
+    }
+
+    @ViewBuilder private func pill(following: FollowedTrip?, planned: (from: TripEnd, to: TripPlanner.Place, at: Date)?) -> some View {
         if following != nil || planned != nil {
             HStack(spacing: 10) {
                 Button {
-                    if following != nil { model.reopenFollowed = true } else if let p = planned { model.tripTo = p.to }
+                    if following != nil { model.reopenFollowed = true } else if let p = planned { model.tripFrom = p.from; model.tripTo = p.to }
                     model.showTrip = true
                 } label: {
                     HStack(spacing: 8) {
