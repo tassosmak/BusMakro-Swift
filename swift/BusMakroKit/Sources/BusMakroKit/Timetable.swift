@@ -188,6 +188,24 @@ extension OASAClient {
         }
     }
 
+    /// The last timetabled bus of the day at a stop, over all of a line's variants (nil: none left, or unreadable).
+    public func lastArrival(_ l: StopLine, stopID: String, now: Date = Date()) async -> Date? {
+        let all = l.variants.isEmpty ? [l.lineCode: l.routeTypes] : l.variants.mapValues(\.routeTypes)
+        var best: Date?
+        for (code, types) in all where !code.isEmpty {
+            guard let sched = try? await dailySchedule(code: code, day: now) else { continue }
+            for (rc, type) in types {
+                guard let stops = try? await routeStops(routeCode: rc), let i = stops.firstIndex(where: { $0.0 == stopID }) else { continue }
+                var metres = 0.0
+                for k in 0..<i { metres += Geo.distance(stops[k].1, stops[k].2, stops[k + 1].1, stops[k + 1].2) }
+                guard let dep = (type == "2" ? sched.come : sched.go).last else { continue }
+                let arrive = dep.addingTimeInterval(metres / Self.pace)
+                if arrive > now, best.map({ arrive > $0 }) ?? true { best = arrive }
+            }
+        }
+        return best
+    }
+
     /// Departures left today over all of a line's variants.
     public func departuresLeft(_ l: StopLine, stopID: String, now: Date = Date()) async -> Int? {
         let all = l.variants.isEmpty ? [l.lineCode: l.routeTypes] : l.variants.mapValues(\.routeTypes)

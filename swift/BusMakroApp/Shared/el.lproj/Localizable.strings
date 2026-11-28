@@ -732,3 +732,14 @@
 "Relaxed" = "Χαλαρός";
 "Average" = "Κανονικός";
 "Brisk" = "Γρήγορος";
+"Or the first of: %@" = "Ή όποιο έρθει πρώτο: %@";
+"Run for the %@: it's at the stop in %lld min" = "Τρέξε για το %@: είναι στη στάση σε %lld λεπ.";
+"Too late for the %@ here: catch it at %@, a %lld min walk, there in %lld min" = "Δεν προλαβαίνεις το %@ εδώ: πρόλαβέ το στη στάση %@, %lld λεπ. με τα πόδια, φτάνει σε %lld λεπ.";
+"%lld min less waiting at the stop" = "%lld λεπ. λιγότερη αναμονή στη στάση";
+"Last %@ today: leave by %@" = "Τελευταίο %@ σήμερα: φύγε έως τις %@";
+"Leave at %@" = "Φύγε στις %@";
+"Run" = "Τρέξε";
+"Remind me 10 min before" = "Θύμισέ μου 10 λεπ. πριν";
+"Leave in 10 min" = "Φύγε σε 10 λεπ.";
+"for the last %@ today (leave by %@)." = "για το τελευταίο %@ σήμερα (φύγε έως τις %@).";
+"It will likely leave before you get there. Take the %@ instead: it comes about %lld min after you arrive and makes the same ride." = "Μάλλον θα φύγει πριν φτάσεις. Πάρε το %@: έρχεται περίπου %lld λεπ. αφού φτάσεις και κάνει την ίδια διαδρομή.";

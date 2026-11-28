@@ -35,6 +35,22 @@ public struct TripPlanner: Sendable {
         public let direction: String   // a train's direction ("0"/"1"), for its timetable
         /// The stops ridden through, boarding and alighting stops included (empty for walking).
         public var path: [Place] = []
+        /// Other lines that make the same ride (same boarding and alighting stop) and their next live
+        /// arrival in minutes: "take the first that comes" (Flow). The wait is the soonest of them all.
+        public var also: [Also] = []
+        public struct Also: Sendable, Hashable {
+            public let line: String; public let minutes: Int
+            public init(line: String, minutes: Int) { self.line = line; self.minutes = minutes }
+        }
+        /// Leaving now, the bus is due before you'd walk there: minutes until it's at the stop, when you'd
+        /// make it running (Run or wait).
+        public var run: Int?
+        /// …and when you wouldn't: a stop further along where you can still catch it (Intercept).
+        public var catchAt: Catch?
+        public struct Catch: Sendable, Hashable {
+            public let stop: Place; public let walk: Int; public let bus: Int
+            public init(stop: Place, walk: Int, bus: Int) { self.stop = stop; self.walk = walk; self.bus = bus }
+        }
     }
 
     public struct Trip: Sendable, Hashable, Identifiable {
@@ -43,6 +59,12 @@ public struct TripPlanner: Sendable {
         public var minutes: Int { legs.reduce(0) { $0 + $1.minutes + $1.wait } }
         public var walking: Int { legs.filter { $0.mode == .walk }.reduce(0) { $0 + $1.minutes } }
         public var rides: [Leg] { legs.filter { $0.mode != .walk } }
+        /// Late in the day: the last bus of the first ride and when to set off to catch it (Last ride home).
+        public var last: Last?
+        public struct Last: Sendable, Hashable {
+            public let line: String; public let leaveBy: Date
+            public init(line: String, leaveBy: Date) { self.line = line; self.leaveBy = leaveBy }
+        }
     }
 
     /// One way of one line, with the minutes from its first stop to each stop.
@@ -121,6 +143,36 @@ public struct TripPlanner: Sendable {
 
     /// A typical wait before boarding (replaced by the real one for the first ride).
     static func typicalWait(_ mode: Mode) -> Double { mode == .metro ? 3 : mode == .tram ? 5 : 7 }
+
+    /// The other bus lines that go from one stop to another, in that order (the same ride on another line).
+    public func sameRide(from a: String, to b: String, except line: String) -> [String] {
+        var out: Set<String> = []
+        for (p, i) in at[a] ?? [] {
+            let pat = patterns[p]
+            guard pat.mode == .bus, pat.line != line, let j = pat.stops[(i + 1)...].firstIndex(of: b) else { continue }
+            if j > i { out.insert(pat.line) }
+        }
+        return out.sorted()
+    }
+
+    /// A bus you'll miss at its stop, caught further along: the first stop ahead on its route that you can
+    /// walk to before it gets there (a minute to spare, at most 15 minutes on foot, within 10 stops).
+    /// `busMinutes`: when it reaches `stop`. Nil when there's none.
+    public func intercept(line: String, at stop: String, busMinutes: Int, from me: Place, towards to: String? = nil) -> (stop: Place, walk: Int, bus: Int)? {
+        for (p, i) in at[stop] ?? [] {
+            let pat = patterns[p]
+            guard pat.line == line, pat.mode == .bus else { continue }
+            // the way it goes: towards where you get off, when known
+            if let to, !pat.stops[i...].contains(to) { continue }
+            for k in (i + 1)..<min(pat.stops.count, i + 11) {
+                guard let s = places[pat.stops[k]] else { continue }
+                let bus = Double(busMinutes) + pat.cumulative[k] - pat.cumulative[i]
+                let walk = Self.walkMinutes(Geo.distance(me.lat, me.lon, s.lat, s.lon)).rounded(.up)
+                if walk <= 15, walk + 1 <= bus { return (s, Int(walk), Int(bus.rounded())) }
+            }
+        }
+        return nil
+    }
 
     /// You're on a bus already: its line and the stops still ahead of it, the next one first.
     public struct OnBus: Sendable, Hashable {

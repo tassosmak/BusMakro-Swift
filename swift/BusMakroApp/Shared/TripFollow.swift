@@ -171,12 +171,21 @@ extension Model {
             if let lines = try? await City.current.stopLines(leg.from.id), let l = lines.first(where: { $0.line == leg.line }),
                let first = l.arrivalsMinutes.first {
                 let after = l.arrivalsMinutes.first { Double($0) >= eta }
+                // transfer rescue: another line making the same ride, there after you are
+                let rescue: (line: String, minutes: Int)? = {
+                    guard Flags.on(.transferRescue), let planner else { return nil }
+                    let others = Set(planner.sameRide(from: leg.from.id, to: leg.to.id, except: leg.line))
+                    return lines.filter { others.contains($0.line) }
+                        .compactMap { o in o.arrivalsMinutes.first(where: { Double($0) >= eta }).map { (o.line, $0) } }
+                        .min { $0.1 < $1.1 }
+                }()
                 // the bus the plan counts on leaves before you can be there, and the next is a long wait
                 if Double(first) < eta - 1, (after.map { Double($0) - eta > 6 } ?? true) {
                     f.transferSent.insert(next)
                     let c = UNMutableNotificationContent()
                     c.title = String(localized: "Tight change for the \(leg.line)")
-                    c.body = after.map { String(localized: "It will likely leave before you get there; the next is about \(max(1, $0 - Int(eta))) min after you arrive.") }
+                    c.body = rescue.map { String(localized: "It will likely leave before you get there. Take the \($0.line) instead: it comes about \(max(1, $0.minutes - Int(eta))) min after you arrive and makes the same ride.") }
+                        ?? after.map { String(localized: "It will likely leave before you get there; the next is about \(max(1, $0 - Int(eta))) min after you arrive.") }
                         ?? String(localized: "It will likely leave before you get there, and no other one is on its way yet.")
                     c.sound = .default; c.interruptionLevel = .timeSensitive
                     post("trip-transfer-\(next)", c)

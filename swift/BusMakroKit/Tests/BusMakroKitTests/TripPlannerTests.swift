@@ -13,6 +13,35 @@ final class TripPlannerTests: XCTestCase {
         return TripPlanner(index: index, rail: nil)
     }
 
+    /// Two lines sharing the street: the same ride on the other one (Flow); a line that doesn't reach
+    /// the stop you get off at, or goes the other way, doesn't count.
+    func testSameRide() throws {
+        let lats = [37.9700, 37.9736, 37.9772, 37.9808]
+        var stops: [String: StopIndex.Entry] = [:]
+        for (i, lat) in lats.enumerated() {
+            stops["\(i + 1)"] = try JSONDecoder().decode(StopIndex.Entry.self, from: Data(#"{"name":"S\#(i + 1)","lat":\#(lat),"lon":23.72,"lines":["100","200","300"]}"#.utf8))
+        }
+        let index = StopIndex(stops: stops, routes: [
+            StopIndex.Route(line: "100", headsign: "S4", stops: ["1", "2", "3", "4"]),
+            StopIndex.Route(line: "200", headsign: "S4", stops: ["2", "3", "4"]),
+            StopIndex.Route(line: "300", headsign: "S1", stops: ["4", "3", "2", "1"]),
+        ])
+        let p = TripPlanner(index: index, rail: nil)
+        XCTAssertEqual(p.sameRide(from: "2", to: "4", except: "100"), ["200"])
+        XCTAssertEqual(p.sameRide(from: "1", to: "4", except: "100"), [])
+    }
+
+    /// Missed at the first stop: caught further along, at the first stop you can walk to in time.
+    func testIntercept() throws {
+        let p = try planner()
+        let me = TripPlanner.Place(name: "here", lat: 37.9736, lon: 23.7201)  // next to stop 2
+        // the bus is at stop 1 in 1 min (you're 400 m away): you can be at stop 2 before it
+        let c = p.intercept(line: "100", at: "1", busMinutes: 1, from: me)
+        XCTAssertEqual(c?.stop.id, "2")
+        XCTAssertNotNil(c.map { $0.walk + 1 <= $0.bus })
+        XCTAssertNil(p.intercept(line: "999", at: "1", busMinutes: 1, from: me))
+    }
+
     func testNoRideSlowerThanWalking() throws {
         let p = try planner()
         // 150 m away: walking wins, no bus trip may be offered

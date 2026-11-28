@@ -2,6 +2,7 @@ import BusMakroKit
 import CoreLocation
 import MapKit
 import SwiftUI
+import UserNotifications
 
 /// Plan a trip (☰ → Plan a Trip): from here (or anywhere) to a stop, station, address or place.
 /// Buses, trolleys, metro and tram, up to two changes; the first wait is the real next arrival.
@@ -22,11 +23,19 @@ extension Model {
     /// `leaving`: when you set off (now, or a time you chose). OASA predicts buses about an hour
     /// ahead: later than that a bus keeps its typical wait; trains follow their timetable any time.
     func refine(_ trips: [TripPlanner.Trip], leaving: Date = Date()) async -> [TripPlanner.Trip] {
-        await Self.refine(trips, leaving: leaving)
+        await Self.refine(trips, leaving: leaving, planner: planner)
+    }
+
+    /// 8 pm to 3 am in Athens: when the last bus starts to matter.
+    nonisolated static var evening: Bool {
+        var cal = Calendar(identifier: .gregorian); cal.timeZone = OASAClient.athens
+        let h = cal.component(.hour, from: Date())
+        return h >= 20 || h < 3
     }
 
     /// The same, without the app open (Siri, Shortcuts).
-    nonisolated static func refine(_ trips: [TripPlanner.Trip], leaving: Date = Date()) async -> [TripPlanner.Trip] {
+    nonisolated static func refine(_ trips: [TripPlanner.Trip], leaving: Date = Date(), planner: TripPlanner? = nil) async -> [TripPlanner.Trip] {
+        let flow = Flags.on(.tripFlow), runOrWait = Flags.on(.tripRunOrWait), lastRide = Flags.on(.lastRideHome)
         let ahead = max(0, Int(leaving.timeIntervalSinceNow / 60))  // minutes from now until you set off
         var out: [TripPlanner.Trip] = []
         await withTaskGroup(of: (Int, TripPlanner.Trip).self) { group in
@@ -39,8 +48,37 @@ extension Model {
                     for i in trip.legs.indices {
                         let leg = trip.legs[i]
                         if leg.mode == .bus {
-                            if let lines = try? await Model.stopLines(leg.from.id),
-                               let m = lines.first(where: { $0.line == leg.line })?.arrivalsMinutes.first(where: { $0 >= elapsed }) {
+                            let lines = try? await Model.stopLines(leg.from.id)
+                            let own = lines?.first(where: { $0.line == leg.line })
+                            var best = own?.arrivalsMinutes.first(where: { $0 >= elapsed })
+                            // Flow: the other lines making the same ride; the wait is the first that comes
+                            if flow, let planner, let lines {
+                                let others = Set(planner.sameRide(from: leg.from.id, to: leg.to.id, except: leg.line))
+                                let also = lines.filter { others.contains($0.line) }
+                                    .compactMap { l in l.arrivalsMinutes.first(where: { $0 >= elapsed }).map { TripPlanner.Leg.Also(line: l.line, minutes: $0 - elapsed) } }
+                                    .sorted { $0.minutes < $1.minutes }
+                                trip.legs[i].also = Array(also.prefix(3))
+                                if let a = also.first, best.map({ a.minutes + elapsed < $0 }) ?? true { best = a.minutes + elapsed }
+                            }
+                            // Run or wait: leaving now, the first ride's bus comes before you'd walk there
+                            let isFirstRide = !trip.legs[..<i].contains { $0.mode != .walk }
+                            if runOrWait, isFirstRide, ahead == 0, elapsed > 0, let planner,
+                               let soon = own?.arrivalsMinutes.first(where: { $0 < elapsed }) {
+                                if Double(elapsed) * 0.6 <= Double(soon) { trip.legs[i].run = soon }  // running: about 1.6× the pace
+                                else if let start = trip.legs.first?.from,
+                                        let c = planner.intercept(line: leg.line, at: leg.from.id, busMinutes: soon, from: start, towards: leg.to.id) {
+                                    trip.legs[i].catchAt = .init(stop: c.stop, walk: c.walk, bus: c.bus)
+                                }
+                            }
+                            // Last ride home: in the evening, the last bus of the first ride today
+                            var offlineOwn: StopLine?
+                            if lastRide, own == nil { offlineOwn = (try? await OASAClient().stopLines(stopID: leg.from.id, live: false))?.first(where: { $0.line == leg.line }) }
+                            if lastRide, isFirstRide, City.current.isAthens, Self.evening,
+                               let l = own ?? offlineOwn,
+                               let lastAt = await OASAClient().lastArrival(l, stopID: leg.from.id) {
+                                trip.last = .init(line: leg.line, leaveBy: lastAt.addingTimeInterval(-Double(elapsed - ahead) * 60))
+                            }
+                            if let m = best {
                                 trip.legs[i].wait = m - elapsed
                                 trip.legs[i].waitIsLive = true
                             } else if City.current.isAthens, let lines = try? await OASAClient().stopLines(stopID: leg.from.id, live: false),
@@ -537,7 +575,15 @@ struct TripView: View {
         // but has its bus right there was dropped before its live time was ever asked
         let refined = await model.refine(rough, leaving: leaving)
         guard gen == planGen else { return }
-        trips = Array(refined.prefix(5))
+        // Flow: trips that are the same ride on other lines (1 or 5, from the same stop to the same stop)
+        // are one card, "or the first of", not two
+        var seen: Set<String> = [], merged: [TripPlanner.Trip] = []
+        for t in refined {
+            let key = t.legs.map { $0.mode == .walk ? "w" : "\($0.mode)|\($0.from.id)>\($0.to.id)" }.joined(separator: ",")
+            if Flags.on(.tripFlow), !seen.insert(key).inserted { continue }
+            merged.append(t)
+        }
+        trips = Array(merged.prefix(5))
         plannedOffline = !model.online || NetHealth.weak
     }
 
@@ -549,6 +595,19 @@ struct TripView: View {
         } else {
             model.openStation(leg.from.id)
         }
+    }
+}
+
+/// Last ride home: a notification 10 minutes before you have to leave for the day's last bus.
+enum LastRide {
+    static func remind(_ last: TripPlanner.Trip.Last) {
+        let c = UNMutableNotificationContent()
+        c.title = String(localized: "Leave in 10 min")
+        c.body = String(localized: "for the last \(last.line) today (leave by \(last.leaveBy.formatted(date: .omitted, time: .shortened))).")
+        c.sound = .default; c.interruptionLevel = .timeSensitive
+        let at = max(5, last.leaveBy.timeIntervalSinceNow - 600)
+        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "last-ride", content: c,
+                                                                     trigger: UNTimeIntervalNotificationTrigger(timeInterval: at, repeats: false)))
     }
 }
 
@@ -588,6 +647,7 @@ struct TripCard: View {
                                 .accessibilityLabel(Text("Fare \(TripFare.text(f.euros)), \(f.what)"))
                         }
                     }
+                    extras
                     if let a = alerts.first {
                         Label {
                             Text(alerts.count == 1 ? a.title : String(localized: "\(alerts.count) service notices · tap to see"))
@@ -618,6 +678,14 @@ struct TripCard: View {
                             Text("\(TripFare.text(f.euros)) · \(f.what)")
                         } icon: { Image(systemName: "ticket") }
                         .font(.scaled(12, .semibold)).foregroundStyle(.secondary).padding(.vertical, 4)
+                    }
+                    if let last = trip.last, last.leaveBy.timeIntervalSinceNow > 11 * 60 {
+                        Button { LastRide.remind(last) } label: {
+                            Label("Remind me 10 min before", systemImage: "bell").font(.scaled(13, .semibold))
+                                .frame(maxWidth: .infinity, minHeight: 40)
+                                .background(Color.accentColor.opacity(0.14), in: RoundedRectangle(cornerRadius: Style.controlRadius, style: .continuous))
+                        }
+                        .buttonStyle(.plain).foregroundStyle(Color.accentColor).padding(.top, 6)
                     }
                     if let onMap {
                         Button(action: onMap) {
@@ -651,8 +719,46 @@ struct TripCard: View {
     /// When to set off: the first ride's wait, less nothing (you walk while the bus comes).
     private var leaveText: String {
         guard let i = trip.legs.firstIndex(where: { $0.mode != .walk }) else { return "" }
+        if trip.legs[i].run != nil { return String(localized: "Run") }
         let wait = trip.legs[i].wait
+        // smart departure: a long wait at the stop says when to set off (and arrive as the bus does)
+        if Flags.on(.tripSmartDeparture), trip.legs[i].waitIsLive, wait >= 5 {
+            return String(localized: "Leave at \(leaving.addingTimeInterval(Double(wait) * 60).formatted(date: .omitted, time: .shortened))")
+        }
         return wait <= 1 ? String(localized: "Leave now") : String(localized: "Leave in \(wait) min")
+    }
+
+    /// The trip's first ride, said more about: the other lines that make it (Flow), run for it or catch
+    /// it further on, how much waiting leaving later saves, the last bus home.
+    @ViewBuilder private var extras: some View {
+        if let i = trip.legs.firstIndex(where: { $0.mode != .walk }) {
+            let r = trip.legs[i]
+            VStack(alignment: .leading, spacing: 3) {
+                if !r.also.isEmpty {
+                    Label(String(localized: "Or the first of: \(r.also.map { "\($0.line) · \(String(localized: "\($0.minutes) min"))" }.joined(separator: ", "))"),
+                          systemImage: "arrow.triangle.branch")
+                        .foregroundStyle(.secondary)
+                }
+                if let run = r.run {
+                    Label(String(localized: "Run for the \(r.line): it's at the stop in \(max(1, run)) min"), systemImage: "figure.run")
+                        .foregroundStyle(Color.laterText)
+                } else if let c = r.catchAt {
+                    Label(String(localized: "Too late for the \(r.line) here: catch it at \(Names.place(c.stop.name, "")), a \(c.walk) min walk, there in \(c.bus) min"),
+                          systemImage: "arrow.turn.up.right")
+                        .foregroundStyle(Color.laterText)
+                }
+                if Flags.on(.tripSmartDeparture), r.waitIsLive, r.wait >= 5, r.run == nil {
+                    Label(String(localized: "\(r.wait) min less waiting at the stop"), systemImage: "house")
+                        .foregroundStyle(.secondary)
+                }
+                if let last = trip.last {
+                    Label(String(localized: "Last \(last.line) today: leave by \(last.leaveBy.formatted(date: .omitted, time: .shortened))"), systemImage: "moon.stars")
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .font(.scaled(11, .medium))
+            .fixedSize(horizontal: false, vertical: true)
+        }
     }
 
     private var chips: some View {

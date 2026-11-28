@@ -47,6 +47,7 @@ enum Flag: String, CaseIterable, Identifiable {
     case appleWatch
     case departureBoard
     case mapClusters
+    case tripFlow, tripRunOrWait, tripSmartDeparture, lastRideHome, transferRescue
 
     var id: String { rawValue }
 
@@ -64,6 +65,11 @@ enum Flag: String, CaseIterable, Identifiable {
         case .liquidGlass: "Liquid Glass"
         case .departureBoard: "Departure board look"
         case .mapClusters: "Stop clusters and pin sizes"
+        case .tripFlow: "Trips: any suitable bus"
+        case .tripRunOrWait: "Trips: run or wait, catch it further on"
+        case .tripSmartDeparture: "Trips: smart departure"
+        case .lastRideHome: "Trips: last ride home"
+        case .transferRescue: "Trips: transfer rescue"
         case .nativeTabBar: "Native tab bar"
         case .lastBus: "Last-bus warning"
         case .reportProblem: "Report a Problem"
@@ -132,6 +138,11 @@ enum Flag: String, CaseIterable, Identifiable {
         case .tripMap: "A planned trip's Show on the Map: walking routes along the streets, where to get on and off, the route ridden, and Look Around at each boarding stop."
         case .weekdayTabs: "The old timetable picker with all seven days (Mon … Sun). Off: days with the same timetable share one tab (Mon–Fri, Sat, Sun)."
         case .nativeTabBar: "Test: folded at home, the panel gives way to iOS's own tab bar (Nearby, Favourites), the Find My pill; a tab opens the panel again. Needs iOS 26."
+        case .tripFlow: "A ride other lines make too (same stops on and off): the card says 'or 830 in 6 min', and the wait is the first of them."
+        case .tripRunOrWait: "Leaving now and the bus comes before you'd walk there: 'Run for it' when you'd make it, else the stop further along where you can still catch it."
+        case .tripSmartDeparture: "A long wait at the first stop: leave at the time that gets you there as the bus comes ('10 min less waiting')."
+        case .lastRideHome: "In the evening: the last bus of the trip's first ride, when to leave for it, and a reminder 10 minutes before."
+        case .transferRescue: "Following a trip: the change will be missed, so it says which other line makes the same ride in time, or the next of the same."
         case .mapClusters: "Zoomed out, stops close together gather into a numbered bubble (a tap zooms in) and pins get smaller. Tune it in Debug → Map pins."
         case .departureBoard: "The identity try-out: live minutes in amber, condensed like the countdown signs at Athens stops, on dark ink panels over a muted map. Forces dark mode while on."
         case .liquidGlass: "iOS 26's Liquid Glass for the panel, search bar, buttons and side menu, instead of the frosted material. It flashed dark during the panel animation on iOS 26.0, so check that. Needs iOS 26."
@@ -141,7 +152,8 @@ enum Flag: String, CaseIterable, Identifiable {
     /// Where it sits in Debug → Feature Flags.
     var category: FlagCategory {
         switch self {
-        case .savedTrips, .twoChangeTrips, .tripMap, .tripFilters, .tripFares, .tripSort, .tripTypeInField, .tripFocusPick, .tripChoicesFirst, .tripOptionsMenu, .shareTrip, .followTrip: .trips
+        case .tripFlow, .tripRunOrWait, .tripSmartDeparture, .lastRideHome, .transferRescue,
+             .savedTrips, .twoChangeTrips, .tripMap, .tripFilters, .tripFares, .tripSort, .tripTypeInField, .tripFocusPick, .tripChoicesFirst, .tripOptionsMenu, .shareTrip, .followTrip: .trips
         case .serviceAlerts, .noticeNotifications, .swipeToHide, .routeChanges: .notices
         case .circularLines, .weekdayTabs, .lastBus, .railFrequencies, .missedRuns: .lines
         case .stationExits, .placeInfo, .mapStopNames, .shareStop, .recents: .stops
@@ -155,7 +167,8 @@ enum Flag: String, CaseIterable, Identifiable {
         // 1.2 (5) ships Thessaloniki and the Proastiakos; the Apple Watch app waits for 1.3
         case .circularLines, .nativeTabBar, .weekdayTabs, .railFrequencies, .feedGliding, .missedRuns, .citybus,
              .tripTypeInField, .tripFocusPick, .tripChoicesFirst, .tripOptionsMenu,
-             .appleWatch, .departureBoard, .mapClusters: false  // the Apple Watch app is still being built: off in releases, not embedded (on in Debug builds)
+             .appleWatch, .departureBoard, .mapClusters,
+             .tripFlow, .tripRunOrWait, .tripSmartDeparture, .lastRideHome, .transferRescue: false  // the Apple Watch app is still being built: off in releases, not embedded (on in Debug builds)
         default: true
         }
     }
