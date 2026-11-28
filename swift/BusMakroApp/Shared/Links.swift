@@ -20,6 +20,8 @@ enum AppLink: Equatable {
     case sharedStop(String, name: String? = nil)
     /// A place shared from a trip: the planner opens with it as the destination.
     case sharedPlace(lat: Double, lon: Double, name: String)
+    /// A bus alert's notification tapped: that bus, once the alerts are back (iOS may have closed the app).
+    case watched(String)
 
     /// Where shared links live: iOS opens them in the app when it's installed (associated domain),
     /// else the web page there says what to take and where to get the app.
@@ -78,6 +80,7 @@ enum AppLink: Equatable {
         switch self {
         case .stop(let id): URL(string: "busmakro://stop/\(id)")!
         case .line(let id): URL(string: "busmakro://line/\(id)")!
+        case .watched(let bus): URL(string: "busmakro://line/?bus=\(bus)")!
         case .bus(let line, let stop, let bus, let stopName):
             {
                 var c = URLComponents(); c.scheme = "https"; c.host = Self.shareHost; c.path = "/b/"
@@ -192,6 +195,11 @@ extension Model {
             searchActive = false
             await waitForLines()
             openLine(id, at: nil)
+        case .watched(let bus):
+            // the alerts are picked up again at launch: wait for them a little
+            for _ in 0..<20 where watches[bus] == nil { try? await Task.sleep(for: .milliseconds(250)) }
+            guard let w = watches[bus] else { return }
+            await follow(.bus(line: w.line, stop: w.kind == .ride ? nil : w.stop, bus: bus))
         case .bus(let line, let stopID, let bus, _):
             searchActive = false
             await waitForLines()
@@ -287,6 +295,12 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
                                 withCompletionHandler completionHandler: @escaping () -> Void) {
         if let s = response.notification.request.content.userInfo["link"] as? String, let u = URL(string: s), u.scheme == "https" {
             DispatchQueue.main.async { UIApplication.shared.open(u) }
+        }
+        // a bus alert's own notification ("almost here", "your stop is next", "leave now"): that bus, followed
+        let id = response.notification.request.identifier
+        for prefix in ["watch-", "ride-", "leave-", "boarded-", "missed-"] where id.hasPrefix(prefix) {
+            let bus = String(id.dropFirst(prefix.count))
+            DispatchQueue.main.async { Links.shared.pending = .watched(bus) }
         }
         // a commute reminder: its stop, in the app
         if let s = response.notification.request.content.userInfo["app"] as? String, let u = URL(string: s), let link = AppLink(url: u) {

@@ -7,6 +7,8 @@ import SwiftUI
 /// stop it was opened from) is left behind.
 @MainActor @Observable
 final class LineScreen {
+    /// Refreshes in a row the followed bus was missing from the feed.
+    @ObservationIgnored var pinMisses = 0
     var tab: Model.LineTab = .arrivals
     /// The first buses and times aren't in yet (a spinner, not "no bus").
     var loading = false
@@ -146,7 +148,12 @@ extension Model {
         serviceDown = false; lastUpdated = .now
         checkWatches(line: id, vehicles: live)
         if let p = pendingPin, lineScreen.vehicles.contains(where: { $0.id == p }) { pinned = p; pendingPin = nil }
-        if let p = pinned, !lineScreen.vehicles.contains(where: { $0.id == p }) { pinned = nil }  // gone
+        // gone: only after three refreshes in a row without it (one gap in the feed unpinned the bus you
+        // were tracking, ended its follow and Live Activity, and the tracking button went its own way)
+        if let p = pinned, !lineScreen.vehicles.contains(where: { $0.id == p }) {
+            lineScreen.pinMisses += 1
+            if lineScreen.pinMisses >= 3 { pinned = nil; lineScreen.pinMisses = 0 }
+        } else { lineScreen.pinMisses = 0 }
     }
 
     /// `live`: buses just fetched (opening the line), not asked for again.

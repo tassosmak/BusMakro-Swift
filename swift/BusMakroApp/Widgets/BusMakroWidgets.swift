@@ -35,7 +35,7 @@ struct BusLiveActivity: Widget {
             LockScreenOrWatch(ctx: ctx)
                 .activityBackgroundTint(nil)
                 // a ride opens its line (your bus on the map); an alert opens the stop you're waiting at
-                .widgetURL(URL(string: ctx.attributes.riding ? "busmakro://line/\(ctx.attributes.line)" : "busmakro://stop/\(ctx.attributes.stopID)"))
+                .widgetURL(URL(string: "busmakro://line/\(ctx.attributes.line)?stop=\(ctx.attributes.stopID)&bus=\(ctx.attributes.bus)"))  // that bus, followed (the line or stop alone lost which one)
         } dynamicIsland: { ctx in
             DynamicIsland {
                 // long press: the app's arrival card on the island's black: badge and stop, the minutes, the stops to go
@@ -66,7 +66,7 @@ struct BusLiveActivity: Widget {
                 // sharing the island: just the minutes
                 Minutes(state: ctx.state, size: 13, unit: false).foregroundStyle(tint(ctx.state).island).minimumScaleFactor(0.6)
             }
-            .widgetURL(URL(string: ctx.attributes.riding ? "busmakro://line/\(ctx.attributes.line)" : "busmakro://stop/\(ctx.attributes.stopID)"))
+            .widgetURL(URL(string: "busmakro://line/\(ctx.attributes.line)?stop=\(ctx.attributes.stopID)&bus=\(ctx.attributes.bus)"))  // that bus, followed (the line or stop alone lost which one)
         }
     }
 }
