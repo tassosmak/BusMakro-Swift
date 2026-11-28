@@ -18,6 +18,8 @@ struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var picking: SavedPlace?
     @Environment(\.openURL) private var openURL
+    /// Metres a minute on foot (0: the average, 75); walking times and trips use it.
+    @AppStorage("walkPace") private var walkPace = 0.0
 
     var body: some View {
         NavigationStack {
@@ -54,6 +56,12 @@ struct SettingsView: View {
                         .swipeActions { if model[place: k] != nil { Button("Remove", role: .destructive) { model[place: k] = nil } } }
                         .contextMenu { if model[place: k] != nil { Button("Remove", role: .destructive) { model[place: k] = nil } } }
                     }
+                    Picker("Walking pace", selection: $walkPace) {
+                        Text("Relaxed").tag(60.0)
+                        Text("Average").tag(0.0)
+                        Text("Brisk").tag(90.0)
+                    }
+                    .onChange(of: walkPace) { model.cachedPlanner = nil }
                 }
                 Section("Map") {
                     Picker("Map Style", selection: $mapStyle) {

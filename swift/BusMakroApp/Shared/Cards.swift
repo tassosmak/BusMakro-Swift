@@ -31,7 +31,7 @@ struct StopCard: View {
                     Text(Geo.format(metres: m)).font(Style.rounded(20))
                         .foregroundStyle(.primary)  // orange is for "scheduled, not live", not for distance
                     if m <= 2500 {  // "~192 min walk" helped no one: farther stops show just the distance
-                        Text("~\(max(1, Int((m / 80).rounded()))) min walk")
+                        Text("~\(max(1, Int((m * 1.3 / TripPlanner.walkPerMinute).rounded()))) min walk")  // the planner's pace and street factor
                             .font(.scaled(11)).foregroundStyle(.subtle)
                     }
                 }

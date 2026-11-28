@@ -27,7 +27,6 @@ struct BusMakroApp: App {
         if Flags.on(.tips) { try? Tips.configure([.displayFrequency(.immediate)]) }
         RatingPrompt.noteUse()
         Diagnostics.shared.start()
-        LiveBus.endLeftovers()
         TripLive.endLeftovers()
     }
 

@@ -70,7 +70,7 @@ final class Model: NSObject, CLLocationManagerDelegate {
         didSet { if let ix = stopIndex { stops = stops.filter { !(ix.stops[$0.id]?.lines.isEmpty ?? true) } } }
     }
     var alerts: [ServiceAlert] = []
-    var watches: [String: BusWatch] = [:]
+    var watches: [String: BusWatch] = [:] { didSet { SavedWatches.save(watches) } }  // kept, so an alert outlives iOS closing the app
     var showWelcome = !UserDefaults.standard.bool(forKey: "onboarded")
     var showWhatsNew = WhatsNew.shouldShow(onboarded: UserDefaults.standard.bool(forKey: "onboarded"))
     var showSettings = false
@@ -196,6 +196,7 @@ final class Model: NSObject, CLLocationManagerDelegate {
     func start() async {
         if !showWelcome { askLocation() }  // during the welcome, Continue asks (not over it)
         OASAClient.warmUp()  // the connections set up now, not on your first tap
+        restoreWatches()  // bus alerts set before iOS closed the app
         Task.detached(priority: .background) { OASAClient.Offline.prune() }  // saved answers untouched in 30 days
         // a newer metro/tram timetable, weekly; after the screen's own requests
         if City.current.isAthens { Task.detached(priority: .background) { try? await Task.sleep(for: .seconds(10)); await Rail.refresh() } }

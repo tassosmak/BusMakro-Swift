@@ -13,8 +13,8 @@ import ActivityKit
 /// in the background, so the checks carry on with the app closed or the phone locked.
 /// On iPhone a Live Activity shows the countdown on the lock screen and in the Dynamic Island,
 /// from when the alert is set until the bus reaches the stop.
-struct BusWatch: Hashable {
-    enum Kind: Hashable {
+struct BusWatch: Hashable, Codable {
+    enum Kind: Hashable, Codable {
         /// 🔔 "notify me when this bus is N stops from my stop"
         case alert
         /// ⌖ following it on the map: the Live Activity counts down to your stop, no notification
@@ -31,7 +31,7 @@ struct BusWatch: Hashable {
     var atStopSent = false
     /// Stops to go at the last reading: nil until the bus is on a route through the stop.
     var lastAway: Int?
-    let started = Date()
+    var started = Date()
     /// "Leave now" went out (once a watch).
     var leaveSent = false
     /// At the last reading: the next stop on the bus's way, and seconds until it reaches yours (riding mode).
@@ -56,7 +56,34 @@ struct BusWatch: Hashable {
     var afterMissed = false
 }
 
+/// Bus alerts kept on the phone: iOS may close the app in the background (memory, a long wait), and
+/// the alert you set was lost with it, silently. Saved on every change; at the next launch the ones
+/// set in the last 90 minutes (a bus doesn't take longer) are picked up again, with their Live Activity.
+enum SavedWatches {
+    static let key = "busWatches"
+    static func save(_ w: [String: BusWatch]) {
+        // following a bus on the map is just for that look: not kept
+        let kept = w.filter { $0.value.kind != .follow }
+        if kept.isEmpty { UserDefaults.standard.removeObject(forKey: key); return }
+        if let d = try? JSONEncoder().encode(kept) { UserDefaults.standard.set(d, forKey: key) }
+    }
+    static func load() -> [String: BusWatch] {
+        guard let d = UserDefaults.standard.data(forKey: key),
+              let w = try? JSONDecoder().decode([String: BusWatch].self, from: d) else { return [:] }
+        return w.filter { Date().timeIntervalSince($0.value.started) < 90 * 60 }
+    }
+}
+
 extension Model {
+    /// At launch: the alerts a closed app left, watched again (their Live Activities carry on).
+    func restoreWatches() {
+        let saved = SavedWatches.load()
+        LiveBus.endLeftovers(keep: Set(saved.keys))
+        guard !saved.isEmpty else { SavedWatches.save([:]); return }
+        watches = saved
+        startWatchLoop()
+    }
+
     static let watchChoices = [1, 2, 3, 5]
 
     /// Following a bus on a line: its Live Activity counts down the stops to the selected stop
@@ -333,12 +360,13 @@ enum LiveBus {
     private static var activities: [String: Activity<BusActivityAttributes>] = [:]
     #endif
 
-    /// At launch: end the Live Activities a previous run left behind. Watches live only in memory, so
-    /// after iOS closed the app (or it was swiped away) nothing updated or ended them: they sat on the
-    /// Lock Screen with a frozen countdown for up to 8 hours.
-    static func endLeftovers() {
+    /// At launch: the Live Activities a previous run left behind. Those of alerts picked up again
+    /// (`keep`: the buses whose alerts were restored) carry on; the rest end (they'd sit on the Lock
+    /// Screen with a frozen countdown for up to 8 hours).
+    static func endLeftovers(keep: Set<String> = []) {
         #if os(iOS)
         for a in Activity<BusActivityAttributes>.activities where !activities.values.contains(where: { $0.id == a.id }) {
+            if keep.contains(a.attributes.bus), activities[a.attributes.bus] == nil { activities[a.attributes.bus] = a; continue }
             Task { await a.end(nil, dismissalPolicy: .immediate) }
         }
         #endif

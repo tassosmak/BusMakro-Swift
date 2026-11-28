@@ -20,12 +20,16 @@ extension Model {
         }
         routes = r; holds = h; renewedAt = Date()
         drawn = drawn.filter { id, _ in lineScreen.vehicles.contains { $0.id == id } || stopScreen.buses.contains { $0.vehicle.id == id } }
-        if moveTask == nil {
+        if moveTask == nil, !(lineScreen.vehicles.isEmpty && stopScreen.buses.isEmpty) {
             moveTask = Task { [weak self] in
-                while !Task.isCancelled {
-                    self?.tickBuses()
+                // only while buses are drawn: it woke the app every second all day for nothing to move
+                // (started again by the next renewRoutes that has buses)
+                while !Task.isCancelled, let self, !(self.lineScreen.vehicles.isEmpty && self.stopScreen.buses.isEmpty) {
+                    self.tickBuses()
                     try? await Task.sleep(for: .seconds(1))
                 }
+                self?.tickBuses()  // clears the last drawn positions
+                self?.moveTask = nil
             }
         }
     }

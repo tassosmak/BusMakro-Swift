@@ -60,6 +60,13 @@ extension Model {
                                 let first = after < s.first ? s.first : ThessMetro.service(at: s.last.addingTimeInterval(60)).first
                                 trip.legs[i].wait = Int(first.timeIntervalSince(after) / 60) + 1
                             }
+                        } else if leg.mode != .walk, let rail = Rail.shared, rail.isOutOfDate() {
+                            // STASY's timetable has run out (the new season's isn't published): no exact
+                            // times from the old one, as the station screen says; half the usual gap, not marked as a timetable time
+                            let after = Date().addingTimeInterval(Double(elapsed) * 60)
+                            if let every = rail.every(leg.from.id, line: leg.line, direction: leg.direction, at: after) {
+                                trip.legs[i].wait = max(1, Int((Double(every) / 2).rounded(.up)))
+                            }
                         } else if leg.mode != .walk, let rail = Rail.shared {
                             let after = Date().addingTimeInterval(Double(elapsed) * 60)  // elapsed counts from now
                             if let d = rail.next(at: leg.from.id, from: after, count: 1)
@@ -517,18 +524,20 @@ struct TripView: View {
         if !model.strikeModes.isEmpty, !left.isEmpty { allowed = left }
         let wantStepFree = stepFree
         let start = a, bus = onBus
-        var rough = await Task.detached { planner.plan(from: start, to: b, modes: allowed, limit: wantStepFree ? 12 : 5, onBus: bus) }.value
+        var rough = await Task.detached { planner.plan(from: start, to: b, modes: allowed, limit: wantStepFree ? 20 : 12, onBus: bus) }.value  // more than shown: the live waits decide which make the cut
         stepFreeNone = false
         if wantStepFree {
             let ok = rough.filter(StepFree.ok)
-            if ok.isEmpty { stepFreeNone = true; rough = Array(rough.prefix(5)) } else { rough = Array(ok.prefix(5)) }
+            if ok.isEmpty { stepFreeNone = true; rough = Array(rough.prefix(12)) } else { rough = Array(ok.prefix(12)) }
         }
         guard gen == planGen else { return }
         model.rememberTrip(from: { if case .place(let p) = from { return p }; return nil }(), to: b)
-        trips = rough
+        trips = Array(rough.prefix(5))
+        // the live waits for all of them, then the 5 fastest: a trip that looked slow on a typical wait
+        // but has its bus right there was dropped before its live time was ever asked
         let refined = await model.refine(rough, leaving: leaving)
         guard gen == planGen else { return }
-        trips = refined
+        trips = Array(refined.prefix(5))
         plannedOffline = !model.online || NetHealth.weak
     }
 

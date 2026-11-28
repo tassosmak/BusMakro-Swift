@@ -728,3 +728,7 @@
 "Lines with a once-a-day route, the refresh button and much more now work as they should." = "Γραμμές με δρομολόγιο μία φορά τη μέρα, το κουμπί ανανέωσης και πολλά ακόμα λειτουργούν όπως πρέπει.";
 "Earlier today (%lld)" = "Νωρίτερα σήμερα (%lld)";
 "Show %lld earlier departures today" = "Εμφάνιση %lld προηγούμενων αναχωρήσεων σήμερα";
+"Walking pace" = "Ρυθμός περπατήματος";
+"Relaxed" = "Χαλαρός";
+"Average" = "Κανονικός";
+"Brisk" = "Γρήγορος";

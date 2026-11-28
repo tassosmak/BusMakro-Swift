@@ -52,7 +52,11 @@ public struct TripPlanner: Sendable {
         let cumulative: [Double]
     }
 
-    static let walkPerMinute = 75.0      // metres along the streets
+    /// Metres a minute along the streets: 75 (an average pace), or your own from Settings → Walking pace.
+    public static var walkPerMinute: Double {
+        let v = UserDefaults.standard.double(forKey: "walkPace")
+        return v > 0 ? v : 75
+    }
     /// Streets are longer than the straight line between two points: about 1.3× in Athens (the trip
     /// map's Apple walking directions came out twice the planner's straight-line minutes).
     static let streetFactor = 1.3
