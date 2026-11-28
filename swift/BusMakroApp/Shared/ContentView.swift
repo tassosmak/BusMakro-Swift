@@ -520,10 +520,12 @@ struct ContentView: View {
             // zoomed in to a few streets: each stop's name under its pin (MapKit keeps them from overlapping)
             // (a little closer than MapKit's own labels needed: these don't move out of each other's way)
             let named = Flags.on(.mapStopNames) && (visibleRegion?.span.latitudeDelta ?? 1) <= 0.005
-            ForEach(shownStops) { stop in
+            let layout = pinLayout
+            let pinScale = Self.pinScale(visibleRegion?.span.latitudeDelta ?? 0)
+            ForEach(layout.stops) { stop in
                 Annotation("", coordinate: CLLocationCoordinate2D(latitude: stop.latitude, longitude: stop.longitude)) {
                     let selected = model.screen == .stop(stop)
-                    StopPin(selected: selected, favourite: model.isFavourite(stop) ? Color(hex: favColor) : nil)
+                    StopPin(selected: selected, favourite: model.isFavourite(stop) ? Color(hex: favColor) : nil, scale: pinScale)
                         // the name in a small glass capsule just under the stop (the pin's foot is the
                         // annotation's centre; an overlay keeps the pin where it was)
                         .overlay(alignment: .center) {
@@ -537,6 +539,22 @@ struct ContentView: View {
                         .onTapGesture { model.open(stop) }
                         .accessibilityLabel(Text("Stop \(stop.title)"))
                         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+                }
+            }
+            // stops close together, zoomed out: one bubble with how many; a tap zooms in on them
+            ForEach(layout.clusters) { c in
+                Annotation("", coordinate: c.centre) {
+                    StopCluster(count: c.count)
+                        .onTapGesture {
+                            let span = (visibleRegion?.span.latitudeDelta ?? 0.03) / 3
+                            withAnimation(.smooth(duration: 0.6)) {
+                                camera = .region(MKCoordinateRegion(center: c.centre, span: MKCoordinateSpan(latitudeDelta: span, longitudeDelta: span)))
+                            }
+                        }
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(Text("\(c.count) stops"))
+                        .accessibilityHint(Text("Zooms in on them"))
+                        .accessibilityAddTraits(.isButton)
                 }
             }
         }
@@ -592,6 +610,37 @@ struct ContentView: View {
         case .stop(let s): return [s]
         case .line, .station: return []
         }
+    }
+
+    struct PinCluster: Identifiable { let id: String; let centre: CLLocationCoordinate2D; let count: Int }
+
+    /// The pins on the map: zoomed out, stops that would crowd each other gathered into clusters (a grid
+    /// of about 10 cells top to bottom, sized in powers of two so the groups stay put while you pan).
+    /// Favourites and the open stop are never gathered in.
+    private var pinLayout: (stops: [Stop], clusters: [PinCluster]) {
+        let all = shownStops
+        guard case .home = model.screen, model.homeTab != .favourites, let r = visibleRegion,
+              r.span.latitudeDelta > 0.012, all.count > 12 else { return (all, []) }
+        let cellLat = pow(2, (log2(r.span.latitudeDelta / 10)).rounded())
+        let cellLon = cellLat / cos(r.center.latitude * .pi / 180)
+        var groups: [String: [Stop]] = [:], single: [Stop] = []
+        for s in all {
+            if model.isFavourite(s) { single.append(s); continue }
+            groups["\(Int(floor(s.latitude / cellLat)))|\(Int(floor(s.longitude / cellLon)))", default: []].append(s)
+        }
+        var clusters: [PinCluster] = []
+        for (k, g) in groups {
+            if g.count < 3 { single += g; continue }  // two stops (both sides of a street) stay pins
+            let lat = g.map(\.latitude).reduce(0, +) / Double(g.count), lon = g.map(\.longitude).reduce(0, +) / Double(g.count)
+            clusters.append(PinCluster(id: k, centre: CLLocationCoordinate2D(latitude: lat, longitude: lon), count: g.count))
+        }
+        // favourites last, so their pins sit on top
+        return (single.filter { !model.isFavourite($0) } + single.filter { model.isFavourite($0) }, clusters)
+    }
+
+    /// Pins smaller as you zoom out: full size within a few streets, about two thirds across a district.
+    static func pinScale(_ span: Double) -> CGFloat {
+        span <= 0.008 ? 1 : span <= 0.02 ? 0.82 : 0.68
     }
 
     private func locate() {
@@ -693,10 +742,12 @@ struct StopPin: View {
     var selected = false
     /// A favourite's colour (Settings → Favourite Stops); nil for the usual blue.
     var favourite: Color? = nil
+    /// Smaller as the map zooms out (the chosen stop stays full size).
+    var scale: CGFloat = 1
     var body: some View {
         // the chosen stop: a deeper orange, 3.5:1 under its white bus (iOS's orange was 2.2:1)
         let tint = selected ? Color(red: 0.86, green: 0.40, blue: 0.0) : favourite ?? Color(red: 0.09, green: 0.47, blue: 1.0)
-        let size: CGFloat = selected ? 30 : 22
+        let size: CGFloat = selected ? 30 : (22 * scale).rounded()
         VStack(spacing: 0) {
             Image(systemName: "bus.fill")
                 .font(.system(size: size * 0.48, weight: .semibold)).foregroundStyle(.white)
@@ -710,6 +761,21 @@ struct StopPin: View {
         .offset(y: -(size + (selected ? 8 : 5)) / 2)  // the stem's foot is on the stop
         .animation(.smooth(duration: 0.25), value: selected)
         .accessibilityIdentifier("mapMarker")
+    }
+}
+
+/// Several stops close together on a zoomed-out map: a round blue bubble with how many.
+struct StopCluster: View {
+    let count: Int
+    var body: some View {
+        let size: CGFloat = count < 10 ? 28 : count < 30 ? 32 : 36
+        Text("\(count)")
+            .font(.system(size: 12, weight: .semibold, design: .rounded)).monospacedDigit().foregroundStyle(.white)
+            .frame(width: size, height: size)
+            .background(Color(red: 0.09, green: 0.47, blue: 1.0), in: Circle())
+            .overlay(Circle().stroke(.white, lineWidth: 1.5))
+            .shadow(color: .black.opacity(0.3), radius: 2, y: 1)
+            .frame(width: 44, height: 44).contentShape(Circle())
     }
 }
 
