@@ -177,7 +177,7 @@ struct SwipeToHide<Content: View>: View {
     @State private var width: CGFloat = 300
 
     var body: some View {
-        if Flags.on(.swipeToHide) { swipeable } else { content.contentShape(Rectangle()).onTapGesture(perform: onTap) }
+        swipeable
     }
     /// Dragged far enough that letting go hides it: a tick, and the "Hide" label grows.
     private var armed: Bool { dx < -width / 3 }

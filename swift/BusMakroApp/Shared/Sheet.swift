@@ -89,7 +89,6 @@ struct Sheet: View {
                 Color.clear.frame(height: 44).contentShape(Rectangle()).gesture(drag)
                     // a tap fills the screen with the panel; tapped again at full, back to half
                     .onTapGesture {
-                        guard Flags.on(.tapHandleToExpand) else { return }
                         let full = height >= range.upperBound - 20
                         let target = full ? min(360, range.upperBound) : range.upperBound
                         snapped = target
@@ -291,14 +290,12 @@ struct Sheet: View {
                         headerIcon(model.isFavourite(s) ? "star.fill" : "star", tint: model.isFavourite(s) ? .yellow : .secondary)
                     }.buttonStyle(.plain)
                     .accessibilityLabel(model.isFavourite(s) ? "Remove from Favourites" : "Add to Favourites")
-                    if Flags.on(.shareStop) {
                     let share = model.shareStopMessage(s)
                     ShareLink(item: share.url, subject: Text("BusMakro"), message: Text(share.text)) {
-                        headerIcon("square.and.arrow.up", tint: .secondary).offset(y: -1.5)
+                    headerIcon("square.and.arrow.up", tint: .secondary).offset(y: -1.5)
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(Text("Share This Stop"))
-                    }
                     #if os(iOS)
                     if Flags.on(.appleWatch), WatchSync.shared.watchReady {
                         // the stop on your wrist, before you put the phone away
@@ -316,12 +313,10 @@ struct Sheet: View {
 
     /// ⓘ after share: the stop's number, lines and accessibility (the same face as star and share).
     @ViewBuilder private var infoButton: some View {
-        if Flags.on(.placeInfo) {
-            Button { showInfo = true } label: { headerIcon("info.circle", tint: .secondary) }
-                .buttonStyle(.plain)
-                .accessibilityLabel(Text("Stop number and accessibility"))
-                .sheet(isPresented: $showInfo) { PlaceInfoSheet(model: model) }
-        }
+        Button { showInfo = true } label: { headerIcon("info.circle", tint: .secondary) }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text("Stop number and accessibility"))
+            .sheet(isPresented: $showInfo) { PlaceInfoSheet(model: model) }
     }
 
     /// A header button's face: one size and weight for share and star, a 44 pt target.
@@ -506,11 +501,6 @@ struct PanelContent: View {
         case .station(let id):
             StationContent(model: model, id: id)
         case .stop(let stop):
-            if !Flags.on(.placeInfo) {  // the number is in ⓘ
-                Text(String(localized: "Stop \(stop.id)"))
-                    .font(.scaled(11, .semibold)).foregroundStyle(.secondary)
-                    .accessibilityLabel(Speak.join([stop.title, String(localized: "Stop \(stop.id)")])).heading()
-            }
             // only when live times can't come (offline, OASA down): online, the saved times just fill in for the
             // second the live ones take, and the note flashed up like an error
             if let at = model.stopScreen.savedAt, !model.online || model.serviceDown || model.stopScreen.loadFailed { SavedTimesNote(at: at, online: model.online) }

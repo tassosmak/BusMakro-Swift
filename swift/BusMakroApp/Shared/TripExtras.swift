@@ -119,7 +119,6 @@ enum RecentTrips {
 extension Model {
     /// Keep a planned trip at the top of the recent ones (the same two ends once, six at most).
     func rememberTrip(from: TripPlanner.Place?, to: TripPlanner.Place) {
-        guard Flags.on(.recents) else { return }
         let t = SavedTrip(from: from.map(SavedTrip.Place.init), to: SavedTrip.Place(to))
         recentTrips = [t] + recentTrips.filter { !$0.same(from: from, to: to) }
         recentTrips = Array(recentTrips.prefix(6))
@@ -152,7 +151,6 @@ enum RecentSearches {
 
 extension Model {
     func rememberSearch(_ item: RecentSearch) {
-        guard Flags.on(.recents) else { return }
         recentSearches = [item] + recentSearches.filter { !($0.kind == item.kind && $0.id == item.id) }
         recentSearches = Array(recentSearches.prefix(8))
     }

@@ -24,7 +24,6 @@ enum AlertNotices {
 
     /// Notify about the alerts not seen before that touch `watched` (strikes always).
     static func check(_ alerts: [ServiceAlert], watched: Set<String>) async {
-        guard Flags.on(.noticeNotifications), Flags.on(.serviceAlerts) else { return }
         let d = UserDefaults.standard
         let first = d.stringArray(forKey: seenKey) == nil
         var seen = Set(d.stringArray(forKey: seenKey) ?? [])

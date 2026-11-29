@@ -27,7 +27,7 @@ struct StationExit: Decodable, Hashable, Identifiable {
         return (try? JSONDecoder().decode([String: [StationExit]].self, from: data)) ?? [:]
     } }
 
-    static func at(_ station: String) -> [StationExit] { Flags.on(.stationExits) ? all[station] ?? [] : [] }
+    static func at(_ station: String) -> [StationExit] { all[station] ?? [] }
 }
 
 import SwiftUI
@@ -131,7 +131,7 @@ struct StationLift: Decodable, Hashable, Identifiable {
         return (try? JSONDecoder().decode([String: [StationLift]].self, from: data)) ?? [:]
     } }
 
-    static func at(_ station: String) -> [StationLift] { Flags.on(.stationExits) ? merged(station) : [] }
+    static func at(_ station: String) -> [StationLift] { merged(station) }
 
     /// OpenStreetMap's lifts and OASA's (Line 1), each lift once (OASA's when both have one within 25 m).
     static func merged(_ station: String) -> [StationLift] {

@@ -38,12 +38,10 @@ struct TripMapView: View {
         .navigationBarTitleDisplayMode(.inline)
         #endif
         .toolbar {
-            if Flags.on(.shareTrip) {
-                ToolbarItem(placement: .primaryAction) {
-                    let m = model.shareTripMessage(trip, leaving: leaving)
-                    ShareLink(item: m.url, message: Text(m.text)) { Image(systemName: "square.and.arrow.up") }
-                        .accessibilityLabel(Text("Share this trip"))
-                }
+            ToolbarItem(placement: .primaryAction) {
+                let m = model.shareTripMessage(trip, leaving: leaving)
+                ShareLink(item: m.url, message: Text(m.text)) { Image(systemName: "square.and.arrow.up") }
+                    .accessibilityLabel(Text("Share this trip"))
             }
         }
         .task { await loadWalks() }
@@ -153,7 +151,7 @@ struct TripMapView: View {
         ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 8) {
-                    if Flags.on(.followTrip) { followButton.padding(.horizontal, 12).opacity(stepsShown ? 1 : 0) }
+                    followButton.padding(.horizontal, 12).opacity(stepsShown ? 1 : 0)
                     ForEach(Array(trip.legs.enumerated()), id: \.offset) { i, leg in
                         Button { focus(i); withAnimation(.smooth) { proxy.scrollTo(i, anchor: .top) } } label: { stepRow(i, leg) }
                             .buttonStyle(PressScale())

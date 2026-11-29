@@ -258,7 +258,7 @@ final class Model: NSObject, CLLocationManagerDelegate {
     var hiddenAlerts: Set<String> = Set(UserDefaults.standard.stringArray(forKey: "hiddenAlerts") ?? []) {
         didSet { UserDefaults.standard.set(Array(hiddenAlerts), forKey: "hiddenAlerts") }
     }
-    var shownAlerts: [ServiceAlert] { !Flags.on(.serviceAlerts) ? [] : alerts.filter { !hiddenAlerts.contains($0.id) } }
+    var shownAlerts: [ServiceAlert] { alerts.filter { !hiddenAlerts.contains($0.id) } }
     func hide(_ alert: ServiceAlert) { hiddenAlerts.insert(alert.id) }
     /// Hidden notices that are still current (the others have gone from OASA's feed anyway).
     var hiddenCount: Int { alerts.filter { hiddenAlerts.contains($0.id) }.count }

@@ -24,7 +24,7 @@ struct BusMakroApp: App {
         #if os(iOS)
         if Flags.on(.appleWatch) { WatchSync.shared.start() }  // and straight to your Apple Watch
         #endif
-        if Flags.on(.tips) { try? Tips.configure([.displayFrequency(.immediate)]) }
+        try? Tips.configure([.displayFrequency(.immediate)])
         RatingPrompt.noteUse()
         Diagnostics.shared.start()
         TripLive.endLeftovers()

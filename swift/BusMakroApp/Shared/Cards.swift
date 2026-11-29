@@ -117,14 +117,14 @@ struct LineCard: View {
             let rest = line.arrivalsMinutes.dropFirst().prefix(2).map { Speak.minutes($0) }
             var parts = [m <= 1 ? String(localized: "arriving now") : String(localized: "in \(Speak.minutes(shown))"), String(localized: "live")]
             if !rest.isEmpty { parts.append(String(localized: "then \(rest.joined(separator: ", "))")) }
-            if line.lastToday && Flags.on(.lastBus) { parts.append(String(localized: "Last bus today")) }
+            if line.lastToday { parts.append(String(localized: "Last bus today")) }
             if let g = History.shared.ghostRate(line: line.line), g >= 0.25 { parts.append(String(localized: "\(Int(g * 100))% of buses don't arrive")) }
             if unseen { parts.append(String(localized: "Not on the live map: may not come")) }
             return Speak.join(parts)
         }
         if let s = line.scheduled {
             let said = String(localized: "scheduled, arrives at \(Speak.time(s.arrive)), leaves the terminus at \(Speak.time(s.depart))")
-            return s.last && Flags.on(.lastBus) ? Speak.join([said, String(localized: "Last bus today")]) : said
+            return s.last ? Speak.join([said, String(localized: "Last bus today")]) : said
         }
         return line.timetableUnknown ? Self.unknownBus : Self.noBus
     }
@@ -159,12 +159,12 @@ struct LineCard: View {
         if line.arrivalsMinutes.isEmpty, let s = line.scheduled {
             let mins = max(0, Int(s.arrive.timeIntervalSinceNow / 60))
             let text = String(localized: "Scheduled · leaves the terminus \(Self.clock.string(from: s.depart)) · in about \(mins) min")
-            return s.last && Flags.on(.lastBus) ? String(localized: "Last bus today") + " · " + text : text
+            return s.last ? String(localized: "Last bus today") + " · " + text : text
         }
         if line.arrivalsMinutes.isEmpty { return line.timetableUnknown ? Self.unknownBus : Self.noBus }
         let rest = line.arrivalsMinutes.dropFirst().prefix(2).map { String(localized: "\($0) min") }
         // the next times first: the hints after them got cut off (and the ghost emoji drew as "?")
-        var hints: [String] = [line.lastToday && Flags.on(.lastBus) ? String(localized: "Last bus today")
+        var hints: [String] = [line.lastToday ? String(localized: "Last bus today")
                                : rest.isEmpty ? (seenAt == nil ? String(localized: "Live") : "") : String(localized: "then \(rest.joined(separator: ", "))")].filter { !$0.isEmpty }  // saved times aren't "Live"
         if let m = line.arrivalsMinutes.first, History.shared.learnedMinutes(line: line.line, minutes: m) != nil {
             hints.append(String(localized: "learned · OASA says \(m) min"))
@@ -333,7 +333,7 @@ struct ReportProblemLink: View {
     @Environment(\.openURL) private var openURL
 
     var body: some View {
-        if Flags.on(.reportProblem) { link }
+        link
     }
 
     private var link: some View {

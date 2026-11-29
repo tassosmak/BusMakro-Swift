@@ -84,7 +84,7 @@ struct ContentView: View {
             }
             .accessibilityElement(children: .contain)
         }
-        .overlay { SideMenu(open: $menuOpen, onMetroMap: { model.showMetroMap = true }, onSettings: { model.showSettings = true }, onTrip: { model.showTrip = true }, onPlace: { model.takeMe(to: $0) }, trips: Flags.on(.savedTrips) ? model.savedTrips : [], onSavedTrip: { t in model.searchActive = false; model.pendingTrip = t; model.showTrip = true }, onDebug: { showDebug = true }, onNotices: { model.showNotices = true }, notices: model.badgeAlerts.count) }
+        .overlay { SideMenu(open: $menuOpen, onMetroMap: { model.showMetroMap = true }, onSettings: { model.showSettings = true }, onTrip: { model.showTrip = true }, onPlace: { model.takeMe(to: $0) }, trips: model.savedTrips, onSavedTrip: { t in model.searchActive = false; model.pendingTrip = t; model.showTrip = true }, onDebug: { showDebug = true }, onNotices: { model.showNotices = true }, notices: model.badgeAlerts.count) }
         .ignoresSafeArea(.keyboard)
         .preferredColorScheme(Style.board ? .dark : mapStyle == "light" ? .light : mapStyle == "dark" ? .dark : nil)  // the departure board is dark ink
         .modifier(Presenters(model: model, showDebug: $showDebug))
@@ -142,7 +142,7 @@ struct ContentView: View {
         .onChange(of: model.screen) { old, new in
             // back home after looking up a stop or line (it worked): the moment to ask for a rating,
             // never while an alert or a followed bus is on
-            if new == .home, old != .home, Flags.on(.ratingPrompt), RatingPrompt.due, model.watches.isEmpty, model.pinned == nil {
+            if new == .home, old != .home, RatingPrompt.due, model.watches.isEmpty, model.pinned == nil {
                 RatingPrompt.asked()
                 Task { try? await Task.sleep(for: .seconds(1.5)); requestReview() }
             }
@@ -276,7 +276,7 @@ struct ContentView: View {
     }
 
     private var showRecentSearches: Bool {
-        Flags.on(.recents) && model.searchActive && model.searchText.trimmingCharacters(in: .whitespaces).isEmpty && !model.recentSearches.isEmpty
+        model.searchActive && model.searchText.trimmingCharacters(in: .whitespaces).isEmpty && !model.recentSearches.isEmpty
     }
 
     private var showChips: Bool {
@@ -329,7 +329,7 @@ struct ContentView: View {
         }
     }
 
-    private var suburbanShown: Bool { Flags.on(.suburban) && showSuburban }
+    private var suburbanShown: Bool { showSuburban }
 
     /// What the map shows: bus stops, live buses, metro, tram (each can be hidden).
     private var layersButton: some View {
@@ -338,9 +338,7 @@ struct ContentView: View {
             Toggle(isOn: $showBuses) { Label("Live Buses", systemImage: "dot.radiowaves.left.and.right") }
             Toggle(isOn: $showMetro) { Label("Metro", systemImage: "tram.fill.tunnel") }
             if City.current.isAthens { Toggle(isOn: $showTram) { Label("Tram", systemImage: "tram.fill") } }  // Thessaloniki has no tram
-            if Flags.on(.suburban) {
-                Toggle(isOn: $showSuburban) { Label("Suburban Railway", systemImage: "train.side.front.car") }
-            }
+            Toggle(isOn: $showSuburban) { Label("Suburban Railway", systemImage: "train.side.front.car") }
         } label: {
             Image(systemName: "square.3.layers.3d")
                 .font(.scaled(15, .medium))
@@ -521,7 +519,7 @@ struct ContentView: View {
             }
             // zoomed in to a few streets: each stop's name under its pin (MapKit keeps them from overlapping)
             // (a little closer than MapKit's own labels needed: these don't move out of each other's way)
-            let named = Flags.on(.mapStopNames) && (visibleRegion?.span.latitudeDelta ?? 1) <= 0.005
+            let named = (visibleRegion?.span.latitudeDelta ?? 1) <= 0.005
             let layout = pinLayout
             let pinScale = Self.pinScale(visibleRegion?.span.latitudeDelta ?? 0)
             ForEach(layout.stops) { stop in

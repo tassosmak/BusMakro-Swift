@@ -93,7 +93,7 @@ extension Model {
             self.lineScreen.detail = detail
             // no route: "not running" only when we could ask (offline it's just not loaded yet)
             self.lineScreen.missing = self.lineScreen.detail == nil && self.online
-            if Flags.on(.routeChanges), let now = self.lineScreen.detail {
+            if let now = self.lineScreen.detail {
                 // in the background: the usual route, to see whether today's differs
                 Task { [transit = self.transit] in
                     let change = await transit.routeChange(line: id, now: now)

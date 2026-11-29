@@ -35,7 +35,7 @@ extension Model {
 
     /// The same, without the app open (Siri, Shortcuts).
     nonisolated static func refine(_ trips: [TripPlanner.Trip], leaving: Date = Date(), planner: TripPlanner? = nil) async -> [TripPlanner.Trip] {
-        let flow = Flags.on(.tripFlow), runOrWait = Flags.on(.tripRunOrWait), lastRide = Flags.on(.lastRideHome)
+        let flow = Flags.on(.smartTrips), runOrWait = Flags.on(.smartTrips), lastRide = Flags.on(.smartTrips)
         let ahead = max(0, Int(leaving.timeIntervalSinceNow / 60))  // minutes from now until you set off
         var out: [TripPlanner.Trip] = []
         await withTaskGroup(of: (Int, TripPlanner.Trip).self) { group in
@@ -177,25 +177,25 @@ struct TripView: View {
     /// Only step-free trips (lifts at stations, stops with wheelchair access), kept for next time.
     @AppStorage("tripStepFree") private var stepFree = false
     @State private var stepFreeNone = false
-    private var sort: TripSort { Flags.on(.tripSort) ? TripSort(rawValue: sortRaw) ?? .fastest : .fastest }
+    private var sort: TripSort { TripSort(rawValue: sortRaw) ?? .fastest }
     enum Field { case from, to }
 
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
                 ends.padding(.horizontal, Style.gap).padding(.top, Style.gap)
-                let picking = editing != nil && Flags.on(.tripFocusPick)
+                let picking = editing != nil && Flags.on(.tripLayout)
                 if !picking {
                     departure.padding(.horizontal, Style.gap).padding(.top, 8)
                         .transition(.opacity.combined(with: .move(edge: .top)))
-                    if Flags.on(.tripOptionsMenu) { Color.clear.frame(height: 8) }
-                    else if Flags.on(.tripFilters) || Flags.on(.tripSort) { filters.padding(.horizontal, Style.gap).padding(.vertical, 8) } else { Color.clear.frame(height: 8) }
+                    if Flags.on(.tripLayout) { Color.clear.frame(height: 8) }
+                    else { filters.padding(.horizontal, Style.gap).padding(.vertical, 8) }
                 } else { Color.clear.frame(height: 8) }
                 Divider()
                 if let editing {
-                    if (Flags.on(.savedTrips) && !model.savedTrips.isEmpty) || !shownRecentTrips.isEmpty { savedRow.transition(.opacity.combined(with: .move(edge: .top))) }
-                    PlaceSearch(model: model, allowHere: model.pickingPlace == nil, external: Flags.on(.tripTypeInField) ? $searchText : nil,
-                                focusOnAppear: !Flags.on(.tripChoicesFirst)) { choice in
+                    if !model.savedTrips.isEmpty || !shownRecentTrips.isEmpty { savedRow.transition(.opacity.combined(with: .move(edge: .top))) }
+                    PlaceSearch(model: model, allowHere: model.pickingPlace == nil, external: Flags.on(.tripLayout) ? $searchText : nil,
+                                focusOnAppear: !Flags.on(.tripLayout)) { choice in
                         // setting Home or Work first ("Take Me Home" with none yet): keep it, then go there
                         if let k = model.pickingPlace, case .place(let p) = choice { model[place: k] = p; model.pickingPlace = nil; from = .here }
                         if editing == .from { from = choice } else { to = choice }
@@ -213,11 +213,11 @@ struct TripView: View {
             #endif
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Close", systemImage: "xmark") { dismiss() } }  // a symbol: the bar's text button didn't follow the largest text sizes
-                if Flags.on(.tripOptionsMenu), editing == nil {
+                if Flags.on(.tripLayout), editing == nil {
                     ToolbarItem(placement: .primaryAction) { optionsMenu }
                 }
                 ToolbarItem(placement: .primaryAction) {
-                    if Flags.on(.savedTrips), let to, let b = point(to) {
+                    if let to, let b = point(to) {
                         let fromPlace: TripPlanner.Place? = { if case .place(let p) = from { return p }; return nil }()
                         let saved = model.savedTrips.first { $0.same(from: fromPlace, to: b) }
                         Button {
@@ -260,7 +260,7 @@ struct TripView: View {
     private var savedRow: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
-                ForEach(Flags.on(.savedTrips) ? model.savedTrips : []) { t in
+                ForEach(model.savedTrips) { t in
                     Button { use(t) } label: {
                         Label(t.title, systemImage: "star.fill")
                             .font(.scaled(13, .semibold)).lineLimit(1)
@@ -280,7 +280,7 @@ struct TripView: View {
                     .buttonStyle(.plain)
                     .accessibilityLabel(Text("Recent trip \(t.title)"))
                     .contextMenu {
-                        if Flags.on(.savedTrips) { Button("Save This Trip", systemImage: "star") { model.savedTrips.append(SavedTrip(from: t.from, to: t.to)) } }
+                        Button("Save This Trip", systemImage: "star") { model.savedTrips.append(SavedTrip(from: t.from, to: t.to)) }
                         Button("Remove", role: .destructive) { model.recentTrips.removeAll { $0.id == t.id } }
                     }
                 }
@@ -292,7 +292,6 @@ struct TripView: View {
 
     /// Recent trips that aren't saved ones.
     private var shownRecentTrips: [SavedTrip] {
-        guard Flags.on(.recents) else { return [] }
         return model.recentTrips.filter { r in !model.savedTrips.contains { $0.same(from: r.from?.place, to: r.to.place) } }
     }
 
@@ -356,8 +355,8 @@ struct TripView: View {
     /// Bus / Metro / Tram: tap to leave one out, long-press for only that one. One is always on.
     private var filters: some View {
         HStack(spacing: 8) {
-            ForEach(Flags.on(.tripFilters) ? [(TripPlanner.Mode.bus, "Bus", "bus.fill"), (.metro, "Metro", "tram.fill.tunnel"), (.tram, "Tram", "tram.fill")]
-                        .filter { City.current.isAthens || $0.0 != .tram } : [], id: \.0) { m, title, symbol in
+            ForEach([(TripPlanner.Mode.bus, "Bus", "bus.fill"), (.metro, "Metro", "tram.fill.tunnel"), (.tram, "Tram", "tram.fill")]
+                        .filter { City.current.isAthens || $0.0 != .tram }, id: \.0) { m, title, symbol in
                 let on = modes.contains(m)
                 Button {
                     var next = modes
@@ -390,20 +389,18 @@ struct TripView: View {
             .accessibilityLabel(Text("Step-free trips only"))
             .accessibilityAddTraits(stepFree ? .isSelected : [])
             Spacer(minLength: 0)
-            if Flags.on(.tripSort) {
-                Menu {
-                    Picker("Sort", selection: $sortRaw) {
-                        ForEach(TripSort.allCases) { Label($0.title, systemImage: $0.symbol).tag($0.rawValue) }
-                    }
-                } label: {
-                    Image(systemName: sort == .fastest ? "arrow.up.arrow.down" : sort.symbol)
-                        .font(.scaled(13, .semibold)).frame(width: 34, height: 32)
-                        .background(sort == .fastest ? Color.subtleFill : Color.accentColor.opacity(0.18), in: Capsule())
-                        .contentTransition(.symbolEffect(.replace))
+            Menu {
+                Picker("Sort", selection: $sortRaw) {
+                    ForEach(TripSort.allCases) { Label($0.title, systemImage: $0.symbol).tag($0.rawValue) }
                 }
-                .accessibilityLabel(Text("Sort trips"))
+            } label: {
+                Image(systemName: sort == .fastest ? "arrow.up.arrow.down" : sort.symbol)
+                    .font(.scaled(13, .semibold)).frame(width: 34, height: 32)
+                    .background(sort == .fastest ? Color.subtleFill : Color.accentColor.opacity(0.18), in: Capsule())
+                    .contentTransition(.symbolEffect(.replace))
             }
-            if Flags.on(.tripFilters), !allModes {
+            .accessibilityLabel(Text("Sort trips"))
+            if !allModes {
                 Button("All") { setModes([.bus, .metro, .tram]) }
                     .font(.scaled(12, .semibold))
                     .transition(.opacity.combined(with: .scale))
@@ -429,10 +426,8 @@ struct TripView: View {
             Toggle(isOn: Binding(get: { stepFree }, set: { stepFree = $0; Task { await plan() } })) {
                 Label("Step-free trips only", systemImage: "figure.roll")
             }
-            if Flags.on(.tripSort) {
-                Picker("Sort", selection: $sortRaw) {
-                    ForEach(TripSort.allCases) { Label($0.title, systemImage: $0.symbol).tag($0.rawValue) }
-                }
+            Picker("Sort", selection: $sortRaw) {
+                ForEach(TripSort.allCases) { Label($0.title, systemImage: $0.symbol).tag($0.rawValue) }
             }
         } label: {
             Image(systemName: "slider.horizontal.3")
@@ -449,7 +444,7 @@ struct TripView: View {
     }
 
     @ViewBuilder private func endButton(_ title: String?, placeholder: LocalizedStringKey, field: Field) -> some View {
-        if Flags.on(.tripTypeInField), editing == field {
+        if Flags.on(.tripLayout), editing == field {
             HStack {
                 TextField(String(localized: "Stop, station, address or place"), text: $searchText)
                     .focused($fieldFocus, equals: field)
@@ -460,7 +455,7 @@ struct TripView: View {
             .font(.scaled(15))
             .padding(.horizontal, 12).frame(minHeight: 40)
             .background(Color.strongFill, in: RoundedRectangle(cornerRadius: Style.controlRadius, style: .continuous))
-            .onAppear { if !Flags.on(.tripChoicesFirst) { fieldFocus = field } }
+            .onAppear { if !Flags.on(.tripLayout) { fieldFocus = field } }
         } else {
             endButtonFace(title, placeholder: placeholder, field: field)
         }
@@ -505,7 +500,7 @@ struct TripView: View {
                         note("Offline: waits from the timetable, not live buses.")
                     }
                     if trips.isEmpty {
-                        if Flags.on(.tripFilters), !allModes {
+                        if !allModes {
                             note("No trip found with only these. Tap All to use every kind.")
                         } else {
                             note("No trip found with up to two changes. Try a place closer to a stop or station.")
@@ -514,7 +509,7 @@ struct TripView: View {
                     ForEach(Array(sort.sorted(trips).enumerated()), id: \.element.id) { i, t in
                         TripCard(trip: t, leaving: leaving, expanded: open == t.id,
                                  alerts: model.alerts(for: t.rides.filter { $0.mode == .bus }.map(\.line)) + model.networkAlerts.filter(\.strike),
-                                 onMap: Flags.on(.tripMap) ? { mapTrip = t } : nil) {
+                                 onMap: { mapTrip = t }) {
                             withAnimation(.smooth(duration: 0.25)) { open = open == t.id ? nil : t.id }
                         } onOpen: { leg in go(to: leg) }
                         .appearing(i)
@@ -568,7 +563,7 @@ struct TripView: View {
         for _ in 0..<60 where model.planner == nil { try? await Task.sleep(for: .milliseconds(500)) }  // the index is still loading
         guard let planner = model.planner else { trips = []; return }
         leaving = max(Date(), departAt ?? Date())
-        var allowed: Set<TripPlanner.Mode>? = !Flags.on(.tripFilters) || allModes ? nil : modes
+        var allowed: Set<TripPlanner.Mode>? = allModes ? nil : modes
         // strike mode: what the strike stops is left out (unless that leaves nothing)
         let left = (allowed ?? [.bus, .metro, .tram]).subtracting(model.strikeModes)
         if !model.strikeModes.isEmpty, !left.isEmpty { allowed = left }
@@ -593,7 +588,7 @@ struct TripView: View {
         var seen: Set<String> = [], merged: [TripPlanner.Trip] = []
         for t in refined {
             let key = t.legs.map { $0.mode == .walk ? "w" : "\($0.mode)|\($0.from.id)>\($0.to.id)" }.joined(separator: ",")
-            if Flags.on(.tripFlow), !seen.insert(key).inserted { continue }
+            if Flags.on(.smartTrips), !seen.insert(key).inserted { continue }
             merged.append(t)
         }
         trips = Array(merged.prefix(5))
@@ -666,7 +661,7 @@ struct TripCard: View {
                     HStack(alignment: .center) {
                         chips
                         Spacer(minLength: 4)
-                        if Flags.on(.tripFares), let f = TripFare.of(trip) {
+                        if let f = TripFare.of(trip) {
                             Text(TripFare.text(f.euros)).font(.scaled(12, .semibold, design: .rounded)).foregroundStyle(.secondary)
                                 .accessibilityLabel(Text("Fare \(TripFare.text(f.euros)), \(f.what)"))
                         }
@@ -697,7 +692,7 @@ struct TripCard: View {
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(alerts) { AlertCard(alert: $0).padding(.bottom, 6) }
                     ForEach(Array(trip.legs.enumerated()), id: \.offset) { _, leg in legRow(leg) }
-                    if Flags.on(.tripFares), let f = TripFare.of(trip) {
+                    if let f = TripFare.of(trip) {
                         Label {
                             Text("\(TripFare.text(f.euros)) · \(f.what)")
                         } icon: { Image(systemName: "ticket") }
@@ -754,7 +749,7 @@ struct TripCard: View {
         if trip.legs[i].run != nil { return String(localized: "Run") }
         let wait = trip.legs[i].wait
         // smart departure: a long wait at the stop says when to set off (and arrive as the bus does)
-        if Flags.on(.tripSmartDeparture), trip.legs[i].waitIsLive, wait >= 5 {
+        if Flags.on(.smartTrips), trip.legs[i].waitIsLive, wait >= 5 {
             return String(localized: "Leave at \(leaving.addingTimeInterval(Double(wait) * 60).formatted(date: .omitted, time: .shortened))")
         }
         return wait <= 1 ? String(localized: "Leave now") : String(localized: "Leave in \(wait) min")
@@ -779,7 +774,7 @@ struct TripCard: View {
                           systemImage: "arrow.turn.up.right")
                         .foregroundStyle(Color.laterText)
                 }
-                if Flags.on(.tripSmartDeparture), r.waitIsLive, r.wait >= 5, r.run == nil {
+                if Flags.on(.smartTrips), r.waitIsLive, r.wait >= 5, r.run == nil {
                     Label(String(localized: "\(r.wait) min less waiting at the stop"), systemImage: "house")
                         .foregroundStyle(.secondary)
                 }

@@ -23,14 +23,13 @@ final class CitySwitch {
     private(set) var city: City
 
     /// The cities you can choose (Thessaloniki only with its flag on).
-    var choices: [City] { Flags.on(.thessaloniki) ? [.athens, .thessaloniki] : [.athens] }
+    var choices: [City] { [.athens, .thessaloniki] }
 
     private init() { city = Self.chosen }
 
     /// At launch: the city to start in.
     static var chosen: City {
         if Flags.on(.citybus) { return .citybus }
-        guard Flags.on(.thessaloniki) else { return .athens }
         return UserDefaults.standard.string(forKey: key).flatMap(City.init(rawValue:)) ?? .athens
     }
 

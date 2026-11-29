@@ -173,7 +173,7 @@ extension Model {
                 let after = l.arrivalsMinutes.first { Double($0) >= eta }
                 // transfer rescue: another line making the same ride, there after you are
                 let rescue: (line: String, minutes: Int)? = {
-                    guard Flags.on(.transferRescue), let planner else { return nil }
+                    guard Flags.on(.smartTrips), let planner else { return nil }
                     let others = Set(planner.sameRide(from: leg.from.id, to: leg.to.id, except: leg.line))
                     return lines.filter { others.contains($0.line) }
                         .compactMap { o in o.arrivalsMinutes.first(where: { Double($0) >= eta }).map { (o.line, $0) } }
