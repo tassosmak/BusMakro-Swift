@@ -6,7 +6,7 @@ The feed's platforms are merged into stations (same name, within 400 m), each li
 common station order per direction, and every station gets its departure times for a typical
 weekday, Saturday and Sunday (minutes after midnight, as gaps from the previous one to stay small).
 The app works out "next trains" from these, so it keeps working after the feed's dates run out."""
-import csv, io, json, math, sys, unicodedata, zipfile
+import csv, io, json, math, os, sys, unicodedata, zipfile
 from collections import Counter, defaultdict
 from datetime import date
 
@@ -86,6 +86,12 @@ PROPER = {
 }
 
 
+class Folder:
+    """The feed as loose files (the Open Data Hub publishes them one by one), read like the zip."""
+    def __init__(self, path): self.path = path
+    def open(self, name): return open(os.path.join(self.path, name), 'rb')
+
+
 def table(z, name):
     return list(csv.DictReader(io.TextIOWrapper(z.open(name), 'utf-8-sig')))
 
@@ -106,7 +112,7 @@ def minutes(t):
 
 
 def main(src, out):
-    z = zipfile.ZipFile(src)
+    z = Folder(src) if os.path.isdir(src) else zipfile.ZipFile(src)
     routes = {r['route_id']: r for r in table(z, 'routes.txt')}
     # platforms → stations
     stations, of_platform = [], {}
