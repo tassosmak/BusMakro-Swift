@@ -159,12 +159,9 @@ extension OASAClient {
             guard let stops = try? await routeStops(routeCode: code) else { continue }
             readAny = true
             guard let i = stops.firstIndex(where: { $0.0 == stopID }) else { continue }
-            var metres = 0.0
-            for k in 0..<i { metres += Geo.distance(stops[k].1, stops[k].2, stops[k + 1].1, stops[k + 1].2) }
-            let travel = metres / Self.pace
             let deps = type == "2" ? sched.come : sched.go
             for dep in deps where dep >= now.addingTimeInterval(-Self.departedSlack) {
-                let arrive = max(dep.addingTimeInterval(travel), now)
+                let arrive = max(dep.addingTimeInterval(Self.travel(line: lineCode, stops: stops, to: i, departing: dep)), now)
                 if best == nil || arrive < best!.arrive { best = Scheduled(depart: dep, arrive: arrive, last: dep == deps.last) }
                 break
             }
@@ -209,10 +206,8 @@ extension OASAClient {
             guard let sched = try? await dailySchedule(code: code, day: now) else { continue }
             for (rc, type) in types {
                 guard let stops = try? await routeStops(routeCode: rc), let i = stops.firstIndex(where: { $0.0 == stopID }) else { continue }
-                var metres = 0.0
-                for k in 0..<i { metres += Geo.distance(stops[k].1, stops[k].2, stops[k + 1].1, stops[k + 1].2) }
                 guard let dep = (type == "2" ? sched.come : sched.go).last else { continue }
-                let arrive = dep.addingTimeInterval(metres / Self.pace)
+                let arrive = dep.addingTimeInterval(Self.travel(line: code, stops: stops, to: i, departing: dep))
                 if arrive > now, best.map({ arrive > $0 }) ?? true { best = arrive }
             }
         }

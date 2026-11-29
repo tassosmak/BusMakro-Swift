@@ -14,11 +14,16 @@ jobs:
       - uses: actions/checkout@v4
       - name: Build rail.json from the newest source (data.gov.gr or the Open Data Hub)
         run: python3 swift/tools/rail_sources.py docs/rail.json
+      - name: Build stoptimes.json, OASA's planned time at every stop (its bus GTFS on the Open Data Hub)
+        run: |
+          sudo apt-get install -y -q libarchive-tools  # bsdtar: the big files come as .rar
+          python3 swift/tools/stop_times.py hub /tmp/stoptimes.json && cp /tmp/stoptimes.json docs/stoptimes.json || echo "stop times skipped"
       - name: Publish if changed
         run: |
-          git diff --quiet docs/rail.json && { echo "No change"; exit 0; }
+          git add -N docs/stoptimes.json 2>/dev/null || true
+          git diff --quiet docs/rail.json docs/stoptimes.json && { echo "No change"; exit 0; }
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add docs/rail.json
-          git commit -m "Metro/tram timetable rebuilt from STASY's feed"
+          git add docs/rail.json docs/stoptimes.json
+          git commit -m "Metro/tram timetable and bus stop times rebuilt"
           git push

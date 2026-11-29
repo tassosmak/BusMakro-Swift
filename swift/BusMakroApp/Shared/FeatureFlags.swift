@@ -49,6 +49,7 @@ enum Flag: String, CaseIterable, Identifiable {
     case mapClusters
     case tripFlow, tripRunOrWait, tripSmartDeparture, lastRideHome, transferRescue
     case openData
+    case gtfsStopTimes
 
     var id: String { rawValue }
 
@@ -72,6 +73,7 @@ enum Flag: String, CaseIterable, Identifiable {
         case .lastRideHome: "Trips: last ride home"
         case .transferRescue: "Trips: transfer rescue"
         case .openData: "OASA open data"
+        case .gtfsStopTimes: "OASA's planned stop times"
         case .nativeTabBar: "Native tab bar"
         case .lastBus: "Last-bus warning"
         case .reportProblem: "Report a Problem"
@@ -145,6 +147,7 @@ enum Flag: String, CaseIterable, Identifiable {
         case .tripSmartDeparture: "A long wait at the first stop: leave at the time that gets you there as the bus comes ('10 min less waiting')."
         case .lastRideHome: "In the evening: the last bus of the trip's first ride, when to leave for it, and a reminder 10 minutes before."
         case .transferRescue: "Following a trip: the change will be missed, so it says which other line makes the same ride in time, or the next of the same."
+        case .gtfsStopTimes: "A scheduled bus's time at your stop from OASA's own plan for every stop (its GTFS, by hour and day) instead of a guess from the distance at 3.2 m/s. Takes effect from the next launch."
         case .openData: "From OASA's open data: stops with a raised kerb for wheelchairs, Line 1 lifts, and in a stop's ⓘ the nearest ticket point, ATH.ENA card office and taxi rank."
         case .mapClusters: "Zoomed out, stops close together gather into a numbered bubble (a tap zooms in) and pins get smaller. Tune it in Debug → Map pins."
         case .departureBoard: "The identity try-out: live minutes in amber, condensed like the countdown signs at Athens stops, on dark ink panels over a muted map. Forces dark mode while on."
@@ -158,7 +161,7 @@ enum Flag: String, CaseIterable, Identifiable {
         case .tripFlow, .tripRunOrWait, .tripSmartDeparture, .lastRideHome, .transferRescue,
              .savedTrips, .twoChangeTrips, .tripMap, .tripFilters, .tripFares, .tripSort, .tripTypeInField, .tripFocusPick, .tripChoicesFirst, .tripOptionsMenu, .shareTrip, .followTrip: .trips
         case .serviceAlerts, .noticeNotifications, .swipeToHide, .routeChanges: .notices
-        case .circularLines, .weekdayTabs, .lastBus, .railFrequencies, .missedRuns: .lines
+        case .circularLines, .weekdayTabs, .lastBus, .railFrequencies, .missedRuns, .gtfsStopTimes: .lines
         case .stationExits, .placeInfo, .mapStopNames, .shareStop, .recents, .openData: .stops
         case .liquidGlass, .departureBoard, .mapClusters, .nativeTabBar, .tapHandleToExpand, .tips, .ratingPrompt, .reportProblem, .thessaloniki, .appleWatch, .feedGliding, .suburban, .citybus: .app
         }

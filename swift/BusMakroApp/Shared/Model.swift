@@ -207,8 +207,9 @@ final class Model: NSObject, CLLocationManagerDelegate {
         OASAClient.warmUp()  // the connections set up now, not on your first tap
         restoreWatches()  // bus alerts set before iOS closed the app
         Task.detached(priority: .background) { OASAClient.Offline.prune() }  // saved answers untouched in 30 days
+        Task.detached(priority: .userInitiated) { StopTimesLoad.load() }  // OASA's planned time at each stop
         // a newer metro/tram timetable, weekly; after the screen's own requests
-        if City.current.isAthens { Task.detached(priority: .background) { try? await Task.sleep(for: .seconds(10)); await Rail.refresh() } }
+        if City.current.isAthens { Task.detached(priority: .background) { try? await Task.sleep(for: .seconds(10)); await Rail.refresh(); await StopTimesLoad.refresh() } }
         if alerts.isEmpty { alerts = Alerts.saved() }  // last time's, at once (and all there is offline)
         lines = (try? await transit.lines()) ?? []
         async let index = StopIndex.load(lines: lines.map(\.id))  // for search; cached for a day
