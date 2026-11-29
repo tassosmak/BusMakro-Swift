@@ -32,10 +32,15 @@ struct Sheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            handle.opacity(1 - folded)
+            handle.opacity(1 - max(folded, strip))
             // the row's 44 pt targets are taller than what shows: the extra overlaps the gaps above and
             // below, so the handle, the menu and the tabs sit evenly and closer
-            header.padding(.vertical, -8).simultaneousGesture(drag, including: folded > 0.5 ? .subviews : .all)
+            ZStack(alignment: .top) {
+                header.opacity(1 - strip).allowsHitTesting(strip < 0.5)
+                // a stop, line or station folded down: its own pill, like home's (the header squeezed in half)
+                if strip > 0 { foldedBar.opacity(strip).allowsHitTesting(strip >= 0.5).offset(y: -20 * strip) }
+            }
+            .padding(.vertical, -8).simultaneousGesture(drag, including: max(folded, strip) > 0.5 ? .subviews : .all)
                 .animation(.spring(response: 0.36, dampingFraction: 0.9), value: model.onBoard)  // the menu row drags the panel too (taps still work)
             if !model.online || model.serviceDown { offline.transition(.opacity.combined(with: .move(edge: .top))) }
             // fades out as the panel nears the slim strip (the strip shows just the handle and the menu)
@@ -48,13 +53,13 @@ struct Sheet: View {
         .sensoryFeedback(.impact(weight: .light), trigger: snapped)
         .padding(.horizontal, Style.gap)
         .padding(.bottom, 16)  // clear of the rounded bottom corners and the home indicator
-        .frame(height: height - 18 * folded, alignment: .top)  // the pill hugs the tabs: same margin above and below as at the sides
+        .frame(height: height - 18 * max(folded, strip), alignment: .top)  // the pill hugs the tabs: same margin above and below as at the sides
         // folded at home: just the two tabs, a pill in the middle (it narrows as it comes down)
-        .frame(maxWidth: 480 - (model.screen == .home && tabsStyle == .quiet ? 324 : 180) * folded)  // two icons: a small pill hugging them
+        .frame(maxWidth: 480 - (model.screen == .home && tabsStyle == .quiet ? 324 : 180) * folded - 60 * strip)  // two icons: a small pill hugging them
         // what doesn't fit stays inside the panel (dragged small, the tabs and list were drawn below it)
         .clipShape(Style.panelShape)
         .panelGlass(Style.panelShape)
-        .offset(y: -14 * folded)  // the pill floats a little higher off the bottom edge
+        .offset(y: -14 * max(folded, strip))  // the pill floats a little higher off the bottom edge
         .alert("Nickname", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
             TextField("Home, Work, Gym…", text: $nickname)
             Button("Save") { if let k = renaming { model.setNickname(nickname, for: k) }; renaming = nil }
@@ -75,6 +80,91 @@ struct Sheet: View {
     private var folded: Double {
         guard model.screen == .home else { return 0 }
         return min(1, max(0, (range.lowerBound + 50 - height) / 50))
+    }
+
+    /// The same for a stop, line or station: 1 folded down to its pill.
+    private var strip: Double {
+        guard model.screen != .home else { return 0 }
+        return min(1, max(0, (range.lowerBound + 50 - height) / 50))
+    }
+
+    /// Opens the panel again to its usual height.
+    private func unfold() {
+        guard !dragged else { return }
+        let target = min(360, range.upperBound)
+        snapped = target
+        withAnimation(.spring(response: 0.36, dampingFraction: 1)) { height = target }
+    }
+
+    /// A stop, line or station folded down: back, what it is with its next bus, and open it again.
+    private var foldedBar: some View {
+        HStack(spacing: 10) {
+            Button {
+                withAnimation { if case .line = model.screen { model.closeLine() } else { model.screen = .home } }
+            } label: {
+                Image(systemName: "chevron.left").font(.scaled(15, .semibold)).foregroundStyle(Color.strongBlue)
+                    .frame(width: 36, height: 36).background(Color.primary.opacity(0.08), in: Circle())
+                    .frame(width: 44, height: 44).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain).accessibilityLabel(Text("Back"))
+            Button(action: unfold) {
+                HStack(spacing: 8) {
+                    if case .line(let id, _) = model.screen { LineBadge(line: id, width: 44) }
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(foldedTitle).font(.scaled(14, .semibold)).lineLimit(1)
+                        if let s = foldedNext { Text(s).font(.scaled(12, .medium)).foregroundStyle(Color.liveText).lineLimit(1) }
+                        else if case .line = model.screen, !model.lineScreen.loading, model.lineScreen.stop != nil {
+                            Text("No buses on the way.").font(.scaled(12)).foregroundStyle(.secondary).lineLimit(1)
+                        }
+                    }
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.up").font(.scaled(13, .semibold)).foregroundStyle(.secondary)
+                        .frame(width: 30, height: 44)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityElement(children: .combine)
+            .accessibilityHint(Text("Opens the panel"))
+        }
+        .frame(minHeight: 44)
+    }
+
+    private var foldedTitle: String {
+        switch model.screen {
+        case .line(let id, _):
+            let l = model.lines.first { $0.id == id }
+            return model.lineScreen.stop.flatMap { model.lineScreen.detail?.stops[$0]?.name }.map { Names.place($0, "") }
+                ?? l.map { Names.place($0.name, $0.nameEnglish) } ?? id
+        default: return placeTitle ?? ""
+        }
+    }
+
+    /// The soonest bus, in a few words: "X95 in 10 min" at a stop, "5 min · 3 stops away" on a line.
+    private var foldedNext: String? {
+        switch model.screen {
+        case .stop:
+            let lines = model.stopScreen.lines ?? []
+            if let l = lines.filter({ !$0.arrivalsMinutes.isEmpty }).min(by: { $0.arrivalsMinutes[0] < $1.arrivalsMinutes[0] }) {
+                let m = l.arrivalsMinutes[0]
+                return m <= 0 ? String(localized: "\(l.line) now") : String(localized: "\(l.line) in \(m) min")
+            }
+            if let l = lines.compactMap({ l in l.scheduled.map { (l.line, $0.arrive) } }).min(by: { $0.1 < $1.1 }) {
+                return String(localized: "\(l.0) at \(l.1.formatted(date: .omitted, time: .shortened))")
+            }
+            return nil
+        case .line:
+            let a = model.approaching
+            guard let b = model.pinned.flatMap({ p in a.first { $0.vehicle.id == p } }) ?? a.first else { return nil }
+            let m = Int((b.seconds / 60).rounded())
+            return (m <= 0 ? String(localized: "Now") : String(localized: "\(m) min")) + " · "
+                + (b.stopsAway == 1 ? String(localized: "1 stop away") : String(localized: "\(b.stopsAway) stops away"))
+        case .station(let id):
+            guard let d = Rail.shared?.next(at: id, count: 1).first else { return nil }
+            let line = Rail.shared?.line(d.line)?.shown ?? d.line
+            return d.minutes <= 0 ? String(localized: "\(line) now") : String(localized: "\(line) in \(d.minutes) min")
+        default: return nil
+        }
     }
 
     // Drag the handle to resize; it snaps to the nearest of strip / normal / full.

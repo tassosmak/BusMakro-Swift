@@ -770,3 +770,5 @@
 "Accessibility details © OpenStreetMap contributors; raised kerbs, Line 1 lifts, ticket points, card offices and taxi ranks: OASA open data (CC BY 4.0). They can be missing or out of date." = "Στοιχεία προσβασιμότητας © συντελεστές OpenStreetMap· υπερυψωμένα πεζοδρόμια, ανελκυστήρες Γραμμής 1, σημεία πώλησης εισιτηρίων, έκδοσης καρτών και πιάτσες ταξί: ανοιχτά δεδομένα ΟΑΣΑ (CC BY 4.0). Μπορεί να λείπουν ή να μην είναι ενημερωμένα.";
 "OASA's planned stop times" = "Προγραμματισμένες ώρες στάσεων ΟΑΣΑ";
 "Scheduled bus, no live position" = "Προγραμματισμένο λεωφορείο, χωρίς ζωντανή θέση";
+"%@ at %@" = "%1$@ στις %2$@";
+"Opens the panel" = "Ανοίγει το πάνελ";
