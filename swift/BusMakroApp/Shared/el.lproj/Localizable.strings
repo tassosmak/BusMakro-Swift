@@ -753,3 +753,18 @@
 "Plan from it: stay on, then change" = "Σχεδίασε από αυτό: μείνε μέσα, μετά άλλαξε";
 " stop" = " στάση";
 " stops" = " στάσεις";
+
+/* OASA open data */
+"OASA open data" = "Ανοιχτά δεδομένα ΟΑΣΑ";
+"Raised kerb for the ramp" = "Υπερυψωμένο πεζοδρόμιο για τη ράμπα";
+"Tickets" = "Εισιτήρια";
+"ATH.ENA personal card" = "Προσωποποιημένη κάρτα ATH.ENA";
+"Taxi rank" = "Πιάτσα ταξί";
+"Kiosk or shop" = "Περίπτερο ή κατάστημα";
+"Ticket machine" = "Αυτόματο μηχάνημα εισιτηρίων";
+"Ticket office" = "Εκδοτήριο";
+"Metro station" = "Σταθμός μετρό";
+"Tram stop" = "Στάση τραμ";
+"%lld m" = "%lld μ.";
+"%lld min walk" = "%lld λεπτά με τα πόδια";
+"Accessibility details © OpenStreetMap contributors; raised kerbs, Line 1 lifts, ticket points, card offices and taxi ranks: OASA open data (CC BY 4.0). They can be missing or out of date." = "Στοιχεία προσβασιμότητας © συντελεστές OpenStreetMap· υπερυψωμένα πεζοδρόμια, ανελκυστήρες Γραμμής 1, σημεία πώλησης εισιτηρίων, έκδοσης καρτών και πιάτσες ταξί: ανοιχτά δεδομένα ΟΑΣΑ (CC BY 4.0). Μπορεί να λείπουν ή να μην είναι ενημερωμένα.";

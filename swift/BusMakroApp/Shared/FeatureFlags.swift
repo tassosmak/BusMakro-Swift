@@ -48,6 +48,7 @@ enum Flag: String, CaseIterable, Identifiable {
     case departureBoard
     case mapClusters
     case tripFlow, tripRunOrWait, tripSmartDeparture, lastRideHome, transferRescue
+    case openData
 
     var id: String { rawValue }
 
@@ -70,6 +71,7 @@ enum Flag: String, CaseIterable, Identifiable {
         case .tripSmartDeparture: "Trips: smart departure"
         case .lastRideHome: "Trips: last ride home"
         case .transferRescue: "Trips: transfer rescue"
+        case .openData: "OASA open data"
         case .nativeTabBar: "Native tab bar"
         case .lastBus: "Last-bus warning"
         case .reportProblem: "Report a Problem"
@@ -143,6 +145,7 @@ enum Flag: String, CaseIterable, Identifiable {
         case .tripSmartDeparture: "A long wait at the first stop: leave at the time that gets you there as the bus comes ('10 min less waiting')."
         case .lastRideHome: "In the evening: the last bus of the trip's first ride, when to leave for it, and a reminder 10 minutes before."
         case .transferRescue: "Following a trip: the change will be missed, so it says which other line makes the same ride in time, or the next of the same."
+        case .openData: "From OASA's open data: stops with a raised kerb for wheelchairs, Line 1 lifts, and in a stop's ⓘ the nearest ticket point, ATH.ENA card office and taxi rank."
         case .mapClusters: "Zoomed out, stops close together gather into a numbered bubble (a tap zooms in) and pins get smaller. Tune it in Debug → Map pins."
         case .departureBoard: "The identity try-out: live minutes in amber, condensed like the countdown signs at Athens stops, on dark ink panels over a muted map. Forces dark mode while on."
         case .liquidGlass: "iOS 26's Liquid Glass for the panel, search bar, buttons and side menu, instead of the frosted material. It flashed dark during the panel animation on iOS 26.0, so check that. Needs iOS 26."
@@ -156,7 +159,7 @@ enum Flag: String, CaseIterable, Identifiable {
              .savedTrips, .twoChangeTrips, .tripMap, .tripFilters, .tripFares, .tripSort, .tripTypeInField, .tripFocusPick, .tripChoicesFirst, .tripOptionsMenu, .shareTrip, .followTrip: .trips
         case .serviceAlerts, .noticeNotifications, .swipeToHide, .routeChanges: .notices
         case .circularLines, .weekdayTabs, .lastBus, .railFrequencies, .missedRuns: .lines
-        case .stationExits, .placeInfo, .mapStopNames, .shareStop, .recents: .stops
+        case .stationExits, .placeInfo, .mapStopNames, .shareStop, .recents, .openData: .stops
         case .liquidGlass, .departureBoard, .mapClusters, .nativeTabBar, .tapHandleToExpand, .tips, .ratingPrompt, .reportProblem, .thessaloniki, .appleWatch, .feedGliding, .suburban, .citybus: .app
         }
     }
@@ -168,7 +171,7 @@ enum Flag: String, CaseIterable, Identifiable {
         case .circularLines, .nativeTabBar, .weekdayTabs, .railFrequencies, .feedGliding, .missedRuns, .citybus,
              .tripTypeInField, .tripFocusPick, .tripChoicesFirst, .tripOptionsMenu,
              .appleWatch, .departureBoard, .mapClusters,
-             .tripFlow, .tripRunOrWait, .tripSmartDeparture, .lastRideHome, .transferRescue: false  // the Apple Watch app is still being built: off in releases, not embedded (on in Debug builds)
+             .tripFlow, .tripRunOrWait, .tripSmartDeparture, .lastRideHome, .transferRescue, .openData: false  // the Apple Watch app is still being built: off in releases, not embedded (on in Debug builds)
         default: true
         }
     }

@@ -131,7 +131,13 @@ struct StationLift: Decodable, Hashable, Identifiable {
         return (try? JSONDecoder().decode([String: [StationLift]].self, from: data)) ?? [:]
     } }
 
-    static func at(_ station: String) -> [StationLift] { Flags.on(.stationExits) ? all[station] ?? [] : [] }
+    static func at(_ station: String) -> [StationLift] { Flags.on(.stationExits) ? merged(station) : [] }
+
+    /// OpenStreetMap's lifts and OASA's (Line 1), each lift once (OASA's when both have one within 25 m).
+    static func merged(_ station: String) -> [StationLift] {
+        let oasa = OASAOpenData.lifts(station)
+        return oasa + (all[station] ?? []).filter { l in !oasa.contains { Geo.distance(l.lat, l.lon, $0.lat, $0.lon) < 25 } }
+    }
 
     /// For the map: lifts that aren't at an entrance already shown (OpenStreetMap often puts a lift
     /// on the same spot as the step-free entrance it serves, and the two pins sat on top of each other).
@@ -149,7 +155,7 @@ enum StepFree {
     }
     static func ok(_ p: TripPlanner.Place, _ mode: TripPlanner.Mode) -> Bool {
         switch mode {
-        case .metro: return !(StationLift.all[p.id] ?? []).isEmpty
+        case .metro: return !StationLift.merged(p.id).isEmpty
         default:
             let s = Stop(id: p.id, name: p.name, nameEnglish: "", street: "", latitude: p.lat, longitude: p.lon)
             return StopAccess.of(s).value("w") != .no
@@ -185,13 +191,15 @@ struct StopAccess {
 
     /// By the stop's number, else the OpenStreetMap stop within 20 m of it.
     static func of(_ stop: Stop) -> StopAccess {
-        guard let f = file else { return StopAccess(values: [:]) }
+        guard let f = file else { return OASAOpenData.raisedKerb(stop.id) ? StopAccess(values: ["k": .yes, "w": .yes]) : StopAccess(values: [:]) }
         var info = f.ref[stop.id]
         if info == nil {
             let near = f.pos.map { ($0, Geo.distance(stop.latitude, stop.longitude, $0.lat, $0.lon)) }.min { $0.1 < $1.1 }
             if let (p, d) = near, d <= 20 { info = p.info }
         }
-        return StopAccess(values: (info ?? [:]).compactMapValues(Value.init(rawValue:)))
+        var values = (info ?? [:]).compactMapValues(Value.init(rawValue:))
+        if OASAOpenData.raisedKerb(stop.id) { values["k"] = .yes; values["w"] = .yes }  // OASA's own list, newer than the map's
+        return StopAccess(values: values)
     }
 }
 
@@ -211,7 +219,8 @@ struct PlaceInfoSheet: View {
                 }
                 Section {
                 } footer: {
-                    Text("Accessibility details © OpenStreetMap contributors. They can be missing or out of date.")
+                    Text(OASAOpenData.on ? "Accessibility details © OpenStreetMap contributors; raised kerbs, Line 1 lifts, ticket points, card offices and taxi ranks: OASA open data (CC BY 4.0). They can be missing or out of date."
+                                         : "Accessibility details © OpenStreetMap contributors. They can be missing or out of date.")
                 }
             }
             .navigationTitle(title)
@@ -245,6 +254,7 @@ struct PlaceInfoSheet: View {
                 Text("No details for this stop yet.").foregroundStyle(.secondary)
             } else {
                 access("figure.roll", String(localized: "Wheelchair access"), a.value("w"))
+                if a.value("k") == .yes { access("road.lanes", String(localized: "Raised kerb for the ramp"), .yes) }
                 access("tray.full", String(localized: "Shelter"), a.value("s"))
                 access("chair.lounge", String(localized: "Bench"), a.value("b"))
                 access("lightbulb", String(localized: "Lit at night"), a.value("l"))
@@ -252,6 +262,7 @@ struct PlaceInfoSheet: View {
                 access("circle.grid.3x3", String(localized: "Tactile paving"), a.value("t"))
             }
         }
+        OpenDataNearby(lat: stop.latitude, lon: stop.longitude) { c in dismiss(); model.mapFocus = c }
     }
 
     @ViewBuilder private func stationInfo(_ id: String) -> some View {
@@ -289,6 +300,7 @@ struct PlaceInfoSheet: View {
                 }
             }
         }
+        if let st { OpenDataNearby(lat: st.lat, lon: st.lon) { c in dismiss(); model.mapFocus = c } }
     }
 
     private func row(_ symbol: String, _ title: String, _ value: String, copy: String? = nil) -> some View {
