@@ -883,6 +883,13 @@ struct PlaceSearch: View {
                         // not detected (yet): say which bus you're on, from the ones around you
                         row("bus.fill", String(localized: "I'm on a bus"), String(localized: "Plan from it: stay on, then change"), tint: .orange) {
                             withAnimation(.snappy) { pickingBus.toggle() }
+                            // the buses open under this row: the keyboard had them hidden, so a tap seemed to do nothing
+                            if pickingBus {
+                                focused = false
+                                #if os(iOS)
+                                UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)  // the From/To field's own keyboard too
+                                #endif
+                            }
                             if pickingBus, nearBuses == nil { Task { nearBuses = await model.nearestBuses() } }
                         }
                         if pickingBus {

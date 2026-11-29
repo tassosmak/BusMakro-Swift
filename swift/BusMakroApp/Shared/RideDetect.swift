@@ -50,11 +50,18 @@ extension Model {
         return await busesAround(me, lines: 14).map { c in
             let p = Movement.position(c.v, route: Movement.route(for: c.v), hold: 0, now: now)
             return NearBus(line: c.line, bus: c.v.id, metres: Geo.distance(me.latitude, me.longitude, p.0, p.1),
-                           to: c.v.tripLabel.map { Names.place($0, "") })
+                           to: c.v.tripLabel.map { Self.tripRoute(Names.place($0, "")) })
         }
         .filter { $0.metres < 1500 }
         .sorted { $0.metres < $1.metres }
         .prefix(10).map { $0 }
+    }
+
+    /// "13:15 Ippokratous → Votanikos" (the feed's trip: the time it set off, then its route) as just
+    /// the route: beside a bus near you the time read as when it comes.
+    static func tripRoute(_ label: String) -> String {
+        let parts = label.split(separator: " ", maxSplits: 1).map(String.init)
+        return parts.count == 2 && parts[0].contains(":") && parts[0].count <= 5 ? parts[1] : label
     }
 
     private func match(_ cands: [(line: String, v: Vehicle)], me: CLLocationCoordinate2D, now: Date) {
