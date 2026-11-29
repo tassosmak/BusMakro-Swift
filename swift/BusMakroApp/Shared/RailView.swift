@@ -167,7 +167,7 @@ struct StationContent: View {
                             TrainCard(line: g.line, to: g.to, departures: g.deps).appearing(i)
                         }
                         Text(rail.isOutOfDate(now)
-                             ? "Times from STASY's last published timetable (summer 2026): today's trains can differ. Trains have no live data."
+                             ? "Times from STASY's last published timetable (to \(Self.until(rail))): today's trains can differ. Trains have no live data."
                              : "Scheduled times from STASY's timetable: trains have no live data.")
                             .font(.scaled(10)).foregroundStyle(.subtle).multilineTextAlignment(.center)
                             .frame(maxWidth: .infinity).padding(.top, 6)
@@ -177,6 +177,13 @@ struct StationContent: View {
             }
             .onReceive(timer) { now = $0 }
         }
+    }
+
+    /// The timetable's last day, "31 October" (it said "summer 2026" whatever the feed).
+    static func until(_ rail: Rail) -> String {
+        guard let v = rail.valid?.last, v.count == 8, let y = Int(v.prefix(4)), let m = Int(v.dropFirst(4).prefix(2)), let d = Int(v.suffix(2)),
+              let date = Calendar(identifier: .gregorian).date(from: DateComponents(year: y, month: m, day: d)) else { return "?" }
+        return date.formatted(.dateTime.day().month(.wide))
     }
 
     private static let hm: DateFormatter = { let f = DateFormatter(); f.dateFormat = "HH:mm"; f.timeZone = OASAClient.athens; return f }()

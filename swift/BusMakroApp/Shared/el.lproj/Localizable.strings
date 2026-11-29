@@ -510,7 +510,7 @@
 "Limited" = "Περιορισμένη";
 "No" = "Όχι";
 "Unknown" = "Άγνωστο";
-"Times from STASY's last published timetable (summer 2026): today's trains can differ. Trains have no live data." = "Ώρες από το τελευταίο δρομολόγιο της ΣΤΑΣΥ (καλοκαίρι 2026): τα σημερινά δρομολόγια μπορεί να διαφέρουν. Τα τρένα δεν έχουν ζωντανά δεδομένα.";
+"Times from STASY's last published timetable (to %@): today's trains can differ. Trains have no live data." = "Ώρες από το τελευταίο δρομολόγιο της ΣΤΑΣΥ (έως %@): τα σημερινά δρομολόγια μπορεί να διαφέρουν. Τα τρένα δεν έχουν ζωντανά δεδομένα.";
 "From %@ · %@ · %lld min" = "Από %1$@ · %2$@ · %3$lld λεπ.";
 "%@ from %@, %@, get off at %@" = "%1$@ από %2$@, %3$@, κατέβα στο %4$@";
 "%@ · %lld min · get off at %@" = "%1$@ · %2$lld λεπ. · αποβίβαση στη στάση %3$@";
