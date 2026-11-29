@@ -105,7 +105,9 @@ struct DebugView: View {
                     Toggle("Service down banner", isOn: $model.serviceDown)
                     Button(sent ? "Sent — lock the phone to see it" : "Test notification in 5 s") { testNotification() }
                     Button("Test Live Activity (040, 4 stops, 6 min, 5 min walk)") { Self.testActivity() }
+                    #if DEBUG
                     Button("Test trip Live Activity (040, 3 stops left)") { TripLive.test() }
+                    #endif
                     Button("Test Live Activity: leave now, 2 stops") {
                         LiveBus.update("TEST", watch: BusWatch(line: "040", stop: "400022", stopName: "Σύνταγμα", stops: 2),
                                        stopsAway: 2, seconds: 240, walk: 5, leave: true, then: 12, next: "Σύνταγμα")
