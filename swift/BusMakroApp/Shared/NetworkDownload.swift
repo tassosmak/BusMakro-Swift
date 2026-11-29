@@ -27,6 +27,7 @@ enum NetworkDownload {
     static func schedule() {
         let r = BGProcessingTaskRequest(identifier: task)
         r.requiresNetworkConnectivity = true
+        r.requiresExternalPower = true  // hundreds of requests: while it charges (usually overnight), never on battery
         r.earliestBeginDate = (last ?? .distantPast).addingTimeInterval(20 * 3600)
         try? BGTaskScheduler.shared.submit(r)
     }
