@@ -20,6 +20,7 @@ extension Model {
         }
         routes = r; holds = h; renewedAt = Date()
         drawn = drawn.filter { id, _ in lineScreen.vehicles.contains { $0.id == id } || stopScreen.buses.contains { $0.vehicle.id == id } }
+        drawnNow = drawn
         if moveTask == nil, !(lineScreen.vehicles.isEmpty && stopScreen.buses.isEmpty) {
             moveTask = Task { [weak self] in
                 // only while buses are drawn: it woke the app every second all day for nothing to move
@@ -60,7 +61,7 @@ extension Model {
 
     func tickBuses() {
         // nothing moving: don't touch state, or the whole map redraws every second for nothing
-        if lineScreen.vehicles.isEmpty && stopScreen.buses.isEmpty { if !drawn.isEmpty { drawn = [:] }; return }
+        if lineScreen.vehicles.isEmpty && stopScreen.buses.isEmpty { if !drawn.isEmpty { drawn = [:]; drawnNow = [:] }; return }
         let now = Date()
         var next: [String: CLLocationCoordinate2D] = [:]
         for v in lineScreen.vehicles + stopScreen.buses.map(\.vehicle) {
@@ -78,6 +79,10 @@ extension Model {
             next[v.id] = CLLocationCoordinate2D(latitude: p.0, longitude: p.1)
         }
         if next.count != drawn.count || next.contains(where: { k, v in drawn[k].map { $0.latitude != v.latitude || $0.longitude != v.longitude } ?? true }) { if LowPower.shared.on { drawn = next } else { withAnimation(.linear(duration: 1)) { drawn = next } } }  // glide between the once-a-second positions
+        drawnNow = next
+        // the panel's minutes and stops away: told only when one of them changes
+        let seen = approaching.map { "\($0.vehicle.id)|\($0.stopsAway)|\(Int(($0.seconds / 60).rounded()))|\($0.official)" }
+        if seen != approachingSeen { approachingSeen = seen; approachingStamp &+= 1 }
         if pinned != nil { tick += 1 }  // only the map following a pinned bus needs it
     }
 

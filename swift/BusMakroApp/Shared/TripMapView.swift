@@ -422,7 +422,8 @@ private struct TripPin: View {
             if focused && !reduceMotion {
                 Circle().stroke(tint, lineWidth: 3).frame(width: size, height: size)
                     .scaleEffect(pulse ? 2.2 : 1).opacity(pulse ? 0 : 0.8)
-                    .onAppear { pulse = false; withAnimation(.easeOut(duration: 1.2).repeatForever(autoreverses: false)) { pulse = true } }
+                    // three ripples to catch the eye, then still: an endless one had SwiftUI redraw every frame for the whole ride
+                    .onAppear { pulse = false; withAnimation(.easeOut(duration: 1.2).repeatCount(3, autoreverses: false)) { pulse = true } }
                     .onDisappear { pulse = false }
             }
             Image(systemName: symbol).font(.system(size: small ? 11 : 13, weight: .bold)).foregroundStyle(.white)

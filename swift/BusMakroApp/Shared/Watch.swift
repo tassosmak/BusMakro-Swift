@@ -338,6 +338,15 @@ extension Model {
         return content
     }
 
+    /// How long until the alerts look again: 20 s once a bus is within 12 minutes (the "leave now" and
+    /// "almost here" moments), 40 s before that, 60 s while the soonest is over 20 minutes away. Every
+    /// look wakes the radio, in the background too, and an alert is often set long before its bus comes.
+    var watchPollSeconds: Double {
+        let soonest = watches.values.compactMap(\.secondsLeft).min()
+        guard let soonest else { return 20 }
+        return soonest > 20 * 60 ? 60 : soonest > 12 * 60 ? 40 : 20
+    }
+
     func startWatchLoop() {
         guard watchTask == nil else { return }
         keepRunningInBackground(true)
@@ -345,7 +354,7 @@ extension Model {
             // each line's route once (it was read from disk and decoded every 20 s, in the background too)
             var routes: [String: LineDetail] = [:]
             while let self, !self.watches.isEmpty {
-                try? await Task.sleep(for: .seconds(20))
+                try? await Task.sleep(for: .seconds(self.watchPollSeconds))
                 for line in Set(self.watches.values.map(\.line)) {
                     if routes[line] == nil { routes[line] = try? await TransitClient().detail(line: line) }
                     if let live = try? await TransitClient().live(line: line),

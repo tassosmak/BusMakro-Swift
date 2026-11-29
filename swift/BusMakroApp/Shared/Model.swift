@@ -58,6 +58,12 @@ final class Model: NSObject, CLLocationManagerDelegate {
     // the buses on the map (MapBuses.swift)
     /// Where each bus is drawn now (moved along its road once a second, see Movement).
     var drawn: [String: CLLocationCoordinate2D] = [:]
+    /// The same positions, not observed: what `approaching` reads, so the views using it (the panel, the
+    /// arrivals, each bus pin's VoiceOver text) aren't rebuilt every second, only when `approachingStamp` moves.
+    @ObservationIgnored var drawnNow: [String: CLLocationCoordinate2D] = [:]
+    /// Moves when a bus's minutes or stops away to the chosen stop change (what you'd see).
+    var approachingStamp = 0
+    @ObservationIgnored var approachingSeen: [String] = []
     /// Where the line's scheduled buses would be (OASA's plan), with no live bus near: drawn faded.
     var plannedDrawn: [String: CLLocationCoordinate2D] = [:]
     var routes: [String: Movement.Route] = [:]

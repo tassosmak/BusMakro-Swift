@@ -295,10 +295,11 @@ extension Model {
     }
 
     var approaching: [Approaching] {
+        _ = approachingStamp  // views follow this, not the positions moving every second
         guard let d = lineScreen.detail, let s = lineScreen.stop else { return [] }
         // from where each bus is drawn, not its last fix: a bus seen passing stops counts them down
         let now = Date()
-        let here = lineScreen.vehicles.map { v in drawn[v.id].map { v.moved(to: $0.latitude, $0.longitude, at: now) } ?? v }
+        let here = lineScreen.vehicles.map { v in drawnNow[v.id].map { v.moved(to: $0.latitude, $0.longitude, at: now) } ?? v }
         return LineMath.approaching(s, detail: d, live: here, official: lineScreen.official, now: now)
     }
 

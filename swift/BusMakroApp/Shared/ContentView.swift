@@ -119,17 +119,7 @@ struct ContentView: View {
             withAnimation { camera = .region(MKCoordinateRegion(
                 center: CLLocationCoordinate2D(latitude: center.latitude - span.latitudeDelta * 0.2, longitude: center.longitude), span: span)) }
         }
-        .onChange(of: model.tick) {
-            // follow the pinned bus: re-centre only once it has moved ~25 m, with a short animation.
-            // (Animating the camera every second kept the map always mid-animation, and taps on the
-            // panel were lost while following.)
-            guard let p = model.pinnedPosition else { followedAt = nil; return }
-            if let f = followedAt, Geo.distance(f.latitude, f.longitude, p.latitude, p.longitude) < 25 { return }
-            followedAt = p
-            withAnimation(.easeInOut(duration: 0.4)) {
-                camera = .camera(MapCamera(centerCoordinate: p, distance: 1400, pitch: map3D ? 45 : 0))
-            }
-        }
+        .background { FollowPinned(model: model, camera: $camera, followedAt: $followedAt, map3D: map3D) }
         .onChange(of: map3D) {
             // 3D buildings only show on a tilted map: tilt to 55° (and back to flat) around the current centre
             guard let region = visibleRegion else { return }
@@ -683,6 +673,32 @@ struct ContentView: View {
 }
 
 /// A live bus: green dot with a white ring and a heading arrow; faded when its fix is old.
+/// Follows the pinned bus with the map. On its own, invisible view: `.onChange(of: model.tick)` on the
+/// main screen made the whole screen (map, every pin, the panel) depend on the once-a-second tick, so all
+/// of it was invalidated every second while a bus was followed (a third of the main thread's work).
+private struct FollowPinned: View {
+    let model: Model
+    @Binding var camera: MapCameraPosition
+    @Binding var followedAt: CLLocationCoordinate2D?
+    let map3D: Bool
+
+    var body: some View {
+        Color.clear.frame(width: 0, height: 0)
+            .onChange(of: model.tick) {
+                // follow the pinned bus: re-centre only once it has moved ~25 m, with a short animation.
+                // (Animating the camera every second kept the map always mid-animation, and taps on the
+                // panel were lost while following.)
+                guard let p = model.pinnedPosition else { followedAt = nil; return }
+                if let f = followedAt, Geo.distance(f.latitude, f.longitude, p.latitude, p.longitude) < 25 { return }
+                followedAt = p
+                withAnimation(.easeInOut(duration: 0.4)) {
+                    camera = .camera(MapCamera(centerCoordinate: p, distance: 1400, pitch: map3D ? 45 : 0))
+                }
+            }
+            .accessibilityHidden(true)
+    }
+}
+
 /// A trip that should be here by OASA's timetable and plan, with no live bus seen: the bus's shape,
 /// hollow and dashed, with a clock, so it never reads as a real bus.
 struct PlannedBusMarker: View {

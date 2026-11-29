@@ -629,18 +629,13 @@ struct PanelContent: View {
 
 
 
-/// The bus button's fill: quiet grey, or while a bus is tracked a soft yellow that breathes slowly
-/// (it's live, so it moves; held still with Reduce Motion).
+/// The bus button's fill: quiet grey, or a soft yellow while a bus is tracked. Steady: it used to
+/// breathe, and that endless animation had SwiftUI rebuild the screen every frame for as long as an
+/// alert ran (over a second of main-thread work a minute, sitting at home).
 struct TrackBreath: View {
     let on: Bool
-    @State private var breathe = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var body: some View {
-        Capsule().fill(on ? Color.yellow.opacity(breathe ? 0.42 : 0.22) : Color.primary.opacity(0.6 * 0.16))
-            .onChange(of: on, initial: true) { _, now in
-                breathe = false
-                guard now, !reduceMotion else { return }
-                withAnimation(.easeInOut(duration: 1.6).repeatForever(autoreverses: true)) { breathe = true }
-            }
+        Capsule().fill(on ? Color.yellow.opacity(0.34) : Color.primary.opacity(0.6 * 0.16))
+            .animation(.easeInOut(duration: 0.3), value: on)
     }
 }
