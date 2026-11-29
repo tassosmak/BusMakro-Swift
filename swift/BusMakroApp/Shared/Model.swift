@@ -102,6 +102,8 @@ final class Model: NSObject, CLLocationManagerDelegate {
     /// The last trip planned (where to, when): shown as a pill on the home screen for a while, so a
     /// closed planner is a tap away again.
     var activeTrip: (from: TripEnd, to: TripPlanner.Place, at: Date)?
+    /// The planner's last results, for that trip: shown at once when the pill reopens it, while it plans again.
+    @ObservationIgnored var lastTrips: (to: TripPlanner.Place, leaving: Date, trips: [TripPlanner.Trip])?
     /// Where the planner starts from when it opens with `tripTo` (nil: where you are).
     var tripFrom: TripEnd?
     /// The planner opens straight onto the followed trip's map (the home pill, while following).

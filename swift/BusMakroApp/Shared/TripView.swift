@@ -158,6 +158,8 @@ struct TripView: View {
     @State private var searchText = ""
     @FocusState private var fieldFocus: Field?
     @State private var trips: [TripPlanner.Trip]?
+    /// Showing the last results (from the pill) while the trip is planned again: faded until the new ones come.
+    @State private var stale = false
     /// The waits came without a signal (the timetable's): worked out with each plan, so the note stays true.
     @State private var plannedOffline = false
     @State private var open: String?
@@ -250,7 +252,14 @@ struct TripView: View {
                 trips = [f.trip]
                 mapTrip = f.trip
             } else if let t = model.pendingTrip { use(t); model.pendingTrip = nil }
-            else if let t = model.tripTo { from = model.tripFrom ?? here; to = .place(t); model.tripTo = nil; model.tripFrom = nil; Task { await plan() } }
+            else if let t = model.tripTo {
+                from = model.tripFrom ?? here; to = .place(t); model.tripTo = nil; model.tripFrom = nil
+                // back from the home pill: the last results at once (they took the replan's few seconds to come back)
+                if let last = model.lastTrips, last.to.lat == t.lat, last.to.lon == t.lon {
+                    trips = last.trips; leaving = last.leaving; stale = true
+                }
+                Task { await plan() }
+            }
             else if to == nil { editing = .to }
         }
         .onDisappear { model.pickingPlace = nil }
@@ -513,7 +522,9 @@ struct TripView: View {
                             withAnimation(.smooth(duration: 0.25)) { open = open == t.id ? nil : t.id }
                         } onOpen: { leg in go(to: leg) }
                         .appearing(i)
+                        .opacity(stale ? 0.55 : 1)
                     }
+                    if stale { ProgressView().controlSize(.small).padding(.top, 2) }
                     if !trips.isEmpty {
                         Text("Times are estimates. Waits come from live arrivals (bus) or the timetable (train) where there are some; tap a trip to see each one.")
                             .font(.scaled(10)).foregroundStyle(.tertiary).multilineTextAlignment(.center).padding(.top, 4)
@@ -549,19 +560,19 @@ struct TripView: View {
             for _ in 0..<10 where model.userLocation == nil { try? await Task.sleep(for: .milliseconds(500)) }
             // (a newer plan went out while waiting, from somewhere else: it decides)
             guard gen == planGen else { return }
-            if model.userLocation == nil { noLocation = true; return }
+            if model.userLocation == nil { noLocation = true; stale = false; return }
         }
         noLocation = false
         guard var a = point(from) ?? (from.isBus ? TripPlanner.Place(name: from.title, lat: 0, lon: 0) : nil), let b = point(to) else { return }
-        trips = nil
+        if !stale { trips = nil }
         // on a bus: its stops ahead, from where it is now
         var onBus: TripPlanner.OnBus?
         if case .bus(let line, let id) = from {
-            guard let found = await model.busForPlanner(line: line, bus: id) else { trips = []; return }
+            guard let found = await model.busForPlanner(line: line, bus: id) else { trips = []; stale = false; return }
             a = found.place; onBus = found.onBus
         }
         for _ in 0..<60 where model.planner == nil { try? await Task.sleep(for: .milliseconds(500)) }  // the index is still loading
-        guard let planner = model.planner else { trips = []; return }
+        guard let planner = model.planner else { trips = []; stale = false; return }
         leaving = max(Date(), departAt ?? Date())
         var allowed: Set<TripPlanner.Mode>? = allModes ? nil : modes
         // strike mode: what the strike stops is left out (unless that leaves nothing)
@@ -578,7 +589,7 @@ struct TripView: View {
         guard gen == planGen else { return }
         model.rememberTrip(from: { if case .place(let p) = from { return p }; return nil }(), to: b)
         model.activeTrip = (from, b, Date())  // the home screen's pill back to it
-        trips = Array(rough.prefix(5))
+        if !stale { trips = Array(rough.prefix(5)) }  // (the last results stay until the live ones are in)
         // the live waits for all of them, then the 5 fastest: a trip that looked slow on a typical wait
         // but has its bus right there was dropped before its live time was ever asked
         let refined = await model.refine(rough, leaving: leaving)
@@ -591,7 +602,8 @@ struct TripView: View {
             if Flags.on(.smartTrips), !seen.insert(key).inserted { continue }
             merged.append(t)
         }
-        trips = Array(merged.prefix(5))
+        trips = Array(merged.prefix(5)); stale = false
+        model.lastTrips = (b, leaving, Array(merged.prefix(5)))
         plannedOffline = !model.online || NetHealth.weak
     }
 
