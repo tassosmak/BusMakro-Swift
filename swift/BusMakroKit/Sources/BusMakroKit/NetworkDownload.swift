@@ -2,7 +2,7 @@ import Foundation
 
 extension OASAClient {
     /// The whole network on the phone: every line's routes, each route's stops and today's timetable
-    /// (all kept a week, so a later run asks only for what's new: another day's timetable). With it,
+    /// (routes and stops kept a week, so a later run asks again only for the day's timetable). With it,
     /// any stop in Athens shows scheduled times with no signal, and trips can be planned offline.
     /// Four requests at a time; stops early when `stop()` says so (iOS ending the background time).
     /// Returns how many of the line codes came in whole (routes, every route's stops, the timetable), of how many.

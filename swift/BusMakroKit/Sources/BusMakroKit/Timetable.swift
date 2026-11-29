@@ -27,9 +27,22 @@ extension OASAClient {
         return out
     }
 
+    /// The hour OASA's day begins: before it, its "today" is still yesterday.
+    static let dayBeginsHour: Double = 4
+
     /// Today's timetable of one variant (`line_code`). In a "go" row `sde_start1` is the outbound
     /// departure, in a "come" row `sde_start2` the return one (as oasa/schedule.py).
+    /// For another day than today (a trip planned for tomorrow), or in the small hours when OASA's daily
+    /// answer is still yesterday's, that day's own kind of timetable (Sunday's on a Sunday).
     public func dailySchedule(code: String, day: Date = Date()) async throws -> (go: [Date], come: [Date]) {
+        var athens = Calendar(identifier: .gregorian); athens.timeZone = Self.athens
+        let now = Date()
+        if !athens.isDate(day, inSameDayAs: now) || Double(athens.component(.hour, from: now)) < Self.dayBeginsHour,
+           let days = try? await scheduleDays(code: code), !days.isEmpty {
+            // a route with no timetable for that kind of day (the 810's Gounari run on a Sunday) has no trips
+            guard let kind = Self.day(for: (athens.component(.weekday, from: day) + 5) % 7 + 1, in: days)?.code else { return ([], []) }
+            if let s = try? await schedule(master: "0", dayKind: kind, code: code, on: day) { return s }
+        }
         let raw = try await call("getDailySchedule", named: ["line_code": code]) as? [String: Any] ?? [:]
         var cal = Calendar(identifier: .gregorian); cal.timeZone = Self.athens
         let fmt = DateFormatter(); fmt.dateFormat = "yyyy-MM-dd HH:mm:ss"; fmt.timeZone = Self.athens

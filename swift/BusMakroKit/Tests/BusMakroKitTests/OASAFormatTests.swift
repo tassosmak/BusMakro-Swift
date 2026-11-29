@@ -123,6 +123,18 @@ final class OfflineTests: XCTestCase {
         XCTAssertFalse(OASAClient.Offline.kept.contains("getStopArrivals"), "live arrivals are never kept")
     }
 
+    /// A timetable fetched at 1 am on a Sunday is still OASA's Saturday: it's filed as Saturday's, and
+    /// Sunday's day starts at 04:00 (the 810 showed Saturday's 7:50 on a Sunday, not 7:40).
+    func testTimetableDayStartsAtFour() {
+        var cal = Calendar(identifier: .gregorian); cal.timeZone = OASAClient.athens
+        let at = { (h: Int) in cal.date(from: DateComponents(year: 2026, month: 11, day: 29, hour: h, minute: 30))! }  // a Sunday
+        let url = URL(string: "https://telematics.oasa.gr/api/?act=getDailySchedule&line_code=1650")!
+        XCTAssertTrue(OASAClient.Offline.weekdayKey(url, now: at(1)).absoluteString.hasSuffix("&weekday=7"), "1 am Sunday: Saturday's")
+        XCTAssertTrue(OASAClient.Offline.weekdayKey(url, now: at(10)).absoluteString.hasSuffix("&weekday=1"), "10 am Sunday: Sunday's")
+        XCTAssertEqual(cal.component(.day, from: OASAClient.Offline.dayStart(at(1))), 28)
+        XCTAssertEqual(OASAClient.Offline.dayStart(at(10)), cal.date(from: DateComponents(year: 2026, month: 11, day: 29, hour: 4)))
+    }
+
     /// Alerts survive a trip to disk (what shows with no signal).
     func testAlertsRoundTrip() throws {
         let a = ServiceAlert(title: "Line 040 detour", link: "https://www.oasa.gr/x", date: Date(timeIntervalSince1970: 1000), lines: ["040"], strike: false)

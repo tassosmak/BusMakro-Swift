@@ -75,19 +75,22 @@ public struct OASAClient: Sendable {
             + named.map { URLQueryItem(name: $0.key, value: $0.value) }
         let url = comps.url!
         let keep = Offline.kept.contains(act), live = Self.liveActs.contains(act)
-        // timetables differ by day (weekday, Saturday, Sunday): kept per day of the week
-        let key = act == "getDailySchedule" ? Offline.weekdayKey(url) : url
+        // today's timetable differs by day (weekday, Saturday, Sunday, a holiday): kept per day of the week,
+        // and reused only on the day it was fetched (a week's copy could be another kind of day: a holiday's)
+        let daily = act == "getDailySchedule"
+        let key = daily ? Offline.weekdayKey(url) : url
         let data: Data
-        if keep, let fresh = Offline.load(for: key, maxAge: Offline.week) {
+        if keep, let fresh = Offline.load(for: key, maxAge: daily ? Date().timeIntervalSince(Offline.dayStart()) : Offline.week) {
             // routes, stops and timetables change rarely: the copy from this week, no request at all
             data = fresh
         } else {
             do {
                 data = try await fetch(url, live: live)
-                if keep { Offline.save(data, for: key); if key != url { Offline.save(data, for: url) } }
+                if keep { Offline.save(data, for: key) }
             } catch {
-                // no signal (or OASA down): the copy saved last time, however old, for answers that don't change by the minute
-                guard keep, !(error is CancellationError), let saved = Offline.load(for: key) ?? Offline.load(for: url) else { throw error }
+                // no signal (or OASA down): the copy saved last time, however old, for answers that don't change by the
+                // minute; a timetable only from the same day of the week (yesterday's, Saturday's, showed on a Sunday)
+                guard keep, !(error is CancellationError), let saved = Offline.load(for: key) else { throw error }
                 data = saved
             }
         }
@@ -145,9 +148,17 @@ public struct OASAClient: Sendable {
         }
         static func has(_ url: URL, maxAge: TimeInterval = week) -> Bool { load(for: url, maxAge: maxAge) != nil }
         /// A timetable's key for today's day of the week (Monday's answer is good next Monday, not on Saturday).
-        static func weekdayKey(_ url: URL) -> URL {
+        /// The day as OASA counts it: up to 04:00 its "today" is still the day before (see `dayStart`).
+        static func weekdayKey(_ url: URL, now: Date = Date()) -> URL {
             var cal = Calendar(identifier: .gregorian); cal.timeZone = OASAClient.athens
-            return URL(string: url.absoluteString + "&weekday=\(cal.component(.weekday, from: Date()))")!
+            return URL(string: url.absoluteString + "&weekday=\(cal.component(.weekday, from: dayStart(now)))")!
+        }
+        /// When OASA's day began: 04:00 Athens. Its daily timetable fetched at 1 am on a Sunday can still be
+        /// Saturday's; filed as Sunday's, the 810 showed Saturday's 7:50 instead of Sunday's 7:40 all week.
+        static func dayStart(_ now: Date = Date()) -> Date {
+            var cal = Calendar(identifier: .gregorian); cal.timeZone = OASAClient.athens
+            let day = cal.startOfDay(for: now.addingTimeInterval(-OASAClient.dayBeginsHour * 3600))
+            return cal.date(byAdding: .hour, value: Int(OASAClient.dayBeginsHour), to: day)!
         }
     }
 
