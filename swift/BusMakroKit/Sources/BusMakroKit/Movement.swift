@@ -19,6 +19,8 @@ public enum Movement {
         public let cum: [Double]
         let speeds: [Double?]
         let speed: Double?
+        /// OASA's planned pace here (its GTFS), for the steps the feed gives no speed for.
+        var planned: Double? = nil
         public var total: Double { cum.last ?? 0 }
     }
 
@@ -31,7 +33,7 @@ public enum Movement {
         return Route(pts: pts, cum: cum, speeds: [], speed: speed)
     }
 
-    public static func route(for v: Vehicle) -> Route? {
+    public static func route(for v: Vehicle, planned: Double? = nil) -> Route? {
         // the road to the next stop, then on past it: GPS fixes arrive 30-50 s old, so a bus driven
         // only to its next stop had usually already reached it and sat still until the next fix
         let joined = (v.path ?? []) + (v.pathBeyond ?? []).dropFirst((v.path?.isEmpty ?? true) ? 0 : 1)
@@ -40,7 +42,7 @@ public enum Movement {
         var cum = [0.0]
         for i in 1..<pts.count { cum.append(cum[i - 1] + Geo.distance(pts[i - 1].0, pts[i - 1].1, pts[i].0, pts[i].1)) }
         let moving = (v.speed ?? 0) > 0 && !(feedGliding && v.atTerminus == true)
-        return Route(pts: pts, cum: cum, speeds: v.pathSpeeds ?? [], speed: moving ? v.speed : nil)
+        return Route(pts: pts, cum: cum, speeds: v.pathSpeeds ?? [], speed: moving ? v.speed : nil, planned: planned)
     }
 
     /// Seconds of driving to assume `age` seconds after a fix: all of the first ones, then fewer and
@@ -49,12 +51,13 @@ public enum Movement {
     static let taper = 75.0
     static func driving(_ age: Double) -> Double { taper * (1 - exp(-age / taper)) }
 
-    /// Metres along the route after `secs`, at the step speeds (a missing step at `speed`, or 1.5 m/s).
+    /// Metres along the route after `secs`, at the step speeds (a missing step at OASA's planned pace,
+    /// else `speed`, else 1.5 m/s).
     static func travelled(_ r: Route, _ secs: Double) -> Double {
         var d = 0.0, t = secs, i = 0
         while d < r.total {
             let seg = min(200, r.total - d)
-            let v = (i < r.speeds.count ? r.speeds[i] : nil) ?? r.speed ?? 1.5
+            let v = (i < r.speeds.count ? r.speeds[i] : nil) ?? r.planned ?? r.speed ?? 1.5
             let dt = seg / v
             if t <= dt { return d + t * v }
             d += seg; t -= dt; i += 1

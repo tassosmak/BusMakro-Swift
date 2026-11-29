@@ -9,7 +9,7 @@ extension Model {
     func renewRoutes() {
         var r: [String: Movement.Route] = [:], h: [String: Double] = [:]
         for v in lineScreen.vehicles {
-            let route = Movement.route(for: v)
+            let route = Movement.route(for: v, planned: plannedPace(v))
             r[v.id] = route
             if let d = drawn[v.id] { h[v.id] = correction(drawn: d, v, route) }
         }
@@ -41,6 +41,22 @@ extension Model {
     }
 
     var pinnedPosition: CLLocationCoordinate2D? { pinned.flatMap { drawn[$0] } }
+
+    /// OASA's planned pace where a line's bus is (its GTFS): from the stop before its next one to the
+    /// one after, at this hour. The pace it glides at where the feed gives no speed (OASA's own buses
+    /// had one pace everywhere: ahead of themselves in the centre, behind on open roads).
+    func plannedPace(_ v: Vehicle) -> Double? {
+        guard Flags.on(.gtfsStopTimes), let t = StopTimes.shared, let d = lineScreen.detail,
+              let vid = v.variant, let r = d.variants[vid], r.stops.count >= 2 else { return nil }
+        let known = r.stops.compactMap { id in d.stops[id].map { (id: id, lat: $0.lat, lon: $0.lon) } }
+        guard known.count >= 2, let next = v.nextStopID ?? Movement.nextStop(r.shape, stops: known, target: known[known.count - 1].id, bus: (v.latitude, v.longitude)),
+              let i = known.firstIndex(where: { $0.id == next }) else { return nil }
+        let a = max(0, i - 1), b = min(known.count - 1, i + 1)
+        guard b > a else { return nil }
+        var metres = 0.0
+        for k in a..<b { metres += Geo.distance(known[k].lat, known[k].lon, known[k + 1].lat, known[k + 1].lon) * 1.1 }  // roads aren't straight
+        return t.pace(from: known[a].id, to: known[b].id, metres: metres, at: Date())
+    }
 
     func tickBuses() {
         // nothing moving: don't touch state, or the whole map redraws every second for nothing

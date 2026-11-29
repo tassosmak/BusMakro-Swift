@@ -58,6 +58,8 @@ final class Model: NSObject, CLLocationManagerDelegate {
     // the buses on the map (MapBuses.swift)
     /// Where each bus is drawn now (moved along its road once a second, see Movement).
     var drawn: [String: CLLocationCoordinate2D] = [:]
+    /// Where the line's scheduled buses would be (OASA's plan), with no live bus near: drawn faded.
+    var plannedDrawn: [String: CLLocationCoordinate2D] = [:]
     var routes: [String: Movement.Route] = [:]
     var holds: [String: Double] = [:]
     /// Feed gliding: when the last fixes came in (the corrections in `holds` fade from then).

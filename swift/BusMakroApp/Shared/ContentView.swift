@@ -459,6 +459,16 @@ struct ContentView: View {
                         }
                     }
                 }
+                // trips that should be running by OASA's plan, where no live bus is: faded, dashed, never a bus
+                ForEach(showBuses ? Array(model.plannedDrawn.keys).sorted() : [], id: \.self) { k in
+                    if let c = model.plannedDrawn[k] {
+                        Annotation("", coordinate: c) {
+                            PlannedBusMarker()
+                                .accessibilityElement(children: .ignore)
+                                .accessibilityLabel(Text("Scheduled bus, no live position"))
+                        }
+                    }
+                }
                 ForEach(showBuses ? model.lineScreen.vehicles : []) { b in
                     Annotation("", coordinate: model.drawn[b.id] ?? CLLocationCoordinate2D(latitude: b.latitude, longitude: b.longitude)) {
                         BusMarker(bearing: b.bearing, faded: (b.positionAt.map { Date().timeIntervalSince($0) > 120 } ?? false),
@@ -673,6 +683,23 @@ struct ContentView: View {
 }
 
 /// A live bus: green dot with a white ring and a heading arrow; faded when its fix is old.
+/// A trip that should be here by OASA's timetable and plan, with no live bus seen: the bus's shape,
+/// hollow and dashed, with a clock, so it never reads as a real bus.
+struct PlannedBusMarker: View {
+    private let green = Color(red: 0.06, green: 0.45, blue: 0.27)
+    var body: some View {
+        Image(systemName: "bus.fill").font(.scaled(11)).foregroundStyle(green.opacity(0.7))
+            .frame(width: 25, height: 25)
+            .background(Color.white.opacity(0.75), in: Circle())
+            .overlay(Circle().stroke(green.opacity(0.7), style: StrokeStyle(lineWidth: 1.5, dash: [3, 2.5])))
+            .overlay(alignment: .topTrailing) {
+                Image(systemName: "clock.fill").font(.system(size: 9)).foregroundStyle(green.opacity(0.8))
+                    .background(Circle().fill(.white).frame(width: 11, height: 11)).offset(x: 3, y: -3)
+            }
+            .frame(width: 44, height: 44)
+    }
+}
+
 struct BusMarker: View {
     let bearing: Double?
     var faded = false

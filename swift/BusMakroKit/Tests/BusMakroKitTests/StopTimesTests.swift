@@ -26,4 +26,25 @@ final class StopTimesTests: XCTestCase {
         let d = Geo.distance(37.9, 23.7, 37.9, 23.71)
         XCTAssertEqual(OASAClient.travel(line: "x", stops: stops, to: 1, departing: Date()), d / OASAClient.pace, accuracy: 0.001)
     }
+
+    /// The planned pace over a stretch: its share of the trip, that hour's trip length.
+    func testPace() throws {
+        let t = try StopTimes(Data(json.utf8))
+        var cal = Calendar(identifier: .gregorian); cal.timeZone = OASAClient.athens
+        let monday840 = cal.date(from: DateComponents(year: 2026, month: 11, day: 30, hour: 8, minute: 40))!
+        // 280100 → 500: 465 thousandths of a 50 min trip = 1395 s for 2790 m: 2 m/s
+        XCTAssertEqual(t.pace(from: "280100", to: "500", metres: 2790, at: monday840)!, 2, accuracy: 0.01)
+        XCTAssertNil(t.pace(from: "500", to: "280100", metres: 2790, at: monday840), "the wrong way along it")
+    }
+
+    /// A scheduled trip is drawn between the stops its plan puts it between, and only while it runs.
+    func testScheduledPosition() {
+        let left = Date(timeIntervalSince1970: 1_000_000)
+        let b = ScheduledBus(id: "x", departed: left, minutes: 10, stops: [
+            .init(id: "a", lat: 0, lon: 0, share: 0), .init(id: "b", lat: 1, lon: 0, share: 500), .init(id: "c", lat: 1, lon: 1, share: 1000)])
+        XCTAssertNil(b.position(at: left.addingTimeInterval(-1)))
+        XCTAssertEqual(b.position(at: left.addingTimeInterval(150))!.0, 0.5, accuracy: 1e-9)   // a quarter: halfway to b
+        XCTAssertEqual(b.position(at: left.addingTimeInterval(450))!.1, 0.5, accuracy: 1e-9)   // three quarters: halfway b to c
+        XCTAssertNil(b.position(at: left.addingTimeInterval(601)))
+    }
 }

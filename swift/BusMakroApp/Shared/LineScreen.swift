@@ -16,6 +16,8 @@ final class LineScreen {
     /// The route today against its usual one (a diversion, stops not served).
     var routeChange: RouteChange?
     var vehicles: [Vehicle] = []
+    /// Trips that should be running by OASA's timetable and plan (faded on the map where no live bus is).
+    var planned: [ScheduledBus] = []
     /// OASA's minutes for the selected stop, by bus.
     var official: [String: Int] = [:]
     /// The selected stop (the one the line was opened at, or picked).
@@ -165,6 +167,29 @@ extension Model {
             if lineScreen.stop == nil { pickStopNearYou() }
         } catch { failed(error) }
         if let s = lineScreen.stop, City.current.isAthens { lineScreen.official = await oasa.predictions(stopID: s) }
+        await refreshPlanned(id)
+    }
+
+    /// The line's scheduled buses (OASA's plan) for the map, every refresh: the trips that should be on
+    /// the road, each where its plan puts it now, left out where a live bus is within 600 m (that's it).
+    func refreshPlanned(_ id: String) async {
+        guard Flags.on(.gtfsStopTimes), City.current.isAthens, StopTimes.shared != nil else {
+            if !plannedDrawn.isEmpty { plannedDrawn = [:] }; return
+        }
+        if lineCodes == nil { lineCodes = try? await oasa.lineCodes() }
+        let codes = (lineCodes?[id] ?? []).map(\.code)
+        let trips = await oasa.scheduledBuses(codes: codes)
+        guard case .line(id, _) = screen else { return }
+        lineScreen.planned = trips
+        let live = lineScreen.vehicles.map { v in drawn[v.id] ?? CLLocationCoordinate2D(latitude: v.latitude, longitude: v.longitude) }
+        let soon = Date().addingTimeInterval(15)  // where it will be at the next refresh: it glides there
+        var next: [String: CLLocationCoordinate2D] = [:]
+        for t in trips {
+            guard let p = t.position(at: soon) else { continue }
+            if live.contains(where: { Geo.distance($0.latitude, $0.longitude, p.0, p.1) < 600 }) { continue }
+            next[t.id] = CLLocationCoordinate2D(latitude: p.0, longitude: p.1)
+        }
+        if LowPower.shared.on { plannedDrawn = next } else { withAnimation(.linear(duration: 15)) { plannedDrawn = next } }
     }
 
     /// Today, 1 Monday … 7 Sunday (in Athens).
@@ -258,7 +283,7 @@ extension Model {
     }
 
     func closeLine() {
-        lineScreen = LineScreen()
+        lineScreen = LineScreen(); plannedDrawn = [:]
         pinned = nil
         if case .line(_, let stop?) = screen { open(stop) } else { screen = .home }
     }

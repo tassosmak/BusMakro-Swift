@@ -39,7 +39,7 @@ extension Model {
         withAnimation { screen = .stop(stop) }
         // a fresh stop state (and no line's buses left driving on the map)
         stopScreen = StopScreen()
-        lineScreen = LineScreen()
+        lineScreen = LineScreen(); plannedDrawn = [:]
         renewRoutes()
         // the last times seen here (if recent) show at once, marked, until live ones arrive
         if let saved = ArrivalCache.load(stop: stop.id), saved.at.timeIntervalSinceNow > -600 {
