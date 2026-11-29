@@ -59,7 +59,7 @@ struct Sheet: View {
         // what doesn't fit stays inside the panel (dragged small, the tabs and list were drawn below it)
         .clipShape(Style.panelShape)
         .panelGlass(Style.panelShape)
-        .offset(y: -14 * max(folded, strip))  // the pill floats a little higher off the bottom edge
+        .offset(y: -14 * folded)  // home's small pill floats a little higher off the bottom edge (a stop's wide one would cover the map buttons)
         .alert("Nickname", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
             TextField("Home, Work, Gym…", text: $nickname)
             Button("Save") { if let k = renaming { model.setNickname(nickname, for: k) }; renaming = nil }
@@ -96,7 +96,8 @@ struct Sheet: View {
         withAnimation(.spring(response: 0.36, dampingFraction: 1)) { height = target }
     }
 
-    /// A stop, line or station folded down: back, what it is with its next bus, and open it again.
+    /// A stop, line or station folded down: back, and what it is with its next bus (a tap opens it again;
+    /// the map's own expand button does too, so no chevron of its own).
     private var foldedBar: some View {
         HStack(spacing: 10) {
             Button {
@@ -118,8 +119,6 @@ struct Sheet: View {
                         }
                     }
                     Spacer(minLength: 0)
-                    Image(systemName: "chevron.up").font(.scaled(13, .semibold)).foregroundStyle(.secondary)
-                        .frame(width: 30, height: 44)
                 }
                 .contentShape(Rectangle())
             }
