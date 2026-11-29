@@ -55,11 +55,11 @@ struct Sheet: View {
         .padding(.bottom, 16)  // clear of the rounded bottom corners and the home indicator
         .frame(height: height - 18 * max(folded, strip), alignment: .top)  // the pill hugs the tabs: same margin above and below as at the sides
         // folded at home: just the two tabs, a pill in the middle (it narrows as it comes down)
-        .frame(maxWidth: 480 - (model.screen == .home && tabsStyle == .quiet ? 324 : 180) * folded - 60 * strip)  // two icons: a small pill hugging them
+        .frame(maxWidth: 480 - (model.screen == .home && tabsStyle == .quiet ? 324 : 180) * folded - 190 * strip)  // two icons: a small pill hugging them; a stop's, 290 pt wide in the middle
         // what doesn't fit stays inside the panel (dragged small, the tabs and list were drawn below it)
         .clipShape(Style.panelShape)
         .panelGlass(Style.panelShape)
-        .offset(y: -14 * folded)  // home's small pill floats a little higher off the bottom edge (a stop's wide one would cover the map buttons)
+        .offset(y: -14 * max(folded, strip))  // the pill floats a little higher off the bottom edge (narrow, clear of the map buttons)
         .alert("Nickname", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
             TextField("Home, Work, Gym…", text: $nickname)
             Button("Save") { if let k = renaming { model.setNickname(nickname, for: k) }; renaming = nil }
