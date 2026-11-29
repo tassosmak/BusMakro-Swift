@@ -174,7 +174,7 @@ enum Flag: String, CaseIterable, Identifiable {
         case .circularLines, .nativeTabBar, .weekdayTabs, .railFrequencies, .feedGliding, .missedRuns, .citybus,
              .tripTypeInField, .tripFocusPick, .tripChoicesFirst, .tripOptionsMenu,
              .appleWatch, .departureBoard, .mapClusters,
-             .tripFlow, .tripRunOrWait, .tripSmartDeparture, .lastRideHome, .transferRescue, .openData: false  // the Apple Watch app is still being built: off in releases, not embedded (on in Debug builds)
+             .tripFlow, .tripRunOrWait, .tripSmartDeparture, .lastRideHome, .transferRescue, .openData, .gtfsStopTimes: false  // the Apple Watch app is still being built: off in releases, not embedded (on in Debug builds)
         default: true
         }
     }
@@ -221,7 +221,7 @@ final class Flags {
     func value(_ flag: Flag) -> Bool {
         #if DEBUG
         if let v = overrides[flag.rawValue] { return v }
-        if flag == .appleWatch { return true }  // on while it's built, off in releases
+        if flag == .appleWatch || flag == .gtfsStopTimes { return true }  // on while they're tried out, off in releases
         #endif
         return flag.shipped
     }
