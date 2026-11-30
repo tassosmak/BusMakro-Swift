@@ -639,7 +639,7 @@ struct PanelContent: View {
                 // your favourite lines first (in the order they come), then the rest as before
                 let favs = Set(model.favouriteLines)
                 let lines = all.filter { favs.contains($0.line) } + all.filter { !favs.contains($0.line) }
-                ScrollView {
+                PullScroll(action: { await model.pullRefresh() }) {
                     LazyVStack(spacing: 6) {
                         if let o = model.onBoard, model.riding == nil {
                             OnBoardCard(line: o.line, detected: true, wake: { model.offerRide(line: o.line, bus: o.bus) },
@@ -657,7 +657,6 @@ struct PanelContent: View {
                         ReportProblemLink(model: model)
                     }
                 }
-                .refreshable { await model.pullRefresh() }  // pull the list down: refresh (as the button did)
             } else {
                 // outside the scroll view: a lone message inside it wasn't drawn
                 Text(model.stopScreen.lines == nil ? "Loading the lines at this stop…"
@@ -716,7 +715,7 @@ struct PanelContent: View {
     }
 
     private func list(_ stops: [Stop], lines: [String] = [], empty: String) -> some View {
-        ScrollView {
+        PullScroll(action: { await model.pullRefresh() }) {
             LazyVStack(spacing: 6) {
                 // strike mode: today's strike first, whatever tab
                 ForEach(model.strikesToday) { a in StrikeBanner(alert: a) }
@@ -756,7 +755,6 @@ struct PanelContent: View {
                 }
             }
         }
-        .refreshable { await model.pullRefresh() }  // pull the list down: refresh (as the button did)
     }
 }
 

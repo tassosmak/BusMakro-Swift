@@ -109,3 +109,61 @@ struct BusButtonPicker: View {
         }
     }
 }
+
+/// A scroll view you pull down to refresh, its spinner in a row of its own above the list: iOS's own
+/// (`.refreshable`) let the list spring back while it spun, and the spinner sat on the first stop's card.
+struct PullScroll<Content: View>: View {
+    let action: () async -> Void
+    @ViewBuilder var content: Content
+    @State private var pull: CGFloat = 0
+    @State private var refreshing = false
+    @State private var armed = true
+    private let trigger: CGFloat = 56
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 0) {
+                // where the list's top is on screen (a preference from inside the scroll view didn't update here)
+                Color.clear.frame(height: 0)
+                    .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { listTop = $0; changed() }
+                if refreshing {
+                    ProgressView().frame(maxWidth: .infinity).frame(height: 44)
+                        .transition(.opacity.combined(with: .move(edge: .top)))
+                }
+                content
+            }
+            // while pulling: the arrow in the gap above the list, filling in towards the point it refreshes
+            .overlay(alignment: .top) {
+                if !refreshing && pull > 6 {
+                    Image(systemName: pull >= trigger ? "arrow.clockwise" : "arrow.down")
+                        .font(.scaled(15, .semibold)).foregroundStyle(.secondary)
+                        .opacity(Double(min(1, pull / trigger)))
+                        .offset(y: -pull / 2 - 9)
+                        .accessibilityHidden(true)
+                }
+            }
+        }
+        .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { viewTop = $0; changed() }
+        .sensoryFeedback(.impact(weight: .light), trigger: refreshing) { _, now in now }
+    }
+
+    @State private var listTop: CGFloat = 0
+    @State private var viewTop: CGFloat = 0
+
+    /// How far the list is pulled past its top, and the refresh once it's pulled far enough.
+    private func changed() {
+        let y = listTop - viewTop - (refreshing ? 44 : 0)
+        pull = max(0, y)
+        if y < 4 { armed = true }
+        guard y >= trigger, armed, !refreshing else { return }
+        armed = false
+        withAnimation(.snappy) { refreshing = true }
+        Task {
+            async let minimum: Void = { try? await Task.sleep(for: .milliseconds(600)) }()
+            await action()
+            await minimum
+            withAnimation(.snappy) { refreshing = false }
+        }
+    }
+}
+
