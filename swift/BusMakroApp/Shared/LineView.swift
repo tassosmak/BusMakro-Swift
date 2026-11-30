@@ -908,10 +908,12 @@ struct TimetableList: View {
                 .accessibilityLabel(String(localized: "Show \(gone) earlier departures today"))
             }
             let rows = stride(from: 0, to: shown.count, by: per).map { Array(shown[$0..<min($0 + per, shown.count)]) }
-            // every row's identity is unique across the whole list (two sections each had a row 0, 1, …
-            // and a row tagged "next": the scrolling list dropped one of each pair, a row went blank)
-            ForEach(rows.indices.map { "\(key)#\($0)" }, id: \.self) { rid in
-                let row = rows[Int(rid.split(separator: "#").last!)!]
+            // one identity per row, from what it holds (unique across both sections, and "next" for the
+            // scroll to the next bus). It had a position-based one and another from .id(): opening the
+            // earlier times (or the next bus moving on) left a stale row on screen, 16:20-17:00 twice and
+            // 14:55-15:35 hidden under it
+            let ids = rows.map { row in key == "0g" && row.contains { $0 == next } ? "next" : "\(key)-" + row.map { String(Int($0.timeIntervalSince1970)) }.joined(separator: ",") }
+            ForEach(Array(zip(ids, rows)), id: \.0) { _, row in
                 HStack(spacing: 0) {
                     ForEach(row, id: \.self) { t in
                         let isNext = t == next, didntRun = missed.contains(t)
@@ -929,7 +931,6 @@ struct TimetableList: View {
                     ForEach(0..<(per - row.count), id: \.self) { _ in Color.clear.frame(maxWidth: .infinity) }
                 }
                 .frame(minHeight: 30)
-                .id(key == "0g" && row.contains { $0 == next } ? "next" : "\(key)-\(row[0].timeIntervalSince1970)")
             }
         }
     }
