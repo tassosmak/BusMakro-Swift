@@ -90,6 +90,7 @@ struct TopBar: View {
                 }
                 .buttonStyle(.plain)
                 .glass(Capsule())
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)  // like the other round buttons
                 .accessibilityLabel(b.line.map { Text(b.tracking ? "Tracking the \($0). Open it" : "On the \($0)? Wake me at my stop") } ?? Text("On a bus? Wake me at my stop"))
                 .transition(.opacity.combined(with: .scale(scale: 0.6)))
             } else {

@@ -152,9 +152,13 @@ struct HomeTabsRow: View {
     }
 
     @AppStorage(BusButtonStyle.key) private var busStyle = BusButtonStyle.tab.rawValue
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
 
     private var quietOpen: some View {
-        let small = false  // the folded look is quietFolded, cross-faded in
+        // the folded look is quietFolded, cross-faded in; at the accessibility text sizes the open tabs are
+        // their icons too ("Nearby Stops" and "Favourites" were cut to "Nearb…" and "Favou…")
+        let small = typeSize.isAccessibilitySize
         return HStack(spacing: 4) {
             ForEach([Model.HomeTab.nearby, .favourites], id: \.self) { t in
                 let on = tab == t
@@ -184,15 +188,17 @@ struct HomeTabsRow: View {
                 .accessibilityLabel(t == .nearby ? Text("Nearby Stops") : Text("Favourites"))
                 .accessibilityAddTraits(on ? [.isSelected] : [])
             }
-            if !small && busStyle == BusButtonStyle.tab.rawValue {
+            if busStyle == BusButtonStyle.tab.rawValue || (voiceOver && busStyle == BusButtonStyle.topRight.rawValue) {
                 Spacer(minLength: 4)
                 // a third quiet tab, not a grey disc: "On a bus" in the tabs' own type; the bus you track
                 // (or are noticed on) as its line on a soft yellow chip, the tabs' chip shape
                 Button(action: bus) {
                     HStack(spacing: 5) {
-                        Image(systemName: "bus.fill").font(.scaled(12))
-                        Text(busLine ?? String(localized: "On a bus")).font(.scaled(14, busLine == nil ? .regular : .semibold))
-                            .lineLimit(1).minimumScaleFactor(0.8)
+                        Image(systemName: "bus.fill").font(.scaled(small ? 15 : 12))
+                        if !small || busLine != nil {
+                            Text(busLine ?? String(localized: "On a bus")).font(.scaled(14, busLine == nil ? .regular : .semibold))
+                                .lineLimit(1).minimumScaleFactor(0.8)
+                        }
                     }
                     .foregroundStyle(tracking ? Color.trackText : busLine != nil ? Color.primary : Color.quietText)
                     .padding(.horizontal, busLine == nil ? 10 : 14)
@@ -212,6 +218,7 @@ struct HomeTabsRow: View {
         }
         .animation(.snappy(duration: 0.25, extraBounce: 0.05), value: tab)
         .animation(.snappy(duration: 0.22), value: small)
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)  // icons in 44 pt chips: they overlapped at the largest sizes
         .frame(maxWidth: small ? nil : .infinity, minHeight: 44)
         .frame(maxWidth: .infinity)  // centred in the pill
     }

@@ -75,6 +75,7 @@ struct BusMapButton: View {
 /// Above the panel, only while it matters: the bus you track, or the one you seem to be on.
 struct BusPill: View {
     @Bindable var model: Model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var shown: Bool {
         let s = BusButtonStyle.current
         return model.screen == .home && (s == .pill || s == .mapPill) && model.busButtonLine != nil
@@ -95,7 +96,8 @@ struct BusPill: View {
                 .shadow(color: .black.opacity(0.12), radius: 6, y: 2)
             }
             .buttonStyle(.plain)
-            .transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .bottom)))
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+            .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.9, anchor: .bottom)))
         }
     }
 }
@@ -123,9 +125,10 @@ struct PullScroll<Content: View>: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 0) {
-                // where the list's top is on screen (a preference from inside the scroll view didn't update here)
+                // where the list's top is in the scroll view (one measurement: two on-screen ones, the list's and
+                // the scroll view's, arrived one after the other, and a quick drag of the panel read as a pull)
                 Color.clear.frame(height: 0)
-                    .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { listTop = $0; changed() }
+                    .onGeometryChange(for: CGFloat.self) { $0.frame(in: .scrollView).minY } action: { changed($0) }
                 if refreshing {
                     ProgressView().frame(maxWidth: .infinity).frame(height: 44)
                         .transition(.opacity.combined(with: .move(edge: .top)))
@@ -139,20 +142,18 @@ struct PullScroll<Content: View>: View {
                         .font(.scaled(15, .semibold)).foregroundStyle(.secondary)
                         .opacity(Double(min(1, pull / trigger)))
                         .offset(y: -pull / 2 - 9)
+                        .transition(.identity)  // gone at once as the spinner comes (it faded out on top of it)
                         .accessibilityHidden(true)
                 }
             }
         }
-        .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { viewTop = $0; changed() }
         .sensoryFeedback(.impact(weight: .light), trigger: refreshing) { _, now in now }
+        // VoiceOver can't pull: Refresh is one of the list's actions
+        .accessibilityAction(named: Text("Refresh")) { Task { await action() } }
     }
 
-    @State private var listTop: CGFloat = 0
-    @State private var viewTop: CGFloat = 0
-
     /// How far the list is pulled past its top, and the refresh once it's pulled far enough.
-    private func changed() {
-        let y = listTop - viewTop - (refreshing ? 44 : 0)
+    private func changed(_ y: CGFloat) {
         pull = max(0, y)
         if y < 4 { armed = true }
         guard y >= trigger, armed, !refreshing else { return }

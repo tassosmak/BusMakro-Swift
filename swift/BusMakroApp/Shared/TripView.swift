@@ -551,7 +551,7 @@ struct TripView: View {
     }
 
     private func plan() async {
-        guard let to else { return }
+        guard let to else { stale = false; return }
         planGen += 1
         let gen = planGen
         // from My Location before the phone has a fix: wait a moment, then say so (it spun for ever)
@@ -563,7 +563,7 @@ struct TripView: View {
             if model.userLocation == nil { noLocation = true; stale = false; return }
         }
         noLocation = false
-        guard var a = point(from) ?? (from.isBus ? TripPlanner.Place(name: from.title, lat: 0, lon: 0) : nil), let b = point(to) else { return }
+        guard var a = point(from) ?? (from.isBus ? TripPlanner.Place(name: from.title, lat: 0, lon: 0) : nil), let b = point(to) else { stale = false; return }
         if !stale { trips = nil }
         // on a bus: its stops ahead, from where it is now
         var onBus: TripPlanner.OnBus?

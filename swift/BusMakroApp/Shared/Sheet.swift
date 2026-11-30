@@ -126,6 +126,7 @@ struct Sheet: View {
             .accessibilityHint(Text("Opens the panel"))
         }
         .frame(minHeight: 44)
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)  // the folded pill is one strip high: it can't grow for ever
     }
 
     private var foldedTitle: String {
@@ -500,6 +501,7 @@ extension View {
 /// the panel. A tap tries again.
 struct ConnectionPill: View {
     @Bindable var model: Model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var saved: Date? {
         guard case .stop = model.screen else { return nil }
@@ -514,7 +516,7 @@ struct ConnectionPill: View {
                     HStack(spacing: 6) {
                         Image(systemName: model.online ? "exclamationmark.icloud" : "wifi.slash")
                             .font(.scaled(12, .semibold)).foregroundStyle(.orange)
-                        Text(label(now: ctx.date)).font(.scaled(12, .semibold)).lineLimit(1)
+                        Text(label(now: ctx.date)).font(.scaled(12, .semibold)).lineLimit(1).minimumScaleFactor(0.85)
                     }
                     .padding(.horizontal, 12).frame(minHeight: 32)
                     .background(.regularMaterial, in: Capsule())
@@ -523,8 +525,10 @@ struct ConnectionPill: View {
                 }
             }
             .buttonStyle(.plain)
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)  // a one-line pill between buttons: it can't grow for ever
+            .accessibilityLabel(Text(model.online ? "Can't reach OASA. Times shown are from earlier" : "Offline. Times shown are from earlier"))
             .accessibilityHint(Text("Tries again"))
-            .transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .bottom)))
+            .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.9, anchor: .bottom)))
         }
     }
 
@@ -534,7 +538,7 @@ struct ConnectionPill: View {
         let ago = now.timeIntervalSince(at)
         // today: the time; days old: "yesterday", "2 days ago"
         let when = ago < 12 * 3600 ? at.formatted(date: .omitted, time: .shortened) : at.formatted(.relative(presentation: .named))
-        return what + " · " + String(localized: "times from \(when)")
+        return what + " · " + when  // ("· times from 7:20 PM" was cut off between the map buttons)
     }
 }
 

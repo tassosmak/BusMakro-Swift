@@ -32,7 +32,10 @@ struct ContentView: View {
     @AppStorage("mapStyle") private var mapStyle = "system"
     @AppStorage("showRecents") private var showRecents = true
     @AppStorage("map3D") private var map3D = false
-    @AppStorage(BusButtonStyle.key) private var busStyle = BusButtonStyle.tab.rawValue
+    @AppStorage(BusButtonStyle.key) private var busStyleRaw = BusButtonStyle.tab.rawValue
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+    /// VoiceOver can't pull the list to refresh: with it on, refresh keeps its button and the bus goes in the tabs.
+    private var busStyle: String { voiceOver && busStyleRaw == BusButtonStyle.topRight.rawValue ? BusButtonStyle.tab.rawValue : busStyleRaw }
     // map layers (the layers button, or Settings)
     @AppStorage("showStops") private var showStops = true
     @AppStorage("favColor") private var favColor = Style.favouriteColor

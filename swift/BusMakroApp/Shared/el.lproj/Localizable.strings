@@ -777,3 +777,5 @@
 "times from %@" = "ώρες από %@";
 "Tries again" = "Δοκιμάζει ξανά";
 "On a bus" = "Σε λεωφορείο";
+"Can't reach OASA. Times shown are from earlier" = "Ο ΟΑΣΑ δεν απαντά. Οι ώρες είναι από νωρίτερα";
+"Offline. Times shown are from earlier" = "Χωρίς σύνδεση. Οι ώρες είναι από νωρίτερα";
