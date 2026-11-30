@@ -184,15 +184,23 @@ struct HomeTabsRow: View {
             }
             if !small {
                 Spacer(minLength: 4)
+                // a third quiet tab, not a grey disc: "On a bus" in the tabs' own type; the bus you track
+                // (or are noticed on) as its line on a soft yellow chip, the tabs' chip shape
                 Button(action: bus) {
-                    HStack(spacing: 3) {
-                        Image(systemName: "bus.fill")
-                        if let l = busLine { Text(l).font(.scaled(12, .semibold, design: .rounded)) }
+                    HStack(spacing: 5) {
+                        Image(systemName: "bus.fill").font(.scaled(12))
+                        Text(busLine ?? String(localized: "On a bus")).font(.scaled(14, busLine == nil ? .regular : .semibold))
+                            .lineLimit(1).minimumScaleFactor(0.8)
                     }
-                    .font(.scaled(14)).foregroundStyle(tracking ? Color.trackText : Color.quietText)
-                    .padding(.horizontal, busLine == nil ? 0 : 10)
-                    .frame(minWidth: height, minHeight: height)
-                    .background { TrackBreath(on: tracking) }
+                    .foregroundStyle(tracking ? Color.trackText : busLine != nil ? Color.primary : Color.quietText)
+                    .padding(.horizontal, busLine == nil ? 10 : 14)
+                    .frame(minHeight: height - 4)
+                    .background {
+                        if tracking { TrackBreath(on: true) }
+                        else if busLine != nil {
+                            Capsule().strokeBorder(Color.primary.opacity(scheme == .dark ? 0.2 : 0.12), lineWidth: 0.5)
+                        }
+                    }
                     .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
