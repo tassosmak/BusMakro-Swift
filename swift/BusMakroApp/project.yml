@@ -58,7 +58,7 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         TARGETED_DEVICE_FAMILY: "1"  # iPhone only for now (on iPad it runs in iPhone mode); a real iPad layout later
         MARKETING_VERSION: "1.3"
-        CURRENT_PROJECT_VERSION: 1
+        CURRENT_PROJECT_VERSION: 2
   BusMakroWidgets:
     type: app-extension
     platform: iOS
@@ -84,7 +84,7 @@ targets:
         DEVELOPMENT_TEAM: LXL43GG782
         CODE_SIGN_STYLE: Automatic
         MARKETING_VERSION: "1.3"
-        CURRENT_PROJECT_VERSION: 1
+        CURRENT_PROJECT_VERSION: 2
         IPHONEOS_DEPLOYMENT_TARGET: "17.0"
   BusMakroUITests:  # Apple's accessibility audit on each main screen
     type: bundle.ui-testing
@@ -132,7 +132,7 @@ targets:
         CODE_SIGN_STYLE: Automatic
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         MARKETING_VERSION: "1.3"
-        CURRENT_PROJECT_VERSION: 1
+        CURRENT_PROJECT_VERSION: 2
   BusMakroWatchWidgets:  # the Watch complications (WidgetKit): the next bus at your favourite stop
     type: app-extension
     platform: watchOS
@@ -158,7 +158,7 @@ targets:
         DEVELOPMENT_TEAM: LXL43GG782
         CODE_SIGN_STYLE: Automatic
         MARKETING_VERSION: "1.3"
-        CURRENT_PROJECT_VERSION: 1
+        CURRENT_PROJECT_VERSION: 2
 schemes:
   BusMakro:  # shared, so a regenerated project still builds from the command line
     build:

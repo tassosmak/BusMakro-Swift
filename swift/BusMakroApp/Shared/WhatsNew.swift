@@ -8,13 +8,13 @@ enum WhatsNew {
 
     static let notes: [String: [(String, LocalizedStringKey, LocalizedStringKey)]] = [
         "1.3": [
-            ("wifi.slash", "Works without a signal", "Every stop in Athens shows its timetable, even underground or offline."),
-            ("antenna.radiowaves.left.and.right", "Smooth on a weak signal", "Nearby stops appear at once, live times come first, and buses stay on the map."),
-            ("battery.100percent", "Easier on your battery", "Following a bus or leaving an alert on now takes a fraction of the work."),
-            ("clock.badge.checkmark", "Times you can trust", "Saved times say how old they are, Sunday shows Sunday's timetable, and no more false \"No more buses today\"."),
-            ("wand.and.stars", "A calmer look", "Quieter tabs, a slim strip when you fold a stop away, and pull down to refresh."),
-            ("point.topleft.down.to.point.bottomright.curvepath.fill", "Better trips", "The metro and tram are back in the planner, with smarter changes and the latest metro timetable."),
-            ("checkmark.seal.fill", "Lots of fixes", "Your tracked bus stays followed from a notification or Live Activity, lines with rare routes work, and much more."),
+            ("wifi.slash", "Timetables without internet", "Every stop in Athens shows its times offline, and you can still plan trips."),
+            ("antenna.radiowaves.left.and.right", "Buses stay on the map", "When the signal drops, buses stay where they were last seen, and live times load first."),
+            ("battery.100percent", "Far less battery", "Following a bus or leaving a bus alert on uses a fraction of what it did."),
+            ("clock.badge.checkmark", "Saved times say how old they are", "And on Sundays you always see the Sunday timetable."),
+            ("rectangle.bottomhalf.inset.filled", "Fold a stop away", "Drag a stop or line down to a strip that keeps its next bus in view."),
+            ("arrow.clockwise", "Pull down to refresh", "Pull a list down for the latest times."),
+            ("tram.fill", "Metro and tram in your trips", "They're back in the trip planner, with the latest timetables."),
         ],
         "1.2": [
             ("building.2.fill", "Hello, Thessaloniki", "Live buses, the metro and OSETH's notices. BusMakro picks your city for you."),
