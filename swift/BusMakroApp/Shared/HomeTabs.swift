@@ -151,6 +151,8 @@ struct HomeTabsRow: View {
         .frame(maxWidth: .infinity, minHeight: 44)
     }
 
+    @AppStorage(BusButtonStyle.key) private var busStyle = BusButtonStyle.tab.rawValue
+
     private var quietOpen: some View {
         let small = false  // the folded look is quietFolded, cross-faded in
         return HStack(spacing: 4) {
@@ -182,7 +184,7 @@ struct HomeTabsRow: View {
                 .accessibilityLabel(t == .nearby ? Text("Nearby Stops") : Text("Favourites"))
                 .accessibilityAddTraits(on ? [.isSelected] : [])
             }
-            if !small {
+            if !small && busStyle == BusButtonStyle.tab.rawValue {
                 Spacer(minLength: 4)
                 // a third quiet tab, not a grey disc: "On a bus" in the tabs' own type; the bus you track
                 // (or are noticed on) as its line on a soft yellow chip, the tabs' chip shape

@@ -32,6 +32,7 @@ struct ContentView: View {
     @AppStorage("mapStyle") private var mapStyle = "system"
     @AppStorage("showRecents") private var showRecents = true
     @AppStorage("map3D") private var map3D = false
+    @AppStorage(BusButtonStyle.key) private var busStyle = BusButtonStyle.tab.rawValue
     // map layers (the layers button, or Settings)
     @AppStorage("showStops") private var showStops = true
     @AppStorage("favColor") private var favColor = Style.favouriteColor
@@ -218,7 +219,9 @@ struct ContentView: View {
     private var topArea: some View {
         VStack(spacing: 8) {
             TopBar(text: $model.searchText, searching: $model.searchActive, refreshing: refreshing, onRefresh: { Task { await refresh() } },
-                   onMenu: { menuOpen = true })
+                   onMenu: { menuOpen = true },
+                   bus: busStyle == BusButtonStyle.search.rawValue && model.screen == .home
+                       ? (model.busButtonLine, model.tracked != nil, { model.busButtonTapped() }) : nil)
             if showResults {
                 SearchResults(model: model)
                     .transition(.opacity.combined(with: .move(edge: .top)))
@@ -279,6 +282,16 @@ struct ContentView: View {
     /// `expand`: the expand-the-map button (not in the wide layout, whose sidebar is always open).
     private func mapButtons(expand: Bool) -> some View {
         HStack(alignment: .bottom) {
+            VStack(alignment: .leading, spacing: 10) {
+            // Debug try-out: the bus control as a map button (with "+ pill", the pill takes over while it matters)
+            if model.screen == .home, busStyle == BusButtonStyle.map.rawValue || (busStyle == BusButtonStyle.mapPill.rawValue && model.busButtonLine == nil) {
+                PanelReader(panel: panel) { p in
+                    BusMapButton(model: model)
+                        .opacity(p.height <= 66 || model.searchActive ? 0 : 1)
+                        .allowsHitTesting(p.height > 66 && !model.searchActive)
+                }
+                .transition(.opacity)
+            }
             // notices for you: a round button on the left, at the bottom (hidden with the panel folded)
             if model.screen == .home && !model.badgeAlerts.isEmpty {
                 PanelReader(panel: panel) { p in
@@ -299,6 +312,7 @@ struct ContentView: View {
                     .animation(.spring(response: 0.36, dampingFraction: 1), value: p.height <= 66)
                 }
                 .transition(.opacity)
+            }
             }
             Spacer()
             GlassGroup { VStack(spacing: 10) {
@@ -1030,10 +1044,14 @@ struct PanelSlot: View {
                 // searching: it slides away; giving way to the tab bar: it shrinks into the pill (and grows out of it)
                 .scaleEffect(x: bar ? 0.42 : 1, y: bar ? 0.8 : 1, anchor: .bottom)
                 // offline or OASA not answering: one small pill just above the panel, left of the map buttons
-                .overlay(alignment: .topLeading) {
-                    let pill = ConnectionPill(model: model)
-                    pill.padding(.leading, 6).offset(y: -40)
+                .overlay(alignment: .top) {
+                    // centred: between the notices button on the left and the map buttons on the right
+                    let pill = ConnectionPill(model: model), bus = BusPill(model: model)
+                    VStack(spacing: 8) { bus; pill }
+                        .padding(.horizontal, Style.roundButton + 10)
+                        .alignmentGuide(.top) { $0[.bottom] + 8 }  // the pills' bottom 8 pt above the panel
                         .animation(.spring(response: 0.36, dampingFraction: 0.9), value: pill.shown)
+                        .animation(.spring(response: 0.36, dampingFraction: 0.9), value: bus.shown)
                 }
                 .offset(y: model.searchActive ? p.height + 40 : 0)
                 .opacity(away ? 0 : 1)

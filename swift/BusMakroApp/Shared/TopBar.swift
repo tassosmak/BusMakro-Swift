@@ -9,6 +9,8 @@ struct TopBar: View {
     var refreshing = false
     var onRefresh: () -> Void
     var onMenu: () -> Void = {}
+    /// Debug try-out: the bus control at the end of the field (its line, tracking, the action).
+    var bus: (line: String?, tracking: Bool, action: () -> Void)? = nil
     /// Whole-network notices (strikes, closures): a drop-down under the search field.
     var alerts: [ServiceAlert] = []
     var onHide: (ServiceAlert) -> Void = { _ in }
@@ -42,6 +44,20 @@ struct TopBar: View {
                     .onSubmit { focused = false }
                     .onChange(of: focused) { if focused { searching = true } else if text.isEmpty { searching = false } }
                     .onChange(of: searching) { focused = searching }  // a result was chosen: close the keyboard; a Search link: open it
+                if let bus, !expanded {
+                    Button(action: bus.action) {
+                        HStack(spacing: 3) {
+                            Image(systemName: "bus.fill").font(.scaled(13))
+                            if let l = bus.line { Text(l).font(.scaled(12, .semibold)).lineLimit(1) }
+                        }
+                        .foregroundStyle(bus.tracking ? Color.trackText : bus.line != nil ? Color.primary : Color.secondary)
+                        .padding(.horizontal, bus.line == nil ? 4 : 9).frame(minHeight: 28)
+                        .background { if bus.tracking { Capsule().fill(Color.yellow.opacity(0.34)) } }
+                        .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(bus.line.map { Text(bus.tracking ? "Tracking the \($0). Open it" : "On the \($0)? Wake me at my stop") } ?? Text("On a bus? Wake me at my stop"))
+                }
             }
             .padding(.leading, 8).padding(.trailing, 14)
             .frame(height: barHeight)

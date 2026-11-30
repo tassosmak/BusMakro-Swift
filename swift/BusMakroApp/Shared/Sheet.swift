@@ -524,7 +524,7 @@ struct ConnectionPill: View {
             }
             .buttonStyle(.plain)
             .accessibilityHint(Text("Tries again"))
-            .transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .bottomLeading)))
+            .transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .bottom)))
         }
     }
 

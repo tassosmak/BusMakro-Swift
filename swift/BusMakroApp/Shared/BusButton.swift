@@ -1,0 +1,102 @@
+import SwiftUI
+import BusMakroKit
+
+/// Where the "On a bus" control lives at home (Debug → Looks → Bus button): trying out places other
+/// than the panel's tabs, where it didn't fit.
+enum BusButtonStyle: String, CaseIterable, Identifiable {
+    /// A third quiet tab in the panel (as it was)
+    case tab
+    /// A round map button on the left, above the notices
+    case map
+    /// Only when it matters: a pill above the panel when you're noticed on a bus or track one
+    case pill
+    /// At the end of the search bar
+    case search
+    /// The map button, and the pill instead of it when you're noticed on a bus or track one
+    case mapPill
+
+    static let key = "busButtonStyle"
+    static var current: BusButtonStyle { BusButtonStyle(rawValue: UserDefaults.standard.string(forKey: key) ?? "") ?? .tab }
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .tab: "In the tabs"
+        case .map: "Map button"
+        case .pill: "Pill, only when it matters"
+        case .search: "In the search bar"
+        case .mapPill: "Map button + pill"
+        }
+    }
+}
+
+extension Model {
+    /// The bus you track, else the one you're noticed on.
+    var busButtonLine: String? { tracked?.line ?? onBoard?.line }
+
+    /// The bus control, wherever it is: the tracked bus, else the one you're noticed on, else pick it.
+    func busButtonTapped() {
+        if tracked != nil { openTracked() }
+        else if let o = onBoard { offerRide(line: o.line, bus: o.bus) } else { showPickBus = true }
+    }
+}
+
+/// The map's round bus button: plain like the others; tracking, yellow with the line.
+struct BusMapButton: View {
+    @Bindable var model: Model
+    var body: some View {
+        let line = model.busButtonLine, tracking = model.tracked != nil
+        Button { model.busButtonTapped() } label: {
+            HStack(spacing: 4) {
+                Image(systemName: "bus.fill").font(.scaled(15, .medium))
+                if let line { Text(line).font(.scaled(13, .semibold)).lineLimit(1) }
+            }
+            .foregroundStyle(tracking ? Color.trackText : Color.primary)
+            .padding(.horizontal, line == nil ? 0 : 12)
+            .frame(minWidth: Style.roundButton, minHeight: Style.roundButton)
+            .background { if tracking { Capsule().fill(Color.yellow.opacity(0.34)) } }
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .glass(Capsule())
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+        .accessibilityLabel(line.map { Text(tracking ? "Tracking the \($0). Open it" : "On the \($0)? Wake me at my stop") } ?? Text("On a bus? Wake me at my stop"))
+    }
+}
+
+/// Above the panel, only while it matters: the bus you track, or the one you seem to be on.
+struct BusPill: View {
+    @Bindable var model: Model
+    var shown: Bool {
+        let s = BusButtonStyle.current
+        return model.screen == .home && (s == .pill || s == .mapPill) && model.busButtonLine != nil
+    }
+    var body: some View {
+        if shown, let line = model.busButtonLine {
+            let tracking = model.tracked != nil
+            Button { model.busButtonTapped() } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "bus.fill").font(.scaled(12, .semibold)).foregroundStyle(tracking ? Color.trackText : Color.strongBlue)
+                    Text(tracking ? String(localized: "Tracking the \(line)") : String(localized: "On the \(line)? Wake me at my stop"))
+                        .font(.scaled(12, .semibold)).lineLimit(1)
+                    Image(systemName: "chevron.right").font(.scaled(10, .semibold)).foregroundStyle(.secondary)
+                }
+                .padding(.horizontal, 12).frame(minHeight: 32)
+                .background { if tracking { Capsule().fill(Color.yellow.opacity(0.3)) } }
+                .background(.regularMaterial, in: Capsule())
+                .shadow(color: .black.opacity(0.12), radius: 6, y: 2)
+            }
+            .buttonStyle(.plain)
+            .transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .bottom)))
+        }
+    }
+}
+
+/// Debug → Looks: where the bus control lives.
+struct BusButtonPicker: View {
+    @AppStorage(BusButtonStyle.key) private var style = BusButtonStyle.tab.rawValue
+    var body: some View {
+        Picker("Bus button", selection: $style) {
+            ForEach(BusButtonStyle.allCases) { Text($0.title).tag($0.rawValue) }
+        }
+    }
+}
