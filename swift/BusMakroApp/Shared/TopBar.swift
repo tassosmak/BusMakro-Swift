@@ -11,6 +11,8 @@ struct TopBar: View {
     var onMenu: () -> Void = {}
     /// Debug try-out: the bus control at the end of the field (its line, tracking, the action).
     var bus: (line: String?, tracking: Bool, action: () -> Void)? = nil
+    /// Debug try-out: the bus control where refresh was (refresh is then a pull on the panel's list).
+    var busTopRight: (line: String?, tracking: Bool, action: () -> Void)? = nil
     /// Whole-network notices (strikes, closures): a drop-down under the search field.
     var alerts: [ServiceAlert] = []
     var onHide: (ServiceAlert) -> Void = { _ in }
@@ -74,6 +76,22 @@ struct TopBar: View {
                 // lost its taps to the text field)
                 RoundButton(symbol: "xmark", help: "Close") { text = ""; focused = false; searching = false }
                     .transition(.opacity.combined(with: .scale(scale: 0.6)))
+            } else if let b = busTopRight {
+                Button(action: b.action) {
+                    HStack(spacing: 4) {
+                        Image(systemName: "bus.fill").font(.scaled(15, .medium))
+                        if let l = b.line { Text(l).font(.scaled(13, .semibold)).lineLimit(1) }
+                    }
+                    .foregroundStyle(b.tracking ? Color.trackText : Color.primary)
+                    .padding(.horizontal, b.line == nil ? 0 : 12)
+                    .frame(minWidth: barHeight, minHeight: barHeight)
+                    .background { if b.tracking { Capsule().fill(Color.yellow.opacity(0.34)) } }
+                    .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .glass(Capsule())
+                .accessibilityLabel(b.line.map { Text(b.tracking ? "Tracking the \($0). Open it" : "On the \($0)? Wake me at my stop") } ?? Text("On a bus? Wake me at my stop"))
+                .transition(.opacity.combined(with: .scale(scale: 0.6)))
             } else {
                 RoundButton(symbol: "arrow.clockwise", help: "Refresh", spinning: refreshing, action: onRefresh)
                     .transition(.opacity.combined(with: .scale(scale: 0.6)))

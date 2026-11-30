@@ -14,6 +14,8 @@ enum BusButtonStyle: String, CaseIterable, Identifiable {
     case search
     /// The map button, and the pill instead of it when you're noticed on a bus or track one
     case mapPill
+    /// Where refresh was, top right; refresh by pulling the panel's list down
+    case topRight
 
     static let key = "busButtonStyle"
     static var current: BusButtonStyle { BusButtonStyle(rawValue: UserDefaults.standard.string(forKey: key) ?? "") ?? .tab }
@@ -25,6 +27,7 @@ enum BusButtonStyle: String, CaseIterable, Identifiable {
         case .pill: "Pill, only when it matters"
         case .search: "In the search bar"
         case .mapPill: "Map button + pill"
+        case .topRight: "Top right, pull the list to refresh"
         }
     }
 }
@@ -32,6 +35,12 @@ enum BusButtonStyle: String, CaseIterable, Identifiable {
 extension Model {
     /// The bus you track, else the one you're noticed on.
     var busButtonLine: String? { tracked?.line ?? onBoard?.line }
+
+    /// Pull to refresh (the panel's lists): everything asked again, nothing from memory, like the button.
+    func pullRefresh() async {
+        await OASAClient.forgetRecent()
+        await retry()
+    }
 
     /// The bus control, wherever it is: the tracked bus, else the one you're noticed on, else pick it.
     func busButtonTapped() {

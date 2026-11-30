@@ -221,6 +221,8 @@ struct ContentView: View {
             TopBar(text: $model.searchText, searching: $model.searchActive, refreshing: refreshing, onRefresh: { Task { await refresh() } },
                    onMenu: { menuOpen = true },
                    bus: busStyle == BusButtonStyle.search.rawValue && model.screen == .home
+                       ? (model.busButtonLine, model.tracked != nil, { model.busButtonTapped() }) : nil,
+                   busTopRight: busStyle == BusButtonStyle.topRight.rawValue && model.screen == .home
                        ? (model.busButtonLine, model.tracked != nil, { model.busButtonTapped() }) : nil)
             if showResults {
                 SearchResults(model: model)
