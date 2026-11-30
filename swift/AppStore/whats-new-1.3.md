@@ -8,27 +8,23 @@ Paste into App Store Connect → BusMakro → 1.3 → What's New in This Version
 
 ### English (max 500 characters)
 
-Faster, calmer and kinder to your battery.
-
-• Works offline: every stop in Athens shows its timetable, and you can plan trips with no signal.
-• Smooth on a weak signal: live times first, buses stay on the map.
-• Kinder to your battery when you follow a bus or leave an alert on.
-• Times you can trust, even on Sundays.
-• A calmer look: a slim strip for folded stops and pull down to refresh.
-• Metro and tram back in trip plans.
-• Dozens of fixes.
+• Offline timetables: every stop in Athens shows its scheduled times with no internet, and you can still plan trips.
+• Buses stay on the map when the signal drops, and live times load first.
+• Following a bus or a bus alert uses far less battery.
+• Saved times show how old they are, and Sundays show the Sunday timetable.
+• Fold a stop or line into a strip with its next bus.
+• Pull down to refresh.
+• Metro and tram are back in the trip planner.
 
 ### Ελληνικά (max 500 characters)
 
-Πιο γρήγορο, πιο ήρεμο και πιο οικονομικό στη μπαταρία.
-
-• Δουλεύει και χωρίς ίντερνετ: βλέπεις τα δρομολόγια κάθε στάσης στην Αθήνα και οργανώνεις τη διαδρομή σου.
-• Ακόμα και με κακό σήμα, οι ώρες έρχονται γρήγορα και τα λεωφορεία δεν χάνονται από τον χάρτη.
-• Τρώει πολύ λιγότερη μπαταρία όταν παρακολουθείς ένα λεωφορείο.
-• Σωστές ώρες, και τις Κυριακές.
-• Πιο καθαρή εμφάνιση, και ανανέωση με ένα τράβηγμα προς τα κάτω.
+• Πρόγραμμα χωρίς ίντερνετ: κάθε στάση στην Αθήνα δείχνει τις ώρες της και χωρίς σύνδεση, και σχεδιάζεις διαδρομές.
+• Τα λεωφορεία μένουν στον χάρτη όταν χάνεται το σήμα.
+• Η παρακολούθηση λεωφορείου και οι ειδοποιήσεις τρώνε πολύ λιγότερη μπαταρία.
+• Οι αποθηκευμένες ώρες λένε πόσο παλιές είναι, και την Κυριακή βλέπεις το σωστό πρόγραμμα.
+• Μάζεψε μια στάση ή γραμμή σε μια λωρίδα με το επόμενο λεωφορείο.
+• Τράβηξε προς τα κάτω για ανανέωση.
 • Το μετρό και το τραμ ξανά στις διαδρομές.
-• Και πολλές διορθώσεις.
 
 ## TestFlight: What to Test (1.3)
 
