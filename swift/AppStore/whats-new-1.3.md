@@ -6,83 +6,29 @@ Paste into App Store Connect → BusMakro → 1.3 → What's New in This Version
 
 ## App Store text
 
-### English
+### English (max 500 characters)
 
-BusMakro 1.3 is all about the moments that matter: when the signal drops, when the battery's low, when you just need to know when your bus is coming.
+Faster, calmer and kinder to your battery.
 
-No signal? No problem.
-• Every stop in Athens shows its timetable, even in the metro or with no data left.
-• Plan your trip offline too.
-• The whole network stays ready on your phone, updated quietly overnight while it charges.
+• Works offline: every stop in Athens shows its timetable, and you can plan trips with no signal.
+• Smooth on a weak signal: live times first, buses stay on the map.
+• Kinder to your battery when you follow a bus or leave an alert on.
+• Times you can trust, even on Sundays.
+• A calmer look: a slim strip for folded stops and pull down to refresh.
+• Metro and tram back in trip plans.
+• Dozens of fixes.
 
-Built for a weak signal
-• Your nearby stops appear the second you open the app.
-• Live times come first, and dropped connections are back in seconds.
-• Buses stay on the map instead of vanishing.
+### Ελληνικά (max 500 characters)
 
-Kinder to your battery
-• Following your bus or leaving an alert on now takes a fraction of the work.
-• Your phone lasts the whole commute.
+Πιο γρήγορο, πιο ήρεμο, πιο φιλικό στη μπαταρία.
 
-Times you can trust
-• Saved times always tell you how old they are.
-• Sunday always shows Sunday's timetable.
-• No more "No more buses today" when there are.
-
-A fresh, calmer look
-• Fold any stop or line into a slim strip that keeps the next bus in view.
-• One small, quiet note when you're offline.
-• Pull down to refresh.
-• Both directions of a line side by side in the timetable.
-• Live Activities that look like BusMakro.
-
-Smarter trips
-• The metro and tram are back in the planner, with smarter changes and the latest timetables.
-• Jump back to the trip you just planned in one tap.
-
-And dozens of fixes
-• Buses stay followed when you open them from a notification or Live Activity.
-• Lines with rare routes, like the 810's morning run, work as they should.
-• Better support for larger text and VoiceOver.
-
-### Ελληνικά
-
-Το BusMakro 1.3 είναι φτιαγμένο για τις στιγμές που μετράνε: όταν χάνεται το σήμα, όταν πέφτει η μπαταρία, όταν θες απλώς να ξέρεις πότε έρχεται το λεωφορείο σου.
-
-Χωρίς σήμα; Κανένα πρόβλημα.
-• Κάθε στάση στην Αθήνα δείχνει το πρόγραμμά της, ακόμα και στο μετρό ή χωρίς δεδομένα.
-• Σχεδίασε τη διαδρομή σου και χωρίς σύνδεση.
-• Όλο το δίκτυο μένει έτοιμο στο κινητό σου, ενημερωμένο αθόρυβα τη νύχτα όσο φορτίζει.
-
-Φτιαγμένο για αδύναμο σήμα
-• Οι κοντινές σου στάσεις εμφανίζονται μόλις ανοίξεις την εφαρμογή.
-• Οι ζωντανοί χρόνοι έρχονται πρώτοι, και οι χαμένες συνδέσεις επανέρχονται σε δευτερόλεπτα.
-• Τα λεωφορεία μένουν στον χάρτη αντί να εξαφανίζονται.
-
-Πιο φιλικό στη μπαταρία
-• Η παρακολούθηση του λεωφορείου σου ή μια ενεργή ειδοποίηση θέλουν πλέον ένα κλάσμα της δουλειάς.
-• Το κινητό σου αντέχει όλη τη διαδρομή.
-
-Χρόνοι που εμπιστεύεσαι
-• Οι αποθηκευμένοι χρόνοι λένε πάντα πόσο παλιοί είναι.
-• Η Κυριακή δείχνει πάντα το πρόγραμμα της Κυριακής.
-• Τέλος το «Δεν υπάρχουν άλλα δρομολόγια σήμερα» όταν υπάρχουν.
-
-Μια φρέσκια, πιο ήρεμη εμφάνιση
-• Μάζεψε κάθε στάση ή γραμμή σε μια λεπτή λωρίδα που κρατά το επόμενο λεωφορείο σε θέα.
-• Μια μικρή, διακριτική σημείωση όταν είσαι εκτός σύνδεσης.
-• Τράβηξε προς τα κάτω για ανανέωση.
-• Οι δύο κατευθύνσεις μιας γραμμής δίπλα-δίπλα στο πρόγραμμα.
-• Live Activities στο ύφος του BusMakro.
-
-Εξυπνότερες διαδρομές
-• Το μετρό και το τραμ επιστρέφουν στον σχεδιασμό, με εξυπνότερες μετεπιβιβάσεις και τα νεότερα προγράμματα.
-• Γύρνα στη διαδρομή που μόλις σχεδίασες με ένα πάτημα.
-
-Και δεκάδες διορθώσεις
-• Τα λεωφορεία μένουν επιλεγμένα όταν τα ανοίγεις από ειδοποίηση ή Live Activity.
-• Οι γραμμές με σπάνια δρομολόγια, όπως το πρωινό του 810, δουλεύουν σωστά.
-• Καλύτερη υποστήριξη για μεγάλο κείμενο και VoiceOver.
+• Χωρίς σήμα: κάθε στάση στην Αθήνα δείχνει το πρόγραμμά της, και σχεδιάζεις διαδρομές.
+• Ομαλό με αδύναμο σήμα: ζωντανοί χρόνοι πρώτα, λεωφορεία στον χάρτη.
+• Λιγότερη μπαταρία όταν ακολουθείς λεωφορείο ή έχεις ειδοποίηση.
+• Χρόνοι που εμπιστεύεσαι, και τις Κυριακές.
+• Πιο ήρεμη εμφάνιση: λεπτή λωρίδα και τράβηγμα για ανανέωση.
+• Μετρό και τραμ ξανά στις διαδρομές.
+• Δεκάδες διορθώσεις.
 
 ## TestFlight: What to Test (1.3)
 
