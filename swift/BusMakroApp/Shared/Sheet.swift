@@ -42,7 +42,6 @@ struct Sheet: View {
             }
             .padding(.vertical, -8).simultaneousGesture(drag, including: max(folded, strip) > 0.5 ? .subviews : .all)
                 .animation(.spring(response: 0.36, dampingFraction: 0.9), value: model.onBoard)  // the menu row drags the panel too (taps still work)
-            if !model.online || model.serviceDown { offline.transition(.opacity.combined(with: .move(edge: .top))) }
             // fades out as the panel nears the slim strip (the strip shows just the handle and the menu)
             // fades with the panel's height, so it follows the drag and the snap exactly
             content.opacity(Double(min(1, max(0, (height - 90) / 70)))).opacity(folded > 0.9 ? 0 : 1)  // (its scroll bar showed in the pill)
@@ -496,6 +495,49 @@ extension View {
 }
 
 /// Over a stop's saved times while offline: when they were seen, so "12'" reads as "12' back then".
+/// Above the panel, when live times can't come: offline or OASA not answering, and since when the
+/// times shown are (a stop's saved ones). One small pill: the two banners it replaces took a third of
+/// the panel. A tap tries again.
+struct ConnectionPill: View {
+    @Bindable var model: Model
+
+    private var saved: Date? {
+        guard case .stop = model.screen else { return nil }
+        return model.stopScreen.savedAt
+    }
+    var shown: Bool { !model.online || model.serviceDown || (saved != nil && model.stopScreen.loadFailed) }
+
+    var body: some View {
+        if shown {
+            Button { Task { await model.retry() } } label: {
+                TimelineView(.periodic(from: .now, by: 30)) { ctx in
+                    HStack(spacing: 6) {
+                        Image(systemName: model.online ? "exclamationmark.icloud" : "wifi.slash")
+                            .font(.scaled(12, .semibold)).foregroundStyle(.orange)
+                        Text(label(now: ctx.date)).font(.scaled(12, .semibold)).lineLimit(1)
+                    }
+                    .padding(.horizontal, 12).frame(minHeight: 32)
+                    .background(.regularMaterial, in: Capsule())
+                    .overlay(Capsule().strokeBorder(Color.orange.opacity(0.35), lineWidth: 1))
+                    .shadow(color: .black.opacity(0.12), radius: 6, y: 2)
+                }
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint(Text("Tries again"))
+            .transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .bottomLeading)))
+        }
+    }
+
+    private func label(now: Date) -> String {
+        let what = model.online ? String(localized: "Can't reach OASA") : String(localized: "Offline")
+        guard let at = saved ?? model.lastUpdated else { return what }
+        let ago = now.timeIntervalSince(at)
+        // today: the time; days old: "yesterday", "2 days ago"
+        let when = ago < 12 * 3600 ? at.formatted(date: .omitted, time: .shortened) : at.formatted(.relative(presentation: .named))
+        return what + " · " + String(localized: "times from \(when)")
+    }
+}
+
 struct SavedTimesNote: View {
     let at: Date
     /// The phone has a connection (then it's OASA not answering, or a weak signal).
@@ -592,7 +634,7 @@ struct PanelContent: View {
         case .stop(let stop):
             // only when live times can't come (offline, OASA down): online, the saved times just fill in for the
             // second the live ones take, and the note flashed up like an error
-            if let at = model.stopScreen.savedAt, !model.online || model.serviceDown || model.stopScreen.loadFailed { SavedTimesNote(at: at, online: model.online) }
+            // (offline, or OASA not answering: the pill above the panel says so, and how old these times are)
             if let all = model.stopScreen.lines, !all.isEmpty {
                 // your favourite lines first (in the order they come), then the rest as before
                 let favs = Set(model.favouriteLines)

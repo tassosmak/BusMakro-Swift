@@ -1029,6 +1029,12 @@ struct PanelSlot: View {
             Sheet(model: model, height: Bindable(p).height, range: 66...full)
                 // searching: it slides away; giving way to the tab bar: it shrinks into the pill (and grows out of it)
                 .scaleEffect(x: bar ? 0.42 : 1, y: bar ? 0.8 : 1, anchor: .bottom)
+                // offline or OASA not answering: one small pill just above the panel, left of the map buttons
+                .overlay(alignment: .topLeading) {
+                    let pill = ConnectionPill(model: model)
+                    pill.padding(.leading, 6).offset(y: -40)
+                        .animation(.spring(response: 0.36, dampingFraction: 0.9), value: pill.shown)
+                }
                 .offset(y: model.searchActive ? p.height + 40 : 0)
                 .opacity(away ? 0 : 1)
                 .allowsHitTesting(!away)
