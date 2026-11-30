@@ -151,7 +151,14 @@ struct HomeTabsRow: View {
         .frame(maxWidth: .infinity, minHeight: 44)
     }
 
-    @AppStorage(BusButtonStyle.key) private var busStyle = BusButtonStyle.tab.rawValue
+    @AppStorage(BusButtonStyle.key) private var busStyleStored = BusButtonStyle.shipped.rawValue
+    private var busStyle: String {
+        #if DEBUG
+        busStyleStored
+        #else
+        BusButtonStyle.shipped.rawValue
+        #endif
+    }
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
 

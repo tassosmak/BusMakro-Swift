@@ -73,7 +73,7 @@ enum Flag: String, CaseIterable, Identifiable {
     /// November 2026: notices, saved and recent trips, sharing, fares, station exits, Thessaloniki…).
     var shipped: Bool {
         switch self {
-        case .liquidGlass: true
+        case .liquidGlass, .openData, .gtfsStopTimes: true  // 1.3 (3): OASA's open data and planned stop times ship
         default: false
         }
     }
@@ -116,7 +116,7 @@ final class Flags {
     func value(_ flag: Flag) -> Bool {
         #if DEBUG
         if let v = overrides[flag.rawValue] { return v }
-        if flag == .appleWatch || flag == .gtfsStopTimes { return true }  // on while they're tried out, off in releases
+        if flag == .appleWatch { return true }  // on while it's built, off in releases
         #endif
         return flag.shipped
     }

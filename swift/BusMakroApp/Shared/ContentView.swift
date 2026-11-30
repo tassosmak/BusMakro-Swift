@@ -32,7 +32,15 @@ struct ContentView: View {
     @AppStorage("mapStyle") private var mapStyle = "system"
     @AppStorage("showRecents") private var showRecents = true
     @AppStorage("map3D") private var map3D = false
-    @AppStorage(BusButtonStyle.key) private var busStyleRaw = BusButtonStyle.tab.rawValue
+    @AppStorage(BusButtonStyle.key) private var busStyleStored = BusButtonStyle.shipped.rawValue
+    /// Debug: the try-out chosen in Debug → Looks; releases: the shipped one (a value left from Debug never leaks in).
+    private var busStyleRaw: String {
+        #if DEBUG
+        busStyleStored
+        #else
+        BusButtonStyle.shipped.rawValue
+        #endif
+    }
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     /// VoiceOver can't pull the list to refresh: with it on, refresh keeps its button and the bus goes in the tabs.
     private var busStyle: String { voiceOver && busStyleRaw == BusButtonStyle.topRight.rawValue ? BusButtonStyle.tab.rawValue : busStyleRaw }

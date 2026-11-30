@@ -8,23 +8,27 @@ Paste into App Store Connect → BusMakro → 1.3 → What's New in This Version
 
 ### English (max 500 characters)
 
-• Offline timetables: every stop in Athens shows its scheduled times with no internet, and you can still plan trips.
-• Buses stay on the map when the signal drops, and live times load first.
-• Following a bus or a bus alert uses far less battery.
-• Saved times show how old they are, and Sundays show the Sunday timetable.
-• Fold a stop or line into a strip with its next bus.
-• Pull down to refresh.
-• Metro and tram are back in the trip planner.
+• Offline timetables: every stop in Athens shows its times with no internet.
+• Scheduled times from OASA's own plan for every stop.
+• Wheelchair-friendly stops, Line 1 lifts, and the nearest ticket point and taxi rank.
+• Buses stay on the map when the signal drops.
+• Far less battery when you follow a bus.
+• A bus button top right, and pull down to refresh.
+• Fold a stop into a strip with its next bus.
+• Sundays show the Sunday timetable.
+• Metro and tram back in trips.
 
 ### Ελληνικά (max 500 characters)
 
-• Πρόγραμμα χωρίς ίντερνετ: κάθε στάση στην Αθήνα δείχνει τις ώρες της και χωρίς σύνδεση, και σχεδιάζεις διαδρομές.
+• Πρόγραμμα χωρίς ίντερνετ σε κάθε στάση της Αθήνας.
+• Προγραμματισμένες ώρες από το πλάνο του ΟΑΣΑ για κάθε στάση.
+• Στάσεις για αμαξίδιο, ανελκυστήρες Γραμμής 1, εισιτήρια και ταξί κοντά σου.
 • Τα λεωφορεία μένουν στον χάρτη όταν χάνεται το σήμα.
-• Η παρακολούθηση λεωφορείου και οι ειδοποιήσεις τρώνε πολύ λιγότερη μπαταρία.
-• Οι αποθηκευμένες ώρες λένε πόσο παλιές είναι, και την Κυριακή βλέπεις το σωστό πρόγραμμα.
-• Μάζεψε μια στάση ή γραμμή σε μια λωρίδα με το επόμενο λεωφορείο.
-• Τράβηξε προς τα κάτω για ανανέωση.
-• Το μετρό και το τραμ ξανά στις διαδρομές.
+• Πολύ λιγότερη μπαταρία όταν ακολουθείς λεωφορείο.
+• Κουμπί λεωφορείου πάνω δεξιά, και τράβηγμα για ανανέωση.
+• Μάζεψε μια στάση σε λωρίδα με το επόμενο λεωφορείο.
+• Σωστό πρόγραμμα την Κυριακή.
+• Μετρό και τραμ ξανά στις διαδρομές.
 
 ## TestFlight: What to Test (1.3)
 
@@ -36,3 +40,6 @@ Paste into App Store Connect → BusMakro → 1.3 → What's New in This Version
 - Fold a stop or line down to its strip; pull a list down to refresh.
 - Timetables on a Sunday and lines with rare routes, like the 810.
 - Try the largest text size and VoiceOver on the home screen and a stop.
+- The bus button top right; pull a list down to refresh.
+- A stop's ⓘ: wheelchair-friendly stops, the nearest ticket point and taxi rank; Line 1 stations' lifts.
+- Scheduled times at stops far along a line (OASA's plan for every stop).

@@ -9,11 +9,11 @@ enum WhatsNew {
     static let notes: [String: [(String, LocalizedStringKey, LocalizedStringKey)]] = [
         "1.3": [
             ("wifi.slash", "Timetables without internet", "Every stop in Athens shows its times offline, and you can still plan trips."),
-            ("antenna.radiowaves.left.and.right", "Buses stay on the map", "When the signal drops, buses stay where they were last seen, and live times load first."),
+            ("clock.badge.checkmark", "Times from OASA's own plan", "Scheduled times at every stop come from OASA's plan, and Sundays show the Sunday timetable."),
+            ("figure.roll", "Accessibility and help nearby", "Wheelchair-friendly stops, Line 1 lifts, and the nearest ticket point and taxi rank in a stop's ⓘ."),
             ("battery.100percent", "Far less battery", "Following a bus or leaving a bus alert on uses a fraction of what it did."),
-            ("clock.badge.checkmark", "Saved times say how old they are", "And on Sundays you always see the Sunday timetable."),
+            ("bus.fill", "Your bus, top right", "The bus button sits top right; pull a list down to refresh."),
             ("rectangle.bottomhalf.inset.filled", "Fold a stop away", "Drag a stop or line down to a strip that keeps its next bus in view."),
-            ("arrow.clockwise", "Pull down to refresh", "Pull a list down for the latest times."),
             ("tram.fill", "Metro and tram in your trips", "They're back in the trip planner, with the latest timetables."),
         ],
         "1.2": [

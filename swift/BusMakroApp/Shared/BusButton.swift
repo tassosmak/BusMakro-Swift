@@ -18,7 +18,15 @@ enum BusButtonStyle: String, CaseIterable, Identifiable {
     case topRight
 
     static let key = "busButtonStyle"
-    static var current: BusButtonStyle { BusButtonStyle(rawValue: UserDefaults.standard.string(forKey: key) ?? "") ?? .tab }
+    /// Shipped in 1.3 (3): top right, pull the list to refresh. Debug can still try the others.
+    static let shipped = BusButtonStyle.topRight
+    static var current: BusButtonStyle {
+        #if DEBUG
+        return BusButtonStyle(rawValue: UserDefaults.standard.string(forKey: key) ?? "") ?? shipped
+        #else
+        return shipped
+        #endif
+    }
     var id: String { rawValue }
     var title: String {
         switch self {
@@ -104,7 +112,7 @@ struct BusPill: View {
 
 /// Debug → Looks: where the bus control lives.
 struct BusButtonPicker: View {
-    @AppStorage(BusButtonStyle.key) private var style = BusButtonStyle.tab.rawValue
+    @AppStorage(BusButtonStyle.key) private var style = BusButtonStyle.shipped.rawValue
     var body: some View {
         Picker("Bus button", selection: $style) {
             ForEach(BusButtonStyle.allCases) { Text($0.title).tag($0.rawValue) }
