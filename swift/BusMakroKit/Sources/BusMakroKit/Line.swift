@@ -37,6 +37,8 @@ public struct Approaching: Identifiable, Hashable, Sendable {
     /// Seconds to the stop: OASA's official prediction when there is one, else our own estimate.
     public var seconds: Double
     public let official: Bool
+    /// The route index of the stop the bus heads to next (nil for one turning round at its terminus).
+    public var index: Int? = nil
     /// Standing still while OASA's time is far beyond its distance: parked at a terminus until its
     /// scheduled departure (so a bus fewer stops away can come later than one further back).
     public var waiting: Bool {
@@ -62,8 +64,8 @@ public enum LineMath {
 
     /// The stop a bus drives to next, from its position: the end of the stretch between two stops
     /// it is nearest (within 300 m of the road between them).
-    static func nextStop(_ v: Vehicle, on route: [String], detail: LineDetail) -> Int? {
-        fit(v, on: route, detail: detail)?.i
+    static func nextStop(_ v: Vehicle, on route: [String], detail: LineDetail, from: Int? = nil) -> Int? {
+        fit(v, on: route, detail: detail, from: from)?.i
     }
 
     /// Which of the line's routes a bus is on, from where it is and which way it heads (OASA's own
@@ -74,10 +76,15 @@ public enum LineMath {
     }
 
     /// The stretch between two stops a bus is nearest (within 300 m), and how far off it is.
-    static func fit(_ v: Vehicle, on route: [String], detail: LineDetail) -> (i: Int, off: Double)? {
+    /// `from`: the stop index the bus was last heading to (a bus being followed). Only that stretch and
+    /// the next few count: a loop line (810) drives some streets twice, the same way, and the nearest
+    /// stretch could be the other pass, putting the bus at your stop (or past it) when it was 8 stops away.
+    static func fit(_ v: Vehicle, on route: [String], detail: LineDetail, from: Int? = nil) -> (i: Int, off: Double)? {
         let k = cos(v.latitude * .pi / 180)
         var best: (i: Int, off: Double)?
-        for i in 1..<max(1, route.count) {
+        let lo = max(1, from ?? 1), hi = from.map { min(route.count, $0 + 6) } ?? route.count
+        guard lo < hi else { return nil }
+        for i in lo..<hi {
             guard let a = detail.stops[route[i - 1]], let b = detail.stops[route[i]] else { continue }
             let bx = (b.lon - a.lon) * k, by = b.lat - a.lat, px = (v.longitude - a.lon) * k, py = v.latitude - a.lat
             let L = bx * bx + by * by
@@ -91,19 +98,43 @@ public enum LineMath {
             }
             if off < (best?.off ?? 300) { best = (i, off) }
         }
+        // nothing near the next few (the app slept while the bus drove on): anywhere further along
+        if best == nil, from != nil, hi < route.count { return fit(v, on: Array(route), detail: detail, after: hi) }
+        return best
+    }
+
+    /// `fit` on the stretches from index `after` on.
+    private static func fit(_ v: Vehicle, on route: [String], detail: LineDetail, after: Int) -> (i: Int, off: Double)? {
+        let k = cos(v.latitude * .pi / 180)
+        var best: (i: Int, off: Double)?
+        for i in after..<route.count {
+            guard let a = detail.stops[route[i - 1]], let b = detail.stops[route[i]] else { continue }
+            let bx = (b.lon - a.lon) * k, by = b.lat - a.lat, px = (v.longitude - a.lon) * k, py = v.latitude - a.lat
+            let L = bx * bx + by * by
+            let f = L > 0 ? max(0, min(1, (px * bx + py * by) / L)) : 0
+            let off = hypot(px - bx * f, py - by * f) * 111_320
+            if let h = v.bearing, L > 0 {
+                let dir = atan2(bx, by) * 180 / .pi
+                if abs((h - dir + 540).truncatingRemainder(dividingBy: 360) - 180) > 100 { continue }
+            }
+            if off < (best?.off ?? 300) { best = (i, off) }
+        }
         return best
     }
 
     /// The buses still heading to `stop`, nearest first. `official` maps vehicle code → minutes (OASA).
+    /// `from`: for one followed bus, the route index it was last heading to (see `fit`).
     public static func approaching(_ stop: String, detail: LineDetail, live: [Vehicle],
-                                   official: [String: Int], now: Date = Date()) -> [Approaching] {
+                                   official: [String: Int], now: Date = Date(), from: Int? = nil) -> [Approaching] {
         let found: [Approaching] = live.compactMap { v in
             // its route (or, without one, a route of the line through this stop)
             guard let route = (v.variant.flatMap { detail.variants[$0]?.stops })
                     ?? detail.variants.values.map(\.stops).first(where: { $0.contains(stop) }),
                   // its next stop: from the feed, or worked out from where it is (some lines' feeds
                   // send none, and then every bus was dropped: "no bus is heading to this stop")
-                  let ni = v.nextStopID.flatMap({ route.firstIndex(of: $0) }) ?? nextStop(v, on: route, detail: detail),
+                  // (on a loop a stop can be in the route twice: the occurrence at or after where it was)
+                  let ni = v.nextStopID.flatMap({ id in route.indices.first { $0 >= (from ?? 0) && route[$0] == id } })
+                      ?? nextStop(v, on: route, detail: detail, from: from),
                   // this stop at or after it (a loop line passes its first stop again at the end)
                   let si = route[ni...].firstIndex(of: stop) else { return turning(v, stop: stop, detail: detail, official: official) }
             let next = route[ni]
@@ -116,12 +147,12 @@ public enum LineMath {
                 }
             }
             if let mins = official[v.id] {
-                return Approaching(vehicle: v, stopsAway: si - ni, metres: m, seconds: Double(mins) * 60, official: true)
+                return Approaching(vehicle: v, stopsAway: si - ni, metres: m, seconds: Double(mins) * 60, official: true, index: ni)
             }
             // the speed of the moment says little (a bus at a light read 2.5 m/s, and a bus nearer
             // you got a later time than one behind it): a typical pace, tuned below by OASA's own times
             let age = v.positionAt.map { max(0, now.timeIntervalSince($0)) } ?? 0
-            return Approaching(vehicle: v, stopsAway: si - ni, metres: m, seconds: max(0, m / defaultSpeed - age), official: false)
+            return Approaching(vehicle: v, stopsAway: si - ni, metres: m, seconds: max(0, m / defaultSpeed - age), official: false, index: ni)
         }
         .sorted { $0.metres < $1.metres }
         return consistent(found, now: now).sorted { $0.seconds < $1.seconds }

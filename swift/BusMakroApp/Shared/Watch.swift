@@ -40,6 +40,11 @@ struct BusWatch: Hashable, Codable {
     /// An alert you'll board: where you get off. Once the bus has been at your stop, the alert turns into
     /// "wake me" to it (a buzz one stop before and at it), with no need to set it on the bus.
     var dropStop: String?
+    /// Where on its route the bus was last heading (a stop index): a loop line's next reading is matched
+    /// from there on, not to the other pass along the same street.
+    var routeIndex: Int?
+    /// Readings in a row that found the bus no longer heading to the stop (one isn't enough to say it passed).
+    var gone = 0
     var dropName: String?
     /// An alert by time instead of stops: notify when it's this many minutes from the stop.
     var minutes: Int?
@@ -182,7 +187,11 @@ extension Model {
                 continue
             }
             watches[bus]?.seen = Date()
-            guard let a = LineMath.approaching(w.stop, detail: detail, live: [v], official: w.stop == lineScreen.stop ? lineScreen.official : [:]).first else {
+            guard let a = LineMath.approaching(w.stop, detail: detail, live: [v], official: w.stop == lineScreen.stop ? lineScreen.official : [:],
+                                               from: w.routeIndex).first else {
+                // one reading that doesn't fit (a loop's other pass, a GPS jump) isn't "passed": only
+                // two in a row, or right after it was at or next to the stop (it dropped the 810 mid-ride)
+                if (w.lastAway ?? .max) > 1 && w.gone < 1 { watches[bus]?.gone = w.gone + 1; continue }
                 // not on a route through the stop yet: a bus on its way out, to turn round at the end
                 // and come back (setting "wake me" on one ended it at once with "This is your stop")
                 if w.lastAway == nil {
@@ -229,7 +238,12 @@ extension Model {
                 LiveBus.end(bus, arrived: true)
                 continue
             }
+            // never jumps forward by more than a stop or two in one reading on a ride or alert that was
+            // further away: on a loop that's the other pass matching, not the bus (it said "Now" 8 stops early)
+            if let last = w.lastAway, last - a.stopsAway > 3, w.gone < 1 { watches[bus]?.gone = w.gone + 1; continue }
+            watches[bus]?.gone = 0
             watches[bus]?.lastAway = a.stopsAway
+            if let i = a.index { watches[bus]?.routeIndex = i }
             let walk = w.kind == .ride ? nil : walkMinutes(to: detail.stops[w.stop])
             // time to go: the walk takes as long as the bus has left (once, while it's still catchable)
             // (only while it's still catchable: a bus that gets there well before you'd walk it isn't "leave now")

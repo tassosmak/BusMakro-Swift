@@ -48,3 +48,23 @@ final class StopTimesTests: XCTestCase {
         XCTAssertNil(b.position(at: left.addingTimeInterval(601)))
     }
 }
+
+/// A loop line that drives the same street twice: a followed bus is matched near where it was.
+final class LoopFitTests: XCTestCase {
+    func testLoopMatchesFromWhereItWas() {
+        // stops 0…5 out along a street, round a loop, and 6…9 back along the same street the same way
+        var stops: [String: LineDetail.StopInfo] = [:]
+        let pts: [(Double, Double)] = [(37.0, 23.000), (37.0, 23.001), (37.0, 23.002), (37.0, 23.003), (37.001, 23.004), (37.002, 23.003),
+                                       (37.002, 23.000), (37.0, 23.000), (37.0, 23.001), (37.0, 23.002)]
+        for (i, p) in pts.enumerated() { stops["s\(i)"] = LineDetail.StopInfo(name: "S\(i)", lat: p.0, lon: p.1) }
+        let route = (0..<pts.count).map { "s\($0)" }
+        let d = LineDetail(id: "L", variants: ["v": .init(headsign: "", shape: [], stops: route)], stops: stops)
+        // a bus on the first pass, between stops 1 and 2, heading east
+        let v = Vehicle(id: "b", latitude: 37.0, longitude: 23.0015, bearing: 90, positionAt: Date(), variant: "v")
+        let free = LineMath.approaching("s9", detail: d, live: [v], official: [:]).first
+        let followed = LineMath.approaching("s9", detail: d, live: [v], official: [:], from: 2).first
+        XCTAssertEqual(followed?.index, 2, "from where it was: the first pass")
+        XCTAssertEqual(followed?.stopsAway, 7)
+        XCTAssertNotNil(free)
+    }
+}
